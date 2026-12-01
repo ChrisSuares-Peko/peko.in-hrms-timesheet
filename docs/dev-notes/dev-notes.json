@@ -253,7 +253,7 @@
      [
       "Header: \"Leave\", one-line description, \"Add leave\" button (top right, on every Leave sub-tab).",
       "Sub-tabs: Overview · Leaves · Requests (count) · Balances.",
-      "Five counts: Off today (of N employees), Off this week, Waiting for you, Leave taken this month (approved days), On probation.",
+      "Four counts: Off today (of N employees), Off this week, Waiting for you, Leave taken this month (approved days).",
       "Off today strip (name · type · ½).",
       "Company leave calendar with the \"Leave to approve\" side panel at Level 2 (items waiting for the HR team), clash chips."
      ]
@@ -390,7 +390,7 @@
       "Days per year (shows the monthly amount).",
       "1 · During probation (new joiners): \"Can employees on probation use it?\" Yes / No. If yes, \"How it’s credited during probation\": Monthly / Daily / All at once. If no, nothing is credited until HR marks the employee Active. Stored as prob = none / monthly / daily / full.",
       "2 · After probation (regular employees): \"How it’s credited\": All at once / Monthly / Daily. \"At the end of the leave cycle\", four options: All lapse · All encashed · Carry forward (up to the limit; days above it lapse) · Carry forward, encash the rest (up to the limit moves on; days above it are paid out). The two carry options show \"Carry forward up to N days\". Stored as yearEnd lapse / encash / carry + excess lapse / encash. Runs automatically on the last working day of the cycle.",
-      "3 · When an employee leaves: pro-rated to the last working day, then Unused leave: Encash / Bring last working day forward / Lapse (store the rule; F&F is a later module).",
+      "3 · When an employee leaves: pro-rated to the last working day, then Unused leave: Encash / Shorten notice period / Lapse (store the rule; F&F is a later module). Shorten notice period: unused days bring the last working day earlier, counted per the type’s \"Count leave in\" (working days skip weekly offs and holidays; calendar days count every day); tooltip example: last working day Fri 18 Dec, 5 unused days → working days Fri 11 Dec, calendar days Sun 13 Dec. Same name in the View popup and the ESS leaving banner, which also shows the new last working day.",
       "Requests: Half days (on/off, per type; the Apply form only offers half days for types that allow it); Supporting documents (on/off; when on, \"for leave longer than N days\", 0 = every request)."
      ]
     ],

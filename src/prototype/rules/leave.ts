@@ -27,7 +27,8 @@
 //                       credit lands on that date in their first counted month
 //   rounding .......... none / nearest half day / nearest day, on credited-so-far and the year's total
 //   year end .......... carry forward up to a limit / encash / lapse (a ledger line says which)
-//   leaving ........... encash and/or bring the last working day forward (both = the employee's choice; none = lapses)
+//   leaving ........... encash and/or shorten the notice period (unused days bring the last working day earlier, counted per the type's
+//                       "Count leave in"; both = the employee's choice; none = lapses)
 //   loss of pay ....... the only unpaid leave: only once every yearly balance and comp off is at 0, or any time
 //   endorsement ....... longer leave gets an extra step after level 1 (department head or a person)
 //   routing ........... the approval chain is rules/attendance.ts (startTrail / decide / resubmitTrail); leave
@@ -88,7 +89,7 @@ export interface LegacyLeavePolicy {
 
 /**
  * PROTOTYPE-SETUP (Leave policy settings; Leave settings rework): the leaving option of a stored type — one choice now:
- * ['encash'] | ['prepone'] (bring the last working day forward) | [] (lapse). Older shapes: both ticked ("the employee
+ * ['encash'] | ['prepone'] (shorten the notice period) | [] (lapse). Older shapes: both ticked ("the employee
  * chooses") → ['encash']; onLeaving ENCASH / encashOnExit true → ['encash']; BRING_FORWARD / false → ['prepone'].
  */
 export const exitOptsOf = (t: { exitOpts?: unknown; onLeaving?: unknown; encashOnExit?: unknown }): LeaveExitOpt[] => {
@@ -175,17 +176,17 @@ export const migrateLeaveType = (stored: unknown, companyHalfDay = true): LeaveT
     return out;
 };
 
-/** "Encash in F&F" / "Bring last working day forward" / "Lapses" — what happens to unused leave on leaving. */
+/** "Encash in F&F" / "Shorten notice period" / "Lapses" — what happens to unused leave on leaving. */
 export const exitText = (t: Pick<LeaveTypeConfig, 'exitOpts' | 'kind'>) => {
     if (t.kind === 'event') return '—';
     if (t.exitOpts.includes('encash')) return 'Encash in F&F';
-    if (t.exitOpts.includes('prepone')) return 'Bring last working day forward';
+    if (t.exitOpts.includes('prepone')) return 'Shorten notice period';
     return 'Lapses';
 };
 
 export const EXIT_OPT_LABEL: Record<LeaveExitOpt, string> = {
     encash: 'Encash in full & final settlement',
-    prepone: 'Use it to bring the last working day forward',
+    prepone: 'Shorten notice period',
 };
 
 /** PROTOTYPE-SETUP (Leave settings rework): the sandwich settings from any stored shape (the old enum too). */
@@ -709,9 +710,35 @@ export const availableBalance = (b: { credited: number; approved: number; late: 
 
 /**
  * Exit: unused days (pro-rated to the last working day) follow the type's leaving option — encashed in full & final
- * settlement, used to bring the last working day forward, or lapse. Stored only: F&F is a later module. Days taken
+ * settlement, used to shorten the notice period (see `shortenedLastDay`), or lapse. Stored only: F&F is a later module. Days taken
  * beyond what was earned are recovered. (`choice` stays for older stored settlements where both were ticked.)
  */
+/**
+ * "Shorten notice period": unused days bring the last working day earlier, counted the way the type counts leave.
+ * Working days skip the employee's weekly offs and public holidays; calendar days count every day. Each type is applied
+ * in turn; only whole days move the date (a half day left over doesn't). Last working day Fri 18 Dec, 5 unused days:
+ * working days → Fri 11 Dec (18, 17, 16, 15, 14 come off); calendar days → Sun 13 Dec.
+ */
+export const shortenedLastDay = (lastDay: string, shorten: { days: number; count: LeaveCount }[], cal: WorkCalendar) => {
+    let d = lastDay;
+    shorten.forEach(({ days, count }) => {
+        const n = Math.floor(days + 1e-9);
+        if (n <= 0) return;
+        if (count === 'calendar') {
+            d = addDays(d, -n);
+            return;
+        }
+        // Take n working days off the end, then land on the working day before them.
+        let removed = 0;
+        for (let i = 0; removed < n && i < 800; i += 1) {
+            if (isWorkingDayFor(cal, d)) removed += 1;
+            d = addDays(d, -1);
+        }
+        for (let i = 0; !isWorkingDayFor(cal, d) && i < 31; i += 1) d = addDays(d, -1);
+    });
+    return d;
+};
+
 export const exitSettlement = (b: { earned: number; approved: number; late: number }, exitOpts: LeaveExitOpt[]) => {
     const left = r2(b.earned - b.approved - b.late);
     const unused = left > 0 ? left : 0;
@@ -1530,7 +1557,11 @@ export const computeLeaveYear = (input: LeaveYearInput) => {
     const settlement = exit
         ? balances
               .filter(b => b.type !== COMP_OFF)
-              .map(b => ({ type: b.type, name: b.name, ...exitSettlement({ earned: b.entitlement + b.carried, approved: b.approved, late: b.late }, b.exitOpts) }))
+              .map(b => {
+                  const s = exitSettlement({ earned: b.entitlement + b.carried, approved: b.approved, late: b.late }, b.exitOpts);
+                  const count = types.find(t => t.id === b.type)?.count ?? 'working';
+                  return { type: b.type, name: b.name, ...s, ...(s.bringForward > 0 ? { count } : {}) };
+              })
         : null;
 
     return { year, asOf, balances, lateDeductions: late.deductions, lossOfPay: late.lossOfPay, settlement };

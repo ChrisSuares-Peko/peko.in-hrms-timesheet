@@ -189,23 +189,24 @@ export const ProbationBanner = ({ view, who }: { view: Pick<LeaveView, 'status'>
     ) : null;
 
 /** "Leaving on Friday, 20 December. Leave is pro-rated to your last day. Annual: 3 unused days encashed …"; types set to
- *  bring the last working day forward say "Casual: 2 days can be used to bring your last working day forward." */
+ *  shorten the notice period say "Casual: 2 unused days shorten the notice period." and the new last working day follows. */
 export const settlementText = (v: Pick<LeaveView, 'exit'>) => {
     if (!v.exit) return '';
     const parts = v.exit.settlement.flatMap(s => {
         const out: string[] = [];
         // PROTOTYPE-SETUP (Leave policy settings): both options ticked = the employee's choice; none = the days lapse.
         if (s.choice && s.encash > 0) {
-            out.push(`${s.name}: ${daysText(s.encash)} unused, your choice: encash them in the final settlement or use them to bring your last working day forward.`);
+            out.push(`${s.name}: ${daysText(s.encash)} unused, your choice: encash them in the final settlement or use them to shorten the notice period.`);
             if (s.recover > 0) out.push(`${s.name}: ${daysText(s.recover)} more than earned, recovered in the final settlement.`);
             return out;
         }
         if ((s.lapse ?? 0) > 0) out.push(`${s.name}: ${daysText(s.lapse!)} unused ${(s.lapse ?? 0) <= 1 ? 'lapses' : 'lapse'} when you leave.`);
         if (s.encash > 0) out.push(`${s.name}: ${fmtDays(s.encash)} unused ${s.encash <= 1 ? 'day' : 'days'} encashed in the final settlement.`);
-        if (s.bringForward > 0) out.push(`${s.name}: ${daysText(s.bringForward)} can be used to bring your last working day forward.`);
+        if (s.bringForward > 0) out.push(`${s.name}: ${daysText(s.bringForward)} unused ${s.bringForward <= 1 ? 'shortens' : 'shorten'} the notice period.`);
         if (s.recover > 0) out.push(`${s.name}: ${daysText(s.recover)} more than earned, recovered in the final settlement.`);
         return out;
     });
+    if (v.exit.lastDay) parts.push(`Last working day: ${dayjs(v.exit.lastDay).format('dddd, D MMMM')}.`);
     return `Leaving on ${dayjs(v.exit.date).format('dddd, D MMMM')}. Leave is pro-rated to the last day. ${parts.length ? parts.join(' ') : 'Nothing to settle.'}`;
 };
 

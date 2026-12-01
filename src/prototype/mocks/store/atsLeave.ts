@@ -22,6 +22,7 @@ import type {
     LeaveRequest,
     LeaveRequestInput,
     LeaveRequestRow,
+    LeaveSettlement,
     LeaveSettingsView,
     LeaveTypeConfig,
     LeaveTypeInput,
@@ -80,6 +81,7 @@ import {
     removedPastDays,
     rollForwardDay,
     shortDate,
+    shortenedLastDay,
     typeLabel,
     validateLeave,
     validateLop,
@@ -397,6 +399,16 @@ const existingFor = (mode: DataMode, e: MockEmployee, exclude?: string) =>
         .filter(l => l.id !== exclude && leaveState(l) !== null)
         .map(l => ({ start: l.start, end: l.end, half: l.half, summary: leaveSummary(mode, l) }));
 
+/** Leaving: the settlement, plus the earlier last working day when "Shorten notice period" types have unused days. */
+const exitOf = (date: string, settlement: LeaveSettlement[], cal: WorkCalendar) => {
+    const lastDay = shortenedLastDay(
+        date,
+        settlement.filter(s => s.bringForward > 0 && !s.choice).map(s => ({ days: s.bringForward, count: s.count ?? 'working' })),
+        cal
+    );
+    return { date, settlement, ...(lastDay !== date ? { lastDay } : {}) };
+};
+
 // ---- the ESS view ------------------------------------------------------------------------------------------------
 
 const holidayRange = (mode: DataMode, from: string, to: string) => holidaysOf(mode).filter(h => h.date >= from && h.date <= to);
@@ -443,7 +455,7 @@ export const leaveViewOf = (mode: DataMode, e: MockEmployee): LeaveView => {
         confirmedOn: life.confirmedOn,
         year: { ...y.year, basis: settings.leavePolicy.year },
         dateOfJoin: life.dateOfJoin,
-        exit: life.exitDate && y.settlement ? { date: life.exitDate, settlement: y.settlement } : null,
+        exit: life.exitDate && y.settlement ? exitOf(life.exitDate, y.settlement, calendarOf(mode, e)) : null,
         balances: y.balances.map(({ entitlement: _e, exitOpts: _x, ...b }) => b),
         lateDeductions: y.lateDeductions
             .map(d => {

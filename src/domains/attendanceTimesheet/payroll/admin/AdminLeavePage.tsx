@@ -1,6 +1,6 @@
 // PROTOTYPE-SETUP (Leave module): Payroll → Leave (the former Employee leave page and its Leaves / Leave Requests tabs
 // fold in here; their routes redirect). "Add leave" is pinned top right.
-//   Overview ... Off today · Off this week · Waiting for you · Leave taken this month · On probation; the Off today
+//   Overview ... Off today · Off this week · Waiting for you · Leave taken this month; the Off today
 //                strip; the company leave calendar with "Leave to approve" (waiting for a team, i.e. you) beside it
 //   Leaves ..... approved leave as a table (name + email, type, from, to, duration, reason, applied on, added by, status
 //                Upcoming / On leave now / Taken), filters (when, type, date range, search by name / email / type) and
@@ -81,12 +81,11 @@ const Overview = ({ reloadKey }: { reloadKey: number }) => {
             {!o ? (
                 <Skeleton active paragraph={{ rows: 2 }} />
             ) : (
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-leave-tiles>
+                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-leave-tiles>
                     <CountTile label="Off today" value={o.offToday.length} sub={`of ${o.employees} employees`} />
                     <CountTile label="Off this week" value={o.offThisWeek} sub="people" />
                     <CountTile label="Waiting for you" value={o.waitingForYou} sub="requests" />
                     <CountTile label={`Leave taken in ${o.monthLabel}`} value={fmtDays(o.takenThisMonth)} sub="days, approved" />
-                    <CountTile label="On probation" value={o.onProbation} sub="employees" />
                 </div>
             )}
             <section aria-label="Off today" className={`${ESS_CARD} !py-4`} data-off-today>

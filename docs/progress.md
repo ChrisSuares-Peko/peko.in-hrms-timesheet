@@ -5,6 +5,24 @@ PROTOTYPE-SETUP. Run log. Sources: `docs/dev-notes/dev-notes.json` (the notes) a
 that isn't **done**. The previous run (Leave module updates + module-grouped notes panel, `c34e05f`–`9b91229`) is
 finished and pushed; its log is in git history (`git show 9b91229:docs/progress.md`).
 
+## Leave: "Shorten notice period" and Overview without "On probation" — done
+
+Spec: `docs/dev-notes/dev-notes.json` → pay:settings:leave:types (3 · When an employee leaves) and pay:leave:overview.
+
+Decisions:
+1. **Name**: "Bring last working day forward" → "Shorten notice period" in the drawer, the View popup and the ESS
+   leaving banner. The stored value stays `prepone` / `BRING_FORWARD` (no migration).
+2. **The date**: `shortenedLastDay` takes the unused days off the exit date per the type's "Count leave in"; working
+   days land on the working day before the days taken off; calendar days may land on a weekly off. Several types apply
+   in turn; a half day left over doesn't move it. Shown as `exit.lastDay`; the exit date set by HR isn't changed (F&F
+   is a later module). Older "employee's choice" settlements don't move the date.
+3. **Tooltip** on the "Shorten notice period" option with the example (Fri 18 Dec, 5 days → Fri 11 / Sun 13 Dec).
+4. **Overview**: the "On probation" card is gone (four cards; `onProbation` stays in the API, unused by this page).
+
+Checks: type-check and lint pass; new tests `shortenNotice.test.ts` (4) and updated `settlementText.test.ts` pass.
+18 tests in `src/prototype/mocks/store/__tests__` (ats.test.ts and two others: timesheet/seed scenarios) fail on the
+untouched tree too (date-dependent, today 1 Dec 2026), not changed by this run.
+
 ## Leave email copies: "Also email these people" — done
 
 Spec: `docs/dev-notes/dev-notes.json` → pay:settings:leave:approvals → "Also email these people", guide.shared → email

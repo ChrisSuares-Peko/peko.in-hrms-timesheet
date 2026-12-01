@@ -1176,7 +1176,7 @@ export interface LeaveTypeConfig {
     carryForward: number;
     /**
      * Yearly: when an employee leaves, unused days (pro-rated to the last working day) can be encashed in full & final
-     * settlement and/or used to bring the last working day forward. Both = the employee chooses; none = they lapse.
+     * settlement and/or used to shorten the notice period (the last working day comes earlier). Both = the employee chooses; none = they lapse.
      * Stored only (F&F is a later module). Older data: onLeaving / encashOnExit ENCASH → ['encash'], else ['prepone'].
      */
     exitOpts: LeaveExitOpt[];
@@ -1241,7 +1241,7 @@ export interface SandwichConfig {
 }
 export type LeaveCount = 'working' | 'calendar';
 export type LeaveYearEnd = 'carry' | 'encash' | 'lapse';
-/** Unused leave when someone leaves: encash in full & final settlement · use it to bring the last working day forward. */
+/** Unused leave when someone leaves: encash in full & final settlement · shorten the notice period (unused days bring the last working day earlier). */
 export type LeaveExitOpt = 'encash' | 'prepone';
 /** PROTOTYPE-SETUP (Leave policy settings): when monthly credits land. */
 export type LeaveCreditDate = 'START' | 'END' | 'CUSTOM';
@@ -1493,8 +1493,10 @@ export interface LeaveSettlement {
     name: string;
     /** Unused days paid out in full & final settlement (types set to ENCASH). */
     encash: number;
-    /** Unused days that can bring the last working day forward (types set to BRING_FORWARD). */
+    /** Unused days that shorten the notice period (types set to BRING_FORWARD): the last working day comes earlier. */
     bringForward: number;
+    /** With bringForward: how the type counts leave, so how the days come off the last working day. */
+    count?: LeaveCount;
     /** PROTOTYPE-SETUP (Leave policy settings): both options ticked — the employee chooses (encash and bringForward
      *  then hold the same days). */
     choice?: boolean;
@@ -1552,7 +1554,9 @@ export interface LeaveView {
     confirmedOn: string | null;
     year: { start: string; end: string; basis: LeavePolicy['year'] };
     dateOfJoin: string;
-    exit: { date: string; settlement: LeaveSettlement[] } | null;
+    /** Leaving: the date set, the settlement, and the last working day once unused days shorten the notice period
+     *  (only when it moves). */
+    exit: { date: string; settlement: LeaveSettlement[]; lastDay?: string } | null;
     /** The types that apply to the employee (active, their gender), Comp off last when it's on. */
     balances: LeaveBalance[];
     lateDeductions: LateDeduction[];

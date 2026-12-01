@@ -66,6 +66,10 @@ const Field = ({ label, tip, children, htmlFor }: { label: string; tip?: ReactNo
     </Flex>
 );
 
+/** "Shorten notice period": what it does, with a worked example (see shortenedLastDay). */
+const SHORTEN_TIP =
+    'Unused days bring the last working day earlier, counted the way this type counts leave (Count leave in). Working days skip weekly offs and public holidays; calendar days count every day. Example: last working day Fri 18 Dec, 5 unused days. Working days: Fri 11 Dec. Calendar days: Sun 13 Dec.';
+
 const DEFAULT_MAT: MaternityRule = { d1: 182, d2: 182, d3: 84, pre: 8, post: 0 };
 
 const BLANK: LeaveTypeInput = {
@@ -416,7 +420,15 @@ export const LeaveTypeDrawer = ({
                                 data-lt-exit
                                 options={[
                                     { value: 'encash', label: 'Encash' },
-                                    { value: 'prepone', label: 'Bring last working day forward' },
+                                    {
+                                        value: 'prepone',
+                                        label: (
+                                            <span className="inline-flex items-center" data-lt-exit-shorten>
+                                                Shorten notice period
+                                                <InfoTip title={SHORTEN_TIP} label="About Shorten notice period" />
+                                            </span>
+                                        ),
+                                    },
                                     { value: 'lapse', label: 'Lapse' },
                                 ]}
                             />

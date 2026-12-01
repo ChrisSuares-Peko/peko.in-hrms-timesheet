@@ -78,7 +78,8 @@ A balance (`LeaveBalance`) has these fields:
 
 When the employee has an exit date, `exit.settlement` lists the following for each type:
 - `encash`: unused days paid out, for types set to `ENCASH` (Annual by default).
-- `bringForward`: unused days that can bring the last working day forward, for types set to `BRING_FORWARD`. The ESS banner says "Casual: 2 days can be used to bring your last working day forward." Nothing is settled or moved automatically yet.
+- `bringForward`: unused days that shorten the notice period, for types set to `BRING_FORWARD` ("Shorten notice period"), with `count` (`working` / `calendar`, the type's "Count leave in").
+- `exit.lastDay` (only when it moves): the exit date brought earlier by those days (`shortenedLastDay`). Working days skip the employee's weekly offs and public holidays; calendar days count every day; types apply in turn; only whole days move it. Fri 18 Dec, 5 unused days → working Fri 11 Dec, calendar Sun 13 Dec. The ESS banner says "Casual: 2 days unused shorten the notice period. Last working day: Wednesday, 16 December." The stored exit date itself isn't changed.
 - `recover`: leave taken beyond what was earned up to the exit date. These days are recovered as loss of pay.
 
 ## Endpoints (employee)
