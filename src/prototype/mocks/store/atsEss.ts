@@ -74,6 +74,7 @@ import {
 import {
     absToClock,
     checkInShiftDay,
+    disputeProblem,
     editedCheckInProblem,
     editedCheckOutProblem,
     editedTimeText,
@@ -110,6 +111,7 @@ import {
     exportStatus,
 } from '@src/prototype/rules/timesheetImport';
 
+import { auditDay, notifyDispute, withDisputeEndorsement } from './atsDisputes';
 import { pushNote } from './atsInbox';
 import { leaveViewOf } from './atsLeave';
 import { atsReimbursements } from './atsRequests';
@@ -612,18 +614,24 @@ const HHMM = /^\d{2}:\d{2}$/;
  */
 const checkCorrection = (mode: DataMode, e: MockEmployee, input: CorrectionInput) => {
     const settings = getSettings(mode);
-    if (!hasCheckIn(settings.mode)) {
-        throw new RuleError(hasTracking(settings.mode) ? 'Attendance corrections are off — your company uses timesheets only.' : NOT_TRACKED);
+    // PROTOTYPE-SETUP (Attendance module): days attendance was tracked can be disputed after it's switched off too.
+    if (!hasCheckIn(settings.mode) && !attendanceWasOn(settings)) {
+        throw new RuleError(hasTracking(settings.mode) ? 'Attendance disputes are off — your company uses timesheets only.' : NOT_TRACKED);
     }
     const t = today();
     if (!input?.date || input.date > t) throw new RuleError('Pick today or an earlier day.', 400);
     if (input.date < e.dateOfJoin) throw new RuleError('That day is before your joining date.', 400);
     if (isDayLocked(mode, input.date)) throw new RuleError(lockReasonFor(input.date));
-    const reason = input.reason?.trim();
-    if (!reason) throw new RuleError('Add a reason for the correction.', 400);
     const day = attendanceDay(mode, e, input.date);
-    if (day.open) {
-        throw new RuleError(day.carried ? 'Still checked in. Check out from the Today panel first.' : 'Check out first, then request a correction.');
+    // PROTOTYPE-SETUP (Attendance module): the "how far back" window; not on full-day leave (weekly offs and holidays
+    // can be disputed: people can work on them).
+    const problem = disputeProblem({ date: input.date, today: t, windowDays: settings.attWindowDays, fullDayLeave: day.status === 'on-leave' && !day.halfLeave && !day.checkIn, employed: day.label !== 'After the last working day' });
+    if (problem) throw new RuleError(problem, 400);
+    if (!attTrackedOn(settings, input.date) && !day.checkIn) throw new RuleError('Attendance wasn’t on that day.', 400);
+    const reason = input.reason?.trim();
+    if (!reason) throw new RuleError('Add a reason for the dispute.', 400);
+    if (day.open && !day.status.startsWith('missing')) {
+        throw new RuleError(day.carried ? 'Still checked in. Check out from the Today panel first.' : 'Check out first, then raise a dispute.');
     }
     const requestedIn = input.checkIn ?? day.checkIn;
     const requestedOut = input.checkOut ?? day.checkOut;
@@ -642,27 +650,45 @@ const checkCorrection = (mode: DataMode, e: MockEmployee, input: CorrectionInput
     return { day, reason, requested: { checkIn: requestedIn, checkOut: requestedOut, outDays: requestedOut ? outDays : 0 } };
 };
 
-export const createCorrection = (mode: DataMode, e: MockEmployee, input: CorrectionInput): AttendanceCorrection => {
+/** Open = waiting at any level, or sent back for an update (one open dispute per day). */
+const isOpenDispute = (c: AttendanceCorrection) => c.trail.status.startsWith('PENDING') || c.trail.status === 'UPDATE_REQUESTED';
+
+export const createCorrection = (mode: DataMode, e: MockEmployee, input: CorrectionInput, replacing?: string): AttendanceCorrection => {
     const settings = getSettings(mode);
     const { day, reason, requested } = checkCorrection(mode, e, input);
-    if (correctionsOf(mode, e).some(c => c.date === input.date && c.trail.status.startsWith('PENDING'))) {
-        throw new RuleError(`A correction for ${dayLabel(input.date)} is already waiting for approval.`);
+    if (correctionsOf(mode, e).some(c => c.id !== replacing && c.date === input.date && isOpenDispute(c))) {
+        throw new RuleError(`There’s already an open dispute for ${dayLabel(input.date)}. Edit it instead.`);
     }
     const at = nowIso();
+    const current = { checkIn: day.checkIn, checkOut: day.checkOut, outDays: day.outDays };
     const correction: AttendanceCorrection = {
-        id: `ac-${Date.now().toString(36)}`,
+        id: `ac-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
         employeeId: e.id,
         date: input.date,
-        current: { checkIn: day.checkIn, checkOut: day.checkOut, outDays: day.outDays },
+        current,
         requested,
         reason,
         ...(input.fromTimesheet ? { fromTimesheet: true } : {}),
-        trail: startTrail('attendance', managerRef(e), settings, routeContext(e)),
+        // PROTOTYPE-SETUP (Attendance module): plus the extra approval for big changes.
+        trail: withDisputeEndorsement(mode, e, startTrail('attendance', managerRef(e), settings, routeContext(e)), current, requested),
         createdAt: at,
         updatedAt: at,
     };
-    atsCorrections.update(mode, list => [correction, ...list]);
+    atsCorrections.update(mode, list => [correction, ...list.filter(x => x.id !== replacing)]);
+    auditDay(mode, e.id, input.date, 'Dispute', null, `${requested.checkIn ?? '—'}–${requested.checkOut ?? '—'}`, replacing ? `Dispute edited (${replacing} deleted, ${correction.id} raised): ${reason}` : `Dispute raised: ${reason}`, e.fullName);
+    notifyDispute(mode, correction, 'waiting');
     return correction;
+};
+
+/**
+ * PROTOTYPE-SETUP (Attendance module): edit a dispute any time before final approval (waiting at any level, or sent
+ * back): the old request is deleted and a new one starts again at Level 1 (both logged in the day's audit trail).
+ */
+export const editCorrection = (mode: DataMode, e: MockEmployee, id: string, input: Partial<CorrectionInput> | undefined) => {
+    const c = atsCorrections.get(mode).find(x => x.id === id && x.employeeId === e.id);
+    if (!c) throw new RuleError('Dispute not found.', 404);
+    if (!isOpenDispute(c)) throw new RuleError('This dispute is already decided. Raise a new one if the record is still wrong.');
+    return createCorrection(mode, e, { ...(input ?? {}), date: c.date } as CorrectionInput, c.id);
 };
 
 export const cancelCorrection = (mode: DataMode, e: MockEmployee, id: string) => {
@@ -682,10 +708,11 @@ export const resubmitCorrection = (mode: DataMode, e: MockEmployee, id: string, 
     if (!c) throw new RuleError('Correction not found.', 404);
     const { day, reason, requested } = checkCorrection(mode, e, { ...(input ?? {}), date: c.date } as CorrectionInput);
     const at = nowIso();
-    const trail = resubmitTrail(c.trail, at, e.fullName);
-    atsCorrections.update(mode, list =>
-        list.map(x => (x.id === id ? { ...x, current: { checkIn: day.checkIn, checkOut: day.checkOut, outDays: day.outDays }, requested, reason, trail, updatedAt: at } : x))
-    );
+    const current = { checkIn: day.checkIn, checkOut: day.checkOut, outDays: day.outDays };
+    const trail = withDisputeEndorsement(mode, e, resubmitTrail(c.trail, at, e.fullName), current, requested);
+    atsCorrections.update(mode, list => list.map(x => (x.id === id ? { ...x, current, requested, reason, trail, updatedAt: at } : x)));
+    const next = atsCorrections.get(mode).find(x => x.id === id);
+    if (next) notifyDispute(mode, next, 'waiting');
     return correctionsView(mode, e);
 };
 

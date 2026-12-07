@@ -151,6 +151,9 @@ export const createCorrection = (s: AtsScope, body: CorrectionInput) =>
 export const cancelCorrection = (s: AtsScope, id: string) =>
     call<CorrectionWithStatus[]>(s, 'post', `corrections/${id}/cancel`);
 /** PROTOTYPE-SETUP (My team, Slice 2): update a request that was sent back and send it again (to the manager first). */
+/** PROTOTYPE-SETUP (Attendance module): edit a dispute before final approval — replaced by a new one at Level 1. */
+export const editCorrection = (s: AtsScope, id: string, body: { checkIn: string | null; checkOut: string | null; outDays: number; reason: string }) =>
+    call<AttendanceCorrection>(s, 'put', `corrections/${id}`, { body });
 export const resubmitCorrection = (s: AtsScope, id: string, body: { checkIn: string | null; checkOut: string | null; outDays: number; reason: string }) =>
     call<CorrectionWithStatus[]>(s, 'post', `corrections/${id}/resubmit`, { body });
 // PROTOTYPE-SETUP (HR rules, Slice 1): no automatic check-out — check out of an earlier day still open; breaks.

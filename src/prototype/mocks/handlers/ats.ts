@@ -33,6 +33,7 @@ import {
     attendanceMonthOf,
     cancelCorrection,
     resubmitCorrection,
+    editCorrection,
     resubmitOvertime,
     cancelOvertime,
     checkIn,
@@ -239,6 +240,8 @@ export const atsRoutes: MockRoute[] = [
     route('POST', `${A}/corrections/:id/cancel`, ess((ctx, me) => cancelCorrection(ctx.mode, me, ctx.params.id!))),
     // PROTOTYPE-SETUP (My team, Slice 1): update a request that was sent back and send it again (to the manager first).
     route('POST', `${A}/corrections/:id/resubmit`, ess((ctx, me) => resubmitCorrection(ctx.mode, me, ctx.params.id!, ctx.body))),
+    // PROTOTYPE-SETUP (Attendance module): edit a dispute before final approval (replaced; starts again at Level 1).
+    route('PUT', `${A}/corrections/:id`, ess((ctx, me) => editCorrection(ctx.mode, me, ctx.params.id!, ctx.body))),
 
     // ---- ESS: my profile (PROTOTYPE-SETUP: Overview, Slice 1) ---------------------------------------------
     route('GET', `${A}/profile`, ess((ctx, me) => myProfileOf(ctx.mode, me))),

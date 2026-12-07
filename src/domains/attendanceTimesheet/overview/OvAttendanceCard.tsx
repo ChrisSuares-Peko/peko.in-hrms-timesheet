@@ -1,16 +1,17 @@
-// PROTOTYPE-SETUP (Overview; ESS design, Slice 2; HR rules, Slice 2): section 2 — "Attendance" with "Open". The ESS
-// status-block pattern (pin icon, bold status, date underneath) carries the day:
-//   Not checked in · Shift 9:30 AM – 6:30 PM        (grey)
-//   Checked in at 9:24 AM · 3h 12m                  (live; green on time, amber late)
-//   On break since 1:05 PM · 3h 40m since check-in  (amber)
-//   Checked out at 6:40 PM · 9h 16m at work         (done)
-//   Still checked in from Wed, 14 Oct               (amber — an earlier day isn't checked out)
-//   On casual leave / {holiday} / Weekly off        (blue / blue / grey)
-// Under it, "N breaks today · total" with "Edit breaks" (today's breaks, edited directly). Three buttons, one use
-// each for in / out: Check in (red until used, then grey "Checked in 9:24 AM"); Start break / End break (only while
-// checked in, amber while on a break); Check out (red while checked in, then grey "Checked out 6:40 PM"). There's no
-// automatic check-out: while an earlier day is still open, an amber note and "Check out from {date}" replace them
-// (Check in disabled). A small note reminds to check out.
+// PROTOTYPE-SETUP (Overview; ESS design, Slice 2; HR rules, Slice 2; Attendance module): "Attendance today".
+// The status block carries the day:
+//   Yet to check in · Shift 9:30 AM–6:30 PM          (grey)
+//   Checked in at 9:40 AM · 2h 10m                   (live; green on time, amber late)
+//   On break since 1:05 PM · 3h 40m since check-in   (amber)
+//   Checked out at 6:40 PM · 9h 16m at work          (done)
+//   Still checked in from Wed, 14 Oct                (amber — an earlier shift isn't checked out)
+//   On casual leave / {holiday} / Weekly off         (blue / blue / grey)
+// Four buttons in a 3-row grid: Check in (full width) · Start break | End break · Check out (full width). Only the
+// one that makes sense is active, and each disables as soon as it's pressed (and while its popup is open), so a
+// double click counts once. Check in / Check out open the confirmation popup (PunchModal); breaks don't. An earlier
+// shift never checked out: a warning, Check in disabled, and row 3 becomes "Check out from {date}". Last night's
+// night shift is the current session, not an earlier one. The note under the buttons follows the auto check-out
+// setting.
 import { useState } from 'react';
 
 import { Alert, Button, Tooltip, Typography } from 'antd';
@@ -25,19 +26,23 @@ import { showToast } from '@src/slices/apiSlice';
 
 import { checkIn, checkOut, checkOutPrevious, endBreak, startBreak } from '../api';
 import LocationBar from './LocationBar';
+import PunchModal, { type PunchKind, type PunchResult } from './PunchModal';
 import { displayTime, formatDuration } from '../components/format';
 import BreaksModal from '../ess/BreaksModal';
-import { secondsSince, useNow } from '../ess/ui';
+import { useNow } from '../ess/ui';
 import { useAtsScope } from '../hooks/useAtsScope';
 import type { AtsOverview } from '../types';
 
 const { Text } = Typography;
 
+/** When the session started: the shift day plus inDays (a night-shift check-in after midnight). */
+const startOf = (t: Pick<AtsOverview['today'], 'date' | 'checkIn' | 'inDays'>) => dayjs(`${t.date}T${t.checkIn}`).add(t.inDays ?? 0, 'day');
+
 /** Minutes from check-in to check-out, or to now while still checked in (never negative). */
-export const minutesAtWork = (t: Pick<AtsOverview['today'], 'date' | 'checkIn' | 'checkOut'>, now: number) => {
+export const minutesAtWork = (t: Pick<AtsOverview['today'], 'date' | 'checkIn' | 'checkOut' | 'inDays' | 'outDays'>, now: number) => {
     if (!t.checkIn) return 0;
-    if (t.checkOut) return Math.max(0, dayjs(`${t.date}T${t.checkOut}`).diff(dayjs(`${t.date}T${t.checkIn}`), 'minute'));
-    return Math.floor(secondsSince(t.date, t.checkIn, now) / 60);
+    if (t.checkOut) return Math.max(0, dayjs(`${t.date}T${t.checkOut}`).add(t.outDays ?? 0, 'day').diff(startOf(t), 'minute'));
+    return Math.max(0, Math.floor(dayjs(now).diff(startOf(t), 'second') / 60));
 };
 
 /** "Wed, 14 Oct" */
@@ -53,11 +58,12 @@ export const attendanceStrip = (t: AtsOverview['today'], now: number): { text: s
     if (t.checkIn && t.checkOut) return { text: `Checked out at ${displayTime(t.checkOut)} · ${worked} at work`, tone: 'done' };
     if (t.checkIn) {
         const late = t.lateMinutes > 0 || t.status === 'late';
-        return { text: `Checked in at ${displayTime(t.checkIn)} · ${worked}`, tone: late ? 'late' : 'onTime' };
+        const since = t.inDays ? ` (${dayShort(t.date)} shift)` : '';
+        return { text: `Checked in at ${displayTime(t.checkIn)}${since} · ${worked}`, tone: late ? 'late' : 'onTime' };
     }
     if (t.status === 'holiday') return { text: `${t.label ?? 'Holiday'} · Office closed`, tone: 'info' };
     if (t.status === 'weekly-off') return { text: 'Weekly off', tone: 'idle' };
-    return { text: 'Not checked in', tone: 'idle' };
+    return { text: `Yet to check in · Shift ${t.shiftText ?? ''}`.trim(), tone: 'idle' };
 };
 
 /** "1 break today · 45m" / "No breaks today" (a running break counts until now). */
@@ -75,10 +81,12 @@ export const breaksLine = (t: AtsOverview['today'], now: number) => {
 const RED = { backgroundColor: '#FF3A3A', borderColor: '#FF3A3A', color: '#fff' };
 const AMBER = { backgroundColor: '#FFFAEB', borderColor: '#F79009', color: '#B54708' };
 
+type Busy = 'in' | 'out' | 'start' | 'end' | 'previous' | null;
+
 /**
- * PROTOTYPE-SETUP (Attendance tab, Slice 1; HR rules, Slice 2): the status block, today's breaks, the buttons and
- * the note, shared by the Overview card and the Attendance tab's Today card. Returns siblings so the card's own
- * layout (gap, pinning) applies.
+ * PROTOTYPE-SETUP (Attendance tab, Slice 1; HR rules, Slice 2; Attendance module): the status block, today's breaks,
+ * the 3-row button grid, the popup and the note, shared by the Overview card and the Attendance tab's Today card.
+ * Returns siblings so the card's own layout (gap, pinning) applies.
  */
 export const AttendancePunch = ({
     overview,
@@ -93,81 +101,62 @@ export const AttendancePunch = ({
 }) => {
     const scope = useAtsScope();
     const dispatch = useAppDispatch();
-    const [busy, setBusy] = useState<'in' | 'out' | 'break' | 'previous' | null>(null);
+    // The pressed button (and its popup) — every button is disabled until it's done, so a double click counts once.
+    const [busy, setBusy] = useState<Busy>(null);
+    const [popup, setPopup] = useState<PunchKind | null>(null);
     const [editing, setEditing] = useState(false);
     const t = overview.today;
     const onClock = Boolean(t.checkIn) && !t.checkOut;
     const now = useNow(onClock, 30000);
     const strip = attendanceStrip(t, now);
     const toast = (description: string) => dispatch(showToast({ description, variant: 'success' }));
+    const locked = busy !== null || popup !== null;
 
-    const run = async (kind: 'in' | 'out' | 'break' | 'previous') => {
+    const breakRun = async (kind: 'start' | 'end') => {
         setBusy(kind);
-        let res: AtsOverview | false = false;
-        if (kind === 'in') res = await checkIn(scope);
-        else if (kind === 'out') res = await checkOut(scope);
-        else if (kind === 'previous') res = await checkOutPrevious(scope);
-        else res = t.onBreak ? await endBreak(scope) : await startBreak(scope);
+        const res = kind === 'start' ? await startBreak(scope) : await endBreak(scope);
         setBusy(null);
         if (!res) return;
         onOverview(res);
-        const r = res.today;
-        if (kind === 'in' && r.checkIn) toast(`Checked in at ${displayTime(r.checkIn)}`);
-        if (kind === 'out' && r.checkOut) toast(`Checked out at ${displayTime(r.checkOut)}`);
-        if (kind === 'break') {
-            const last = r.breaks[r.breaks.length - 1];
-            if (last) toast(r.onBreak ? `Break started at ${displayTime(last.start)}` : `Break ended at ${displayTime(last.end ?? last.start)}`);
-        }
-        if (kind === 'previous' && t.openFrom) {
-            const at = dayjs().format('HH:mm');
-            toast(`Checked out from ${dayShort(t.openFrom.date)} at ${displayTime(at)}. If that’s not when you left, request a correction.`);
-        }
+        const last = res.today.breaks[res.today.breaks.length - 1];
+        if (last) toast(kind === 'start' ? `Break started at ${displayTime(last.start)}` : `Break ended at ${displayTime(last.end ?? last.start)}`);
     };
 
-    const sub = `${dayjs(t.date).format('dddd, D MMMM')} · Shift ${displayTime(overview.shift.start)} – ${displayTime(overview.shift.end)}`;
+    const confirm = async (r: PunchResult) => {
+        const kind = popup;
+        if (!kind) return;
+        setBusy(kind);
+        let res: AtsOverview | false = false;
+        if (kind === 'in') res = await checkIn(scope, r);
+        else if (kind === 'out') res = await checkOut(scope, r);
+        else res = await checkOutPrevious(scope, r);
+        setBusy(null);
+        if (!res) return;
+        setPopup(null);
+        onOverview(res);
+        const x = res.today;
+        if (kind === 'in' && x.checkIn) toast(`Checked in at ${displayTime(x.checkIn)}`);
+        if (kind === 'out' && x.checkOut) toast(`Checked out at ${displayTime(x.checkOut)}`);
+        if (kind === 'previous' && t.openFrom) toast(`Checked out from ${dayShort(t.openFrom.date)}${r.at ? ` at ${displayTime(r.at)}` : ''}. If that’s not when you left, raise a dispute.`);
+    };
 
-    // An earlier day still open: check out of it first (no automatic check-out).
-    if (t.openFrom && !t.checkIn) {
-        const from = dayShort(t.openFrom.date);
-        return (
-            <>
-                <EssStatusBlock tone={strip.tone} title={strip.text} sub={sub} />
-                {/* PROTOTYPE-SETUP (Final batch): "Working from" can be picked before today's check-in. */}
-                {overview.mode === 'attendance' && <LocationBar overview={overview} onOverview={onOverview} />}
-                <Alert
-                    type="warning"
-                    showIcon
-                    data-open-session
-                    message={
-                        <span className="text-sm">
-                            You’re still checked in from <b>{from}</b> (since {displayTime(t.openFrom.checkIn)}). Check out of that day before checking in today.
-                        </span>
-                    }
-                />
-                <div className={`flex flex-col gap-2 ${pinActions ? 'mt-auto' : ''}`} data-punch>
-                    <Button block style={RED} className={ESS_BUTTON} loading={busy === 'previous'} onClick={() => run('previous')}>
-                        Check out from {from}
-                    </Button>
-                    <Tooltip title="Check out from the previous day first">
-                        <Button block disabled className={ESS_BUTTON}>
-                            Check in
-                        </Button>
-                    </Tooltip>
-                </div>
-                <span className={ESS_CAPTION}>{REMEMBER_CHECK_OUT_NOTE}</span>
-            </>
-        );
-    }
-
+    const sub = `${dayjs(t.sessionDate ?? t.date).format('dddd, D MMMM')} · Shift ${t.shiftText ?? `${displayTime(overview.shift.start)}–${displayTime(overview.shift.end)}`}`;
+    const previous = Boolean(t.openFrom && !t.checkIn);
+    const canStart = t.canStartBreak && !t.onBreak;
+    const canEnd = t.canEndBreak && t.onBreak;
     let outTitle = t.hint;
     if (!t.checkIn) outTitle = 'Check in first';
     else if (t.checkOut) outTitle = `Checked out at ${displayTime(t.checkOut)}`;
-    const canBreak = t.canStartBreak || t.canEndBreak;
+    let inLabel = 'Check in';
+    if (t.checkIn) inLabel = `Checked in ${displayTime(t.checkIn)}`;
+    let inTip = t.hint;
+    if (t.checkIn) inTip = `Checked in at ${displayTime(t.checkIn)}`;
+    else if (previous) inTip = 'Check out from the previous shift first';
 
     return (
         <>
             <EssStatusBlock tone={strip.tone} title={strip.text} sub={sub} />
-            {/* PROTOTYPE-SETUP (Final batch, Slice 5): leave deducted for today's late check-in. */}
+            {/* PROTOTYPE-SETUP (Final batch, Slice 5): the deduction for today's late check-in. */}
             {t.lateDeduction && t.lateDeduction.state !== 'reversed' && t.lateMinutes > 0 && (
                 <span className="-mt-1 rounded-lg bg-[var(--peko-warning-bg)] px-3 py-2 text-xs leading-4 text-[var(--peko-text)]" data-late-note>
                     {lateTodayNote(t.lateDeduction, formatDuration(t.lateMinutes))}
@@ -175,6 +164,18 @@ export const AttendancePunch = ({
             )}
             {/* PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — "Working from". */}
             {overview.mode === 'attendance' && <LocationBar overview={overview} onOverview={onOverview} />}
+            {previous && t.openFrom && (
+                <Alert
+                    type="warning"
+                    showIcon
+                    data-open-session
+                    message={
+                        <span className="text-sm">
+                            You’re still checked in from <b>{dayShort(t.openFrom.date)}</b> (since {displayTime(t.openFrom.checkIn)}). Check out of that shift before checking in again.
+                        </span>
+                    }
+                />
+            )}
             {t.checkIn && (
                 <div className="-mt-1 flex items-center justify-between gap-2 text-sm text-[var(--peko-muted)]" data-breaks-today>
                     <span>{breaksLine(t, now)}</span>
@@ -185,24 +186,52 @@ export const AttendancePunch = ({
                     )}
                 </div>
             )}
-            <div className={`flex flex-col gap-2 ${pinActions ? 'mt-auto' : ''}`} data-punch>
-                <Tooltip title={t.checkIn ? `Checked in at ${displayTime(t.checkIn)}` : t.hint}>
-                    <Button block disabled={!t.canCheckIn} loading={busy === 'in'} style={t.canCheckIn ? RED : undefined} className={ESS_BUTTON} onClick={() => run('in')}>
-                        {t.checkIn ? `Checked in ${displayTime(t.checkIn)}` : 'Check in'}
+            <div className={`grid grid-cols-2 gap-2 ${pinActions ? 'mt-auto' : ''}`} data-punch>
+                <Tooltip title={inTip}>
+                    <Button
+                        block
+                        className={`${ESS_BUTTON} col-span-2`}
+                        disabled={!t.canCheckIn || locked}
+                        loading={busy === 'in'}
+                        style={t.canCheckIn && !locked ? RED : undefined}
+                        onClick={() => setPopup('in')}
+                        data-check-in
+                    >
+                        {inLabel}
                     </Button>
                 </Tooltip>
-                <Tooltip title={canBreak ? undefined : 'Available while checked in'}>
-                    <Button block disabled={!canBreak} loading={busy === 'break'} style={t.onBreak ? AMBER : undefined} className={ESS_BUTTON} onClick={() => run('break')}>
-                        {t.onBreak ? 'End break' : 'Start break'}
+                <Tooltip title={canStart ? undefined : 'Available while checked in and not on a break'}>
+                    <Button block className={ESS_BUTTON} disabled={!canStart || locked} loading={busy === 'start'} onClick={() => breakRun('start')} data-start-break>
+                        Start break
                     </Button>
                 </Tooltip>
-                <Tooltip title={t.canCheckOut ? undefined : outTitle}>
-                    <Button block disabled={!t.canCheckOut} loading={busy === 'out'} style={t.canCheckOut ? RED : undefined} className={ESS_BUTTON} onClick={() => run('out')}>
-                        {t.checkOut ? `Checked out ${displayTime(t.checkOut)}` : 'Check out'}
+                <Tooltip title={canEnd ? undefined : 'Available while on a break'}>
+                    <Button block className={ESS_BUTTON} disabled={!canEnd || locked} loading={busy === 'end'} style={canEnd && !locked ? AMBER : undefined} onClick={() => breakRun('end')} data-end-break>
+                        End break
                     </Button>
                 </Tooltip>
+                {previous && t.openFrom ? (
+                    <Button block className={`${ESS_BUTTON} col-span-2`} style={locked ? undefined : RED} disabled={locked} loading={busy === 'previous'} onClick={() => setPopup('previous')} data-check-out-previous>
+                        Check out from {dayShort(t.openFrom.date)}
+                    </Button>
+                ) : (
+                    <Tooltip title={t.canCheckOut ? undefined : outTitle}>
+                        <Button
+                            block
+                            className={`${ESS_BUTTON} col-span-2`}
+                            disabled={!t.canCheckOut || locked}
+                            loading={busy === 'out'}
+                            style={t.canCheckOut && !locked ? RED : undefined}
+                            onClick={() => setPopup('out')}
+                            data-check-out
+                        >
+                            {t.checkOut ? `Checked out ${displayTime(t.checkOut)}` : 'Check out'}
+                        </Button>
+                    </Tooltip>
+                )}
             </div>
-            <Text className={ESS_CAPTION}>{REMEMBER_CHECK_OUT_NOTE}</Text>
+            <Text className={ESS_CAPTION}>{overview.punch?.note ?? REMEMBER_CHECK_OUT_NOTE}</Text>
+            <PunchModal kind={popup} overview={overview} busy={busy !== null} onCancel={() => busy === null && setPopup(null)} onConfirm={confirm} />
             <BreaksModal open={editing} overview={overview} onClose={() => setEditing(false)} onSaved={onOverview} />
         </>
     );

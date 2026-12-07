@@ -87,6 +87,7 @@ import {
 import { MATERNITY_CHILD_LABEL, daysText, eventDateLabel, eventInfoText, isMaternity, sandwichOf, shortDate, typeLabel } from '@src/prototype/rules/leave';
 import { isAutoSubmitDue, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
 
+import { notifyDispute } from './atsDisputes';
 import { attendanceMonthOf, autoSubmitNote, submitWeekRecord, timesheetMonthOf } from './atsEss';
 import { applyLeaveDecision, changeBalanceLine, leaveBalanceLine } from './atsLeave';
 import { applyApprovedProfile, atsProfileRequests } from './atsProfile';
@@ -888,7 +889,8 @@ export const decideRequest = (
         const trail = decide(c.trail, actor.role, decision, comment, at, actorName(actor), actor.role === 'MANAGER' ? actor.manager.id : undefined);
         atsCorrections.update(mode, list => list.map(x => (x.id === id ? { ...x, trail, updatedAt: at } : x)));
         if (trail.status === 'APPROVED') {
-            // Breaks are kept; the times (and the check-out day) come from the request.
+            // Breaks are kept; the times (and the check-out day) come from the request. Any deduction the new times
+            // take away is given back automatically (deductions are worked out from the record).
             const existing = recordOf(mode, findEmployee(c.employeeId)!, c.date);
             saveRecord(mode, {
                 ...(existing ?? { breaks: [] }),
@@ -897,10 +899,24 @@ export const decideRequest = (
                 checkIn: c.requested.checkIn,
                 checkOut: c.requested.checkOut,
                 outDays: c.requested.checkOut ? c.requested.outDays : 0,
+                // PROTOTYPE-SETUP (Attendance module): an approved dispute isn't an edit or an automatic check-out.
+                inEdited: null,
+                outEdited: null,
+                auto: false,
                 source: 'correction',
+                audit: [
+                    ...(existing?.audit ?? []),
+                    { at, by: actorName(actor), field: 'Dispute approved', before: `${c.current.checkIn ?? '—'}–${c.current.checkOut ?? '—'}`, after: `${c.requested.checkIn ?? '—'}–${c.requested.checkOut ?? '—'}`, why: c.reason },
+                ],
             });
         }
-        return correctionItem(mode, { ...c, trail }, actor.role)!;
+        // PROTOTYPE-SETUP (Attendance module): the next approver, or the employee, is told.
+        const after = { ...c, trail };
+        if (trail.status === 'APPROVED') notifyDispute(mode, after, 'approved');
+        else if (trail.status === 'REJECTED') notifyDispute(mode, after, 'rejected');
+        else if (trail.status === 'UPDATE_REQUESTED') notifyDispute(mode, after, 'update');
+        else notifyDispute(mode, after, 'waiting');
+        return correctionItem(mode, after, actor.role)!;
     }
     const o = atsOvertime.get(mode).find(x => x.id === id);
     if (!o) throw new RuleError('Request not found.', 404);
