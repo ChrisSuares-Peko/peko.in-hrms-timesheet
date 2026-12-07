@@ -387,8 +387,8 @@ export const getAdminLeaveView = (s: AtsScope, employeeId: number) => call<Leave
 /** PROTOTYPE-SETUP (Bulk attendance upload): the review of the file's rows, and the import. */
 export const reviewAttendanceUpload = (s: AtsScope, rows: string[][], replace: boolean) =>
     call<{ rows: AttendanceImportRow[] }>(s, 'post', 'payroll/admin/attendance/upload/review', { body: { rows, replace } });
-export const importAttendanceUpload = (s: AtsScope, rows: { employeeId: string; date: string; checkIn: string; checkOut: string | null }[], replace: boolean) =>
-    call<{ imported: number; replaced: number; message: string }>(s, 'post', 'payroll/admin/attendance/upload', { body: { rows, replace } });
+export const importAttendanceUpload = (s: AtsScope, rows: { employeeId: string; date: string; checkIn: string; checkOut: string | null }[], replace: boolean, fileName?: string) =>
+    call<{ imported: number; replaced: number; message: string }>(s, 'post', 'payroll/admin/attendance/upload', { body: { rows, replace, fileName } });
 /** PROTOTYPE-SETUP (Leave fixes): Balances → Adjust balance (add / deduct days with a reason). */
 export const adjustLeaveBalance = (s: AtsScope, employeeId: number, body: { type: string; direction: 'add' | 'deduct'; days: number; reason: string }) =>
     call<{ message: string }>(s, 'post', `payroll/admin/leave/${employeeId}/adjust`, { body });

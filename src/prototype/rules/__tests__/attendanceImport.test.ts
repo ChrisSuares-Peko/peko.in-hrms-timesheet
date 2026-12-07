@@ -7,6 +7,7 @@ import {
     ATTENDANCE_TEMPLATE_COLUMNS,
     attendanceReviewSummary,
     attendanceTemplateRows,
+    importStatusText,
     attendanceToImport,
     checkOutNextDay,
     parseClock,
@@ -96,13 +97,45 @@ describe('bulk attendance upload: review', () => {
         expect(attendanceReviewSummary(off)).toBe('3 to import · 6 with problems · 1 already recorded');
         expect(attendanceReviewSummary(on)).toBe('4 to import · 6 with problems · 1 already recorded');
     });
-    it('the template has the four columns and two sample rows (24-hour and AM/PM) that review as Ready', () => {
-        expect(attendanceTemplateRows(['ACME-003', 'ACME-004'], '2026-11-24')).toEqual([
+    it('the template has the five columns and two sample rows (24-hour and AM/PM) that review as Ready', () => {
+        const people = [
+            { code: 'ACME-001', name: 'Arjun Mehta' },
+            { code: 'ACME-004', name: 'Sneha Iyer' },
+        ];
+        expect(attendanceTemplateRows(people, '2026-11-24')).toEqual([
             [...ATTENDANCE_TEMPLATE_COLUMNS],
-            ['ACME-003', '2026-11-24', '09:30', '18:30'],
-            ['ACME-004', '2026-11-24', '10:00 AM', '7:15 PM'],
+            ['ACME-001', 'Arjun Mehta', '2026-11-24', '09:30', '18:30'],
+            ['ACME-004', 'Sneha Iyer', '2026-11-24', '10:00 AM', '7:15 PM'],
         ]);
-        const review = reviewAttendanceRows(attendanceTemplateRows(['ACME-001', 'ACME-004'], '2026-11-24'), ctx);
+        const review = reviewAttendanceRows(attendanceTemplateRows(people, '2026-11-24'), ctx);
         expect(review.map(r => r.status)).toEqual(['ready', 'ready']);
+    });
+    // PROTOTYPE-SETUP (Attendance module): the name has to match the ID; days outside employment are refused.
+    it('name mismatch, before the joining date, after the last working day', () => {
+        const emp = {
+            ...ctx,
+            employees: [
+                { employeeId: 'ACME-001', name: 'Arjun Mehta', dateOfJoin: '2026-01-05', exitDate: null },
+                { employeeId: 'ACME-004', name: 'Sneha Iyer', dateOfJoin: '2026-11-10', exitDate: '2026-11-20' },
+            ],
+        };
+        const rows = reviewAttendanceRows(
+            [
+                ['Employee ID', 'Employee name', 'Date', 'Check-in', 'Check-out'],
+                ['ACME-001', 'Rahul Verma', '2026-11-18', '09:30', '18:30'],
+                ['ACME-004', 'Sneha Iyer', '2026-11-05', '09:30', '18:30'],
+                ['ACME-004', 'sneha  iyer', '2026-11-22', '09:30', '18:30'],
+                ['ACME-001', 'Arjun Mehta', '2026-11-19', '09:30', '18:30'],
+            ],
+            emp
+        );
+        expect(rows.map(r => [r.status, r.problemDate ?? null])).toEqual([
+            ['name', null],
+            ['beforeJoining', '2026-11-10'],
+            ['afterExit', '2026-11-20'],
+            ['ready', null],
+        ]);
+        expect(importStatusText(rows[1], d => d)).toBe('Before the joining date (2026-11-10)');
+        expect(importStatusText(rows[0], d => d)).toBe('Name doesn’t match the Employee ID (Arjun Mehta)');
     });
 });

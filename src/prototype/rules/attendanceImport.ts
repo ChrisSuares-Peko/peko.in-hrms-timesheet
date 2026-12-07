@@ -9,15 +9,19 @@
 //   Import ..... the Ready (and Will replace) rows become attendance records marked source = upload
 import { parseHolidayDate } from './holidayImport';
 
-export const ATTENDANCE_TEMPLATE_COLUMNS = ['Employee ID', 'Date', 'Check-in', 'Check-out'] as const;
+// PROTOTYPE-SETUP (Attendance module): the template has the employee's name too (a file without it still reads).
+export const ATTENDANCE_TEMPLATE_COLUMNS = ['Employee ID', 'Employee name', 'Date', 'Check-in', 'Check-out'] as const;
 
 export const ATTENDANCE_IMPORT_STATUS = {
     ready: 'Ready',
     recorded: 'Already recorded, skipped',
     replace: 'Will replace',
     employee: 'Employee ID not found',
+    name: 'Name doesn’t match the Employee ID',
     date: 'Date isn’t a date',
     future: 'Date is in the future',
+    beforeJoining: 'Before the joining date',
+    afterExit: 'After the last working day',
     checkIn: 'Check-in time is missing or not a time',
     checkOut: 'Check-out isn’t a time',
     duplicate: 'Duplicate row',
@@ -26,7 +30,7 @@ export const ATTENDANCE_IMPORT_STATUS = {
 export type AttendanceImportStatus = keyof typeof ATTENDANCE_IMPORT_STATUS;
 
 /** Statuses that are problems (the row is never imported). */
-export const ATTENDANCE_PROBLEMS: AttendanceImportStatus[] = ['employee', 'date', 'future', 'checkIn', 'checkOut', 'duplicate'];
+export const ATTENDANCE_PROBLEMS: AttendanceImportStatus[] = ['employee', 'name', 'date', 'future', 'beforeJoining', 'afterExit', 'checkIn', 'checkOut', 'duplicate'];
 
 export const LOP_UPLOAD_NOTE = 'Unpaid days (loss of pay) for this month’s payroll go through the existing Loss of Pay upload, not this file.';
 
@@ -72,10 +76,14 @@ export interface AttendanceImportRow {
     /** The day already has attendance (a check-in). */
     exists: boolean;
     status: AttendanceImportStatus;
+    /** PROTOTYPE-SETUP (Attendance module): the name as typed in the file, and the date the problem refers to
+     *  (joining date / last working day). */
+    givenName?: string;
+    problemDate?: string;
 }
 
 export interface AttendanceImportContext {
-    employees: { employeeId: string; name: string }[];
+    employees: { employeeId: string; name: string; dateOfJoin?: string; exitDate?: string | null }[];
     /** "employee code|date" for days that already have a check-in. */
     existing: Set<string>;
     today: string;
@@ -86,9 +94,14 @@ export const reviewAttendanceRows = (rows: string[][], ctx: AttendanceImportCont
     const byCode = new Map(ctx.employees.map(e => [e.employeeId.toLowerCase(), e]));
     const seen = new Set<string>();
     const out: AttendanceImportRow[] = [];
-    rows.forEach((cells, i) => {
-        const [rawId = '', rawDate = '', rawIn = '', rawOut = ''] = cells.map(c => String(c ?? '').trim());
-        if (![rawId, rawDate, rawIn, rawOut].some(Boolean)) return;
+    // PROTOTYPE-SETUP (Attendance module): Employee ID, Employee name, Date, Check-in, Check-out — or the older file
+    // without the name column (told apart by the header, else by the number of columns).
+    const header = rows[0]?.map(c => String(c ?? '').trim()) ?? [];
+    const withName = /name/i.test(header[1] ?? '') || (!/employee/i.test(header[0] ?? '') && rows.some(r => r.length >= 5));
+    rows.forEach((raw, i) => {
+        const cells = raw.map(c => String(c ?? '').trim());
+        const [rawId = '', rawName = '', rawDate = '', rawIn = '', rawOut = ''] = withName ? cells : [cells[0], '', cells[1], cells[2], cells[3]];
+        if (![rawId, rawName, rawDate, rawIn, rawOut].some(Boolean)) return;
         if (i === 0 && /employee/i.test(rawId)) return;
         const e = byCode.get(rawId.toLowerCase());
         const date = parseHolidayDate(rawDate);
@@ -97,10 +110,19 @@ export const reviewAttendanceRows = (rows: string[][], ctx: AttendanceImportCont
         const key = e && date ? `${e.employeeId}|${date}` : '';
         const exists = Boolean(key && ctx.existing.has(key));
         let status: AttendanceImportStatus = 'ready';
+        let problemDate: string | undefined;
+        const nameOk = !rawName || !e || rawName.replace(/\s+/g, ' ').toLowerCase() === e.name.toLowerCase();
         if (!e) status = 'employee';
+        else if (!nameOk) status = 'name';
         else if (!date) status = 'date';
         else if (date > ctx.today) status = 'future';
-        else if (!checkIn) status = 'checkIn';
+        else if (e.dateOfJoin && date < e.dateOfJoin) {
+            status = 'beforeJoining';
+            problemDate = e.dateOfJoin;
+        } else if (e.exitDate && date > e.exitDate) {
+            status = 'afterExit';
+            problemDate = e.exitDate;
+        } else if (!checkIn) status = 'checkIn';
         else if (checkOut === undefined) status = 'checkOut';
         else if (seen.has(key)) status = 'duplicate';
         else if (exists) status = replace ? 'replace' : 'recorded';
@@ -115,6 +137,8 @@ export const reviewAttendanceRows = (rows: string[][], ctx: AttendanceImportCont
             nextDay: Boolean(checkIn && checkOutNextDay(checkIn, checkOut ?? null)),
             exists,
             status,
+            ...(rawName ? { givenName: rawName } : {}),
+            ...(problemDate ? { problemDate } : {}),
         });
     });
     return out;
@@ -133,8 +157,16 @@ export const attendanceReviewSummary = (rows: AttendanceImportRow[]) => {
 };
 
 /** The template: the header and two sample rows (24-hour and AM/PM). */
-export const attendanceTemplateRows = (codes: string[], yesterday: string): string[][] => [
+export const attendanceTemplateRows = (people: { code: string; name: string }[], yesterday: string): string[][] => [
     [...ATTENDANCE_TEMPLATE_COLUMNS],
-    [codes[0] ?? 'ACME-001', yesterday, '09:30', '18:30'],
-    [codes[1] ?? codes[0] ?? 'ACME-002', yesterday, '10:00 AM', '7:15 PM'],
+    [people[0]?.code ?? 'ACME-001', people[0]?.name ?? '', yesterday, '09:30', '18:30'],
+    [people[1]?.code ?? people[0]?.code ?? 'ACME-002', people[1]?.name ?? people[0]?.name ?? '', yesterday, '10:00 AM', '7:15 PM'],
 ];
+
+/** The status as the review shows it: "Before the joining date (12 Mar 2026)", "Name doesn’t match the Employee ID (Rahul Verma)". */
+export const importStatusText = (r: Pick<AttendanceImportRow, 'status' | 'problemDate' | 'employeeName'>, fmtDate: (iso: string) => string) => {
+    const base = ATTENDANCE_IMPORT_STATUS[r.status];
+    if (r.problemDate) return `${base} (${fmtDate(r.problemDate)})`;
+    if (r.status === 'name' && r.employeeName) return `${base} (${r.employeeName})`;
+    return base;
+};

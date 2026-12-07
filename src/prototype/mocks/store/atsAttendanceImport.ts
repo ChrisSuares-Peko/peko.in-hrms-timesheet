@@ -5,7 +5,8 @@
 import { RuleError } from '@src/prototype/rules/attendance';
 import { type AttendanceImportContext, attendanceToImport, reviewAttendanceRows } from '@src/prototype/rules/attendanceImport';
 
-import { atsAttendance, employeesFor, today } from './atsStore';
+import { lifeOf } from './atsRequests';
+import { atsAttendance, employeesFor, nowIso, today } from './atsStore';
 import { recordKey } from '../data/ats-seed';
 import type { DataMode } from '../envelope';
 
@@ -15,7 +16,10 @@ const contextOf = (mode: DataMode): AttendanceImportContext => {
     const people = employeesFor(mode);
     const codeOf = new Map(people.map(e => [e.id, e.employeeId]));
     return {
-        employees: people.map(e => ({ employeeId: e.employeeId, name: e.fullName })),
+        employees: people.map(e => {
+            const life = lifeOf(mode, e);
+            return { employeeId: e.employeeId, name: e.fullName, dateOfJoin: life.dateOfJoin, exitDate: life.exitDate ?? null };
+        }),
         existing: new Set(
             Object.values(atsAttendance.get(mode))
                 .filter(r => r.checkIn)
@@ -25,8 +29,10 @@ const contextOf = (mode: DataMode): AttendanceImportContext => {
     };
 };
 
-const cellsOf = (rows: UploadRow[] | undefined) =>
-    (Array.isArray(rows) ? rows : []).map(r => [String(r?.employeeId ?? ''), String(r?.date ?? ''), String(r?.checkIn ?? ''), String(r?.checkOut ?? '')]);
+const cellsOf = (rows: UploadRow[] | undefined) => [
+    ['Employee ID', 'Employee name', 'Date', 'Check-in', 'Check-out'],
+    ...(Array.isArray(rows) ? rows : []).map(r => [String(r?.employeeId ?? ''), '', String(r?.date ?? ''), String(r?.checkIn ?? ''), String(r?.checkOut ?? '')]),
+];
 
 /** The review of the file's rows (as cell text, header and blank rows allowed). */
 export const reviewAttendanceUpload = (mode: DataMode, body: { rows?: string[][]; replace?: boolean } | undefined) => {
@@ -35,13 +41,14 @@ export const reviewAttendanceUpload = (mode: DataMode, body: { rows?: string[][]
 };
 
 /** "Import N records": each row is checked again; Ready (and, with replace, already recorded) days are written. */
-export const importAttendanceUpload = (mode: DataMode, body: { rows?: UploadRow[]; replace?: boolean } | undefined) => {
+export const importAttendanceUpload = (mode: DataMode, body: { rows?: UploadRow[]; replace?: boolean; fileName?: string } | undefined) => {
     const cells = cellsOf(body?.rows);
-    if (!cells.length) throw new RuleError('There are no attendance records to import.', 400);
+    if (cells.length < 2) throw new RuleError('There are no attendance records to import.', 400);
     const review = reviewAttendanceRows(cells, contextOf(mode), body?.replace === true);
     const ok = attendanceToImport(review);
     if (!ok.length) throw new RuleError('None of these rows can be imported. Fix the file and upload it again.', 409);
     const idOf = new Map(employeesFor(mode).map(e => [e.employeeId, e.id]));
+    const file = String(body?.fileName ?? '').slice(0, 120);
     atsAttendance.update(mode, all => {
         const next = { ...all };
         ok.forEach(x => {
@@ -56,6 +63,19 @@ export const importAttendanceUpload = (mode: DataMode, body: { rows?: UploadRow[
                 outDays: x.checkOut && x.checkOut <= x.checkIn ? 1 : 0,
                 breaks: old?.breaks ?? [],
                 source: 'upload',
+                // PROTOTYPE-SETUP (Attendance module): every row it adds or replaces is in the day's audit trail.
+                ...(file ? { uploadFile: file } : {}),
+                audit: [
+                    ...(old?.audit ?? []),
+                    {
+                        at: nowIso(),
+                        by: 'Admin / HR',
+                        field: 'Upload',
+                        before: old?.checkIn ? `${old.checkIn}–${old.checkOut ?? '—'}` : null,
+                        after: `${x.checkIn}–${x.checkOut ?? '—'}`,
+                        why: `Bulk attendance upload${file ? ` (${file})` : ''}${old?.checkIn ? ', replaced' : ''}`,
+                    },
+                ],
             };
         });
         return next;

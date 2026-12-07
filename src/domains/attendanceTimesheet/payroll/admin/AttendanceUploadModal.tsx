@@ -18,7 +18,7 @@ import StatusTag from '@src/components/peko/StatusTag';
 import { downloadSheet } from '@src/domains/dashboard/globalBusinessSetup/utils/excel/downloadSheet';
 import { EMPLOYEES } from '@src/prototype/mocks/data/employees';
 import {
-    ATTENDANCE_IMPORT_STATUS,
+    importStatusText,
     ATTENDANCE_PROBLEMS,
     type AttendanceImportRow,
     LOP_UPLOAD_NOTE,
@@ -94,7 +94,7 @@ const AttendanceUploadModal = ({ open, onClose, onImported }: { open: boolean; o
     const someExist = rows.some(r => r.exists && !ATTENDANCE_PROBLEMS.includes(r.status));
     const doImport = async () => {
         setBusy(true);
-        const res = await importAttendanceUpload(scope, ok, replace);
+        const res = await importAttendanceUpload(scope, ok, replace, fileName || undefined);
         setBusy(false);
         if (res) {
             reset();
@@ -139,7 +139,7 @@ const AttendanceUploadModal = ({ open, onClose, onImported }: { open: boolean; o
                                 onClick={() =>
                                     downloadSheet(
                                         attendanceTemplateRows(
-                                            EMPLOYEES.slice(2, 4).map(e => e.employeeId),
+                                            EMPLOYEES.slice(2, 4).map(e => ({ code: e.employeeId, name: e.fullName })),
                                             yesterday
                                         ),
                                         'Attendance',
@@ -201,7 +201,7 @@ const AttendanceUploadModal = ({ open, onClose, onImported }: { open: boolean; o
                                         key: 's',
                                         render: (_, r) => (
                                             <StatusTag tone={toneOf(r.status)} className="!m-0" data-att-status={r.status}>
-                                                {ATTENDANCE_IMPORT_STATUS[r.status]}
+                                                {importStatusText(r, d => dayjs(d).format('D MMM YYYY'))}
                                             </StatusTag>
                                         ),
                                     },
