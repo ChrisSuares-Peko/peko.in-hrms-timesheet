@@ -103,7 +103,9 @@ describe('seed scenarios', () => {
     it('last month is blocked only by the sent-back week', () => {
         const status = payrollMonthStatus(M, lastMonth());
         expect(status.processed).toBe(false);
-        expect(status.blockers).toEqual([expect.objectContaining({ weekStart: s.sentBackWeek, status: 'SENT_BACK', employee: expect.objectContaining({ name: 'Sneha Iyer' }) })]);
+        expect(status.blockers).toContainEqual(expect.objectContaining({ weekStart: s.sentBackWeek, status: 'SENT_BACK', employee: expect.objectContaining({ name: 'Sneha Iyer' }) }));
+        // PROTOTYPE-SETUP (Attendance module): early in a month, last week's pending weeks run into last month too.
+        status.blockers.filter(b => b.weekStart !== s.sentBackWeek).forEach(b => expect(b.periodEnd >= `${currentMonth()}-01`).toBe(true));
     });
 
     it("Arjun's team today", () => {
@@ -141,6 +143,11 @@ describe('flows', () => {
         // PROTOTYPE-SETUP (Final batch, Slice 1): With Payroll still blocks the month until Payroll approves.
         expect(payrollMonthStatus(M, lastMonth()).canProcess).toBe(false);
         payrollApproveWeek(M, String(sneha.id), ws);
+        // PROTOTYPE-SETUP (Attendance module): early in a month, last week's pending weeks also block last month.
+        payrollMonthStatus(M, lastMonth()).blockers.forEach(b => {
+            if (b.status === 'SUBMITTED') approveWeek(M, arjun, String(b.employee.id), b.weekStart);
+            payrollApproveWeek(M, String(b.employee.id), b.weekStart);
+        });
         expect(payrollMonthStatus(M, lastMonth()).canProcess).toBe(true);
         processPayrollMonth(M, lastMonth());
         expect(weekView(M, sneha, ws).editMode).toBe('locked');
@@ -667,7 +674,7 @@ describe('overview recent days: hours worked and expected', () => {
 
 describe('overview recent days: leave and absent', () => {
     it('leave and absent days: no hours worked', () => {
-        const days = homeOf(M, sneha).recentDays.filter(d => d.date < s.today && d.attendance.checkIn && !d.attendance.open);
+        const days = homeOf(M, sneha).recentDays.filter(d => d.date < s.today && d.attendance.checkIn && !d.attendance.open && d.attendance.status !== 'worked-off-day');
         const [absentDay, leaveDay] = days.map(d => d.date);
         atsAttendance.update(M, all => {
             const next = { ...all };
@@ -832,7 +839,8 @@ describe('final batch: leave requests and the leave page', () => {
         let d = from;
         for (let k = 0; k < n; ) {
             d = addDays(d, 1);
-            if (isWorkingDay(d)) k += 1;
+            // PROTOTYPE-SETUP (Attendance module): public holidays aren't working days either.
+            if (isWorkingDay(d) && !publicHolidayOn(M, d)) k += 1;
         }
         return d;
     };

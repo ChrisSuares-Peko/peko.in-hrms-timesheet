@@ -41,14 +41,16 @@ const KEYS_IN_CODE = [
     'pay:settings:leave:holidays',
     'pay:settings:leave:config',
     'pay:settings:leave:approvals',
-    'pay:settings:ato',
+    'pay:settings:att',
+    'pay:settings:ts',
+    'pay:settings:ot',
     'pay:settings:reimb',
 ];
 
 describe('notesFor', () => {
     it('finds a page, or falls back by trimming the last ":" segment', () => {
         expect(notesFor('ess:leave:overview')?.key).toBe('ess:leave:overview');
-        expect(notesFor('ess:team:today')?.key).toBe('ess:team');
+        expect(notesFor('ess:team:timesheets')?.key).toBe('ess:team');
         expect(notesFor('pay:timesheet:requests')?.key).toBe('pay:timesheet');
         expect(notesFor('pay:settings:other')).toBeNull();
         expect(notesFor(null)).toBeNull();
