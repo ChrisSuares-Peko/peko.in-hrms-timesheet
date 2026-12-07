@@ -209,6 +209,14 @@
      [
       "When a leave application reaches an approval level, the approver(s) at that level get an email. Full rules in \"How to use these notes\" → Shared rules → \"Email notifications for leave applications\". Email wording comes from product separately."
      ]
+    ],
+    [
+     "Attendance disputes, timesheets and overtime",
+     [
+      "Attendance disputes show the recorded and requested times. Approve / Ask for update / Reject at Level 1 and Level 2; an extra endorsement step (department head or a named person) sits between them when Payroll settings turn it on for that request type.",
+      "Timesheets: Level 1 approval can send the week to the endorser (status “With endorser”) before Payroll / Level 2. Bulk approve uses the same rule.",
+      "The Attendance filter stays while disputes are pending even after attendance is switched off; the Overtime filter stays while overtime requests are pending even after overtime is switched off."
+     ]
     ]
    ],
    "prompt": "Build: ESS → My team → Approvals\n\nContext: we are building the ESS service module by module (Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Leave (approver view) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules in \"How to use these notes\", and the prototype (docs/prototypes/leave-prototype.html): open it and go to this page.\n\nWhat this page is: The approver’s inbox. For the Leave module, this is where leave, cancellation, change and comp off requests are decided at Level 1 (or Level 2 when a person is the Level 2 approver).\n\nBuild or change:\n- Leave items in the approver inbox with the balance line, the \"Not enough leave\" warning, and approve / ask for update / reject / bulk approve.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions, not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Balance line correct and red when short.\n- Approving a short request shows the warning and approving anyway works.\n- Cancellations, changes and comp off appear under the Leave filter and apply their effects on final approval.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
@@ -524,64 +532,99 @@
   "ess:home": {
    "title": "ESS → Overview",
    "module": "ESS shell",
-   "what": "The employee’s home page.",
+   "what": "The employee’s home page: profile, today’s attendance, today’s timesheet, shortcuts, the last 10 working days and notifications.",
    "sections": [
     [
      "Cards",
      [
-      "Profile: edits go to HR for approval (no manager step). Only one pending update at a time; the edited fields are locked while it’s pending.",
-      "Attendance today: Check in · Start/End break · Check out. Status line, breaks today with Edit breaks, the late-deduction note after a late check-in, and the \"Working from\" switch only in attendance-only mode.",
-      "If an earlier day is still open (no check-out, search back 60 days), Check in is disabled and \"Check out from {date}\" closes it with today’s time and outDays = days between. The server must refuse a check-in while an earlier session is open.",
-      "Today’s timesheet: the same entry form as the Timesheet tab (labelled fields, location, project when on), the day bar, and Submit with the unlogged-hours check. Note: \"Every change saves automatically…\".",
-      "Quick actions: one row. Managers / approvers also get My team (with a count badge).",
-      "Recent days: last 10 working days with check in/out (next-day chip), hours worked, hours logged, overtime state."
+      "Profile card: unchanged. Edits go to HR for approval (no manager step); one pending update at a time; edited fields are locked while pending.",
+      "Today’s timesheet card: unchanged.",
+      "Quick actions: one row. Managers / approvers also get My team (with a count badge)."
      ]
     ],
     [
-     "Notifications → Needs your action (order)",
+     "Attendance card (Attendance today)",
      [
-      "Update requested on any of my requests (with the approver’s comment).",
-      "Still checked in from an earlier day.",
-      "Late check-in deductions from the last 7 days, not yet disputed (max 3), with Request correction.",
-      "Sent-back timesheet, unclaimed overtime, and for approvers \"{N} waiting for your approval\"."
+      "Header: today’s date and the shift (e.g. “Shift 9:30 AM–6:30 PM”, night shifts “10:00 PM–6:00 AM (next day)”). Status line (“Yet to check in · Shift …”, “Checked in at 9:40 AM · 2h 10m”, “On break since …”, “Checked out at …”). The note under the buttons is unchanged (it changes to the auto check-out wording when auto check-out is on).",
+      "Four buttons in a 3-row grid: row 1 Check in (full width) · row 2 Start break | End break (50/50) · row 3 Check out (full width). Only the button that makes sense is active: Check in until checked in; Start break while checked in and not on a break; End break only while on a break; Check out while checked in.",
+      "Every button disables as soon as it’s pressed (and while its popup is open), so a double click counts once. Start break stays disabled until End break is pressed. Break start/end are idempotent on the server too (a second start while a break is open is ignored).",
+      "Check in / Check out open a confirmation popup (see “Check-in / check-out popup” below). Breaks don’t have a popup.",
+      "Previous shift still open (forgot to check out): the card shows a warning and row 3 becomes “Check out from {date}”, which opens the check-out popup for that shift. Check in is disabled until it’s closed. A night shift that started last night is not “previous”: it’s the current session (see the Attendance engine)."
+     ]
+    ],
+    [
+     "Check-in / check-out popup",
+     [
+      "Shows the current time large, the date, and (check-out) the shift line “{Day, date} shift · {shift}” plus “Checked in at {time}”.",
+      "Buttons: Edit time (left) · Cancel · Check in / Check out (primary). Edit time is shown only when HR allows editing for that action (separate settings for check-in and check-out, see Payroll settings → Attendance).",
+      "Check-in popup also has “Working from”: the work locations from settings (default Office, WFH, Client site); Office is selected by default. A location marked “Ask for a name” (Client site) needs the name before check-in.",
+      "Edit time (check-in): the time can’t be later than now, so only an earlier time is possible. Edit time (check-out): pick the check-out date (from the shift day to today) and time; must be after the check-in, after any break start, and not later than now.",
+      "A night-shift check-in between midnight and the shift end counts toward the shift that started the night before; the popup says “This counts toward your shift that started {date} at {time}.” before confirming.",
+      "Forgotten check-out (an earlier shift): the popup opens with a banner. With check-out editing on, Edit time is pre-filled with the shift end on the day it ends; with editing off it records now and tells the employee to raise a dispute; if the shift is older than the “how far back” window, it records now and says the day can’t be disputed (contact HR).",
+      "An edited time is saved with the recorded time next to it (inEdited / outEdited), written to the audit trail, and an in-app notification goes to the attendance approvers (Level 1 and 2) and Admin / HR: “{Name} marked their check-in for {date} as 9:00 AM, but checked in at 10:00 AM.” No approval is needed."
+     ]
+    ],
+    [
+     "Last 10 working days table",
+     [
+      "Columns: Date · Check in · Check out · Timesheet · Hours logged · Overtime · Action. Cells still open their page (attendance / timesheet / overtime). The Action column stays pinned on the right when the table scrolls.",
+      "Action: View (opens the day details) and Raise dispute. If a dispute for the day is open it becomes “Edit dispute” (approvals start again). Raise dispute is disabled with a tooltip outside the “how far back” window.",
+      "Full-day leave: Check in shows “{Type} leave”, every other column shows NA, and only View is offered (no dispute). Half-day leave rows behave like normal days.",
+      "Missing check-out (an earlier day never checked out): Check out shows “Missing check-out” and hours show “–”."
+     ]
+    ],
+    [
+     "Notifications → Needs your action",
+     [
+      "Update requested on any request (with the approver’s comment); still checked in from an earlier day; attendance deductions from the last 7 days not yet disputed (max 3) with Raise dispute; sent-back timesheet; unclaimed overtime; for approvers “{N} waiting for your approval”."
      ]
     ]
    ],
-   "prompt": "Build: ESS → Overview\n\nContext: we are building the ESS service module by module (Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements, Profile). This page is part of the ESS shell module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules in \"How to use these notes\", and the prototype (docs/prototypes/leave-prototype.html): open it and go to this page.\n\nWhat this page is: The employee’s home page.\n\nBuild or change:\n- The ESS Overview cards and Notifications as described.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions, not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Behaviour matches the notes and the prototype on this page.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+   "prompt": "Build: ESS → Overview\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the ESS shell module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: The employee’s home page: profile, today’s attendance, today’s timesheet, shortcuts, the last 10 working days and notifications.\n\nBuild or change:\n- The Attendance card with the 3-row button grid, double-click protection and the check-in / check-out popup (time, edit time per settings, location, night-shift and forgotten check-out cases).\n- The Last 10 working days table with the Action column (View / Raise dispute / Edit dispute) and the leave and missing check-out cases.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- The card, popup and table behave as in the prototype for day shifts, night shifts, forgotten check-outs and leave days.\n- Edited times store the recorded time, show it, log it and notify approvers and HR.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   },
   "ess:time:attendance": {
-   "title": "ESS → Attendance",
+   "title": "ESS → Attendance & Timesheet → Attendance",
    "module": "Attendance",
-   "what": "Check in/out, breaks, the month and corrections. (Attendance is the next module after Leave.)",
+   "what": "The employee’s attendance: today, the month, notes, disputes and the full list of days.",
    "sections": [
     [
-     "Attendance rules",
+     "Layout",
      [
-      "One check-in and one check-out per day. No automatic check-out: a session stays open until the employee checks out, even across days.",
-      "Overnight work counts to the check-in day: store outDays (0 = same day, 1 = next day…). Hours worked = check-out + outDays × 24h − check-in, breaks included.",
-      "Breaks: multiple per day, { start, end, description }. Start/End only while checked in; checking out ends a running break. Today’s breaks can be edited directly (no overlaps, inside the session); past breaks only via a correction.",
-      "Late mark: check-in after shift start + grace. With first-half leave, the shift start moves to mid-shift. No exceptions for working late the night before.",
-      "Location (attendance-only mode): optional day-level timeline [{ at, location, client }], changeable any time; first entry from the pre-check-in choice."
+      "Header: “Your shift: …” with a tooltip explaining the page and the late rule, then Download my attendance and Raise dispute (primary).",
+      "Row 1: Today (check-in card, same buttons and popup as the Overview) · {Month} totals · Notes. Row 2: Attendance calendar (two columns wide) · My disputes. Row 3: My attendance table (full width). Tablet: two columns (Today, totals / Notes / calendar / disputes); phone: one column in that order.",
+      "Notes scrolls inside its box and shows “No notes” when empty. My disputes scrolls inside its box."
      ]
     ],
     [
-     "Late check-in deduction",
+     "Calendar and table",
      [
-      "Each late mark deducts settings.lateDays (default 0.5, 0 = off) immediately, from the order set in Leave settings (default Annual, then Casual, then loss of pay).",
-      "It stays deducted while a dispute (correction) is pending. When the correction is approved and the day is no longer late, it’s reversed automatically and shown as \"+0.5 reversed\".",
-      "Attendance tab Notes panel (latest 5): no dispute yet → Raise dispute; pending → waiting for {approver}; rejected → shows who and their comment, with Dispute again."
+      "Calendar cells show the day status chip: Present, Late, Left early, Half day, Absent, On leave, Holiday, Weekly off, Worked on weekly off / holiday, Missing (check-out), Yet to check in. Click a day for its details.",
+      "My attendance table: every day of the month with shift, check-in, check-out (“(auto)” after an automatic check-out, “Missing” when not checked out), breaks, hours, location, status, and a Dispute action. Edited times show “Edited · checked in at …” under the time.",
+      "No Dispute on full-day leave days (day details say “On leave. No dispute needed.”). Weekly offs and holidays can be disputed (people can work on them)."
      ]
     ],
     [
-     "Attendance tab layout",
+     "Disputes",
      [
-      "Header: one \"Request correction\" button. Grid: Today | Month totals (3×3) | My correction requests (spans both rows, same height as the left side, scrolls inside). Calendar spans the first two columns.",
-      "Totals: Present, Late, Half day, Absent, On leave, Holidays, Worked off-days, Break time, and \"Xh worked, Yh overtime\".",
-      "Correction popup: date picker, \"Recorded now\", check-in, check-out, same day / next day, reason. Refuses future dates and days with a pending correction. Asks before replacing edited times when the date changes."
+      "Dispute popup: date (date picker limited to the “how far back” window; weekly offs and holidays allowed; full-day leave refused), the recorded times, check-in, check-out with same day / next day, reason. One open dispute per day.",
+      "Edit a dispute any time before final approval (waiting at Level 1, approved at Level 1 and waiting at Level 2, or sent back): saving deletes the old request and creates a new one that starts again at Level 1. A banner warns first (“Level 1 has already approved this…”). Logged in the audit trail.",
+      "Approval: Level 1 → optional extra endorsement → Level 2, per Payroll settings → Attendance → Approvals. An approved dispute replaces the times and automatically gives back any deduction it removes."
+     ]
+    ],
+    [
+     "Notes panel",
+     [
+      "Each attendance deduction (late check-in, early check-out, half day, absent) with the reason (“Late by 20m · 4th this month”), the amount and where it came from (leave type, negative balance, loss of pay, previous leave year) and Raise dispute / dispute status."
+     ]
+    ],
+    [
+     "Download my attendance",
+     [
+      "The same download popup as managers and HR, for the employee only: Daily records or Monthly summary; This month / Last month / Custom range. Excel (falls back to CSV)."
      ]
     ]
    ],
-   "prompt": "Build: ESS → Attendance\n\nContext: we are building the ESS service module by module (Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Attendance module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules in \"How to use these notes\", and the prototype (docs/prototypes/leave-prototype.html): open it and go to this page.\n\nWhat this page is: Check in/out, breaks, the month and corrections. (Attendance is the next module after Leave.)\n\nBuild or change:\n- The Attendance tab as described.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions, not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Behaviour matches the notes and the prototype on this page.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+   "prompt": "Build: ESS → Attendance & Timesheet → Attendance\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: The employee’s attendance: today, the month, notes, disputes and the full list of days.\n\nBuild or change:\n- The Attendance tab layout (Today · totals · Notes / calendar · My disputes / My attendance table) with responsive behaviour.\n- Disputes: popup rules, edit-and-restart, approvals with the optional endorsement, deduction give-back.\n- Download my attendance.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Layout, calendar statuses, table and disputes match the prototype, including weekly-off disputes and no disputes on leave days.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   },
   "ess:time:timesheet": {
    "title": "ESS → Timesheet",
@@ -658,12 +701,11 @@
      ]
     ],
     [
-     "Tabs",
+     "Tabs (in this order)",
      [
-      "Approvals: one inbox for everything waiting on this person (timesheets + requests, Level 1 or Level 2). Type filters with counts, Select all + \"Approve selected\". Timesheets open the review screen with \"What changed\".",
-      "Leave items show \"Annual: 7 available now · 6.5 after this\" (red when short). Approving when short opens \"Not enough leave\" with the loss-of-pay amount, Approve anyway or Ask for update.",
-      "Team today, Team attendance (month grid: P, L, ½, A, Lv, H, W, In; click a cell for the day), Team timesheets, Leave calendar (approved solid, pending dashed, ½; \"Leave to approve\" side panel with an \"Also off\" clash chip), Team reimbursements (month totals, by person, status filter, inline actions).",
-      "Hide Team today / Team attendance in timesheet-only mode and Team timesheets in attendance-only mode."
+      "Team today · Team attendance · Team timesheets · Leave calendar · Team reimbursements · Approvals (last). The page opens on Team today.",
+      "Hide Team today / Team attendance when attendance is off and Team timesheets when timesheets are off. Offboarded employees (last working day passed) never appear.",
+      "Clicking a team member (Team today card or list row) opens their summary (see “My team → Team member summary”)."
      ]
     ]
    ],
@@ -720,27 +762,27 @@
   },
   "pay:attendance": {
    "title": "Payroll → Attendance",
-   "module": "Attendance",
-   "what": "Admin view of attendance.",
+   "module": "Attendance (HR / Admin)",
+   "what": "HR’s attendance service: daily log, monthly summary, holidays, shift schedule, disputes, downloads and bulk upload.",
    "sections": [
     [
-     "Scope",
+     "Page",
      [
-      "Keep the existing Attendance page. Add a Requests section for attendance corrections waiting on Payroll, using the shared admin requests list."
+      "Tabs: Daily log · Monthly summary · Holidays · Shift schedule · Requests (n). Top right: Download and Bulk attendance upload.",
+      "HR can’t mark or edit attendance directly. They approve / reject / ask for an update on disputes. The only exception is the bulk upload, and every row it adds or replaces is logged in the audit trail with the file name.",
+      "When attendance is switched off, the Payroll dashboard tile stays (“Off · earlier records and disputes”) so HR can still review, approve and download earlier days."
      ]
     ],
     [
      "Bulk attendance upload",
      [
-      "\"Bulk attendance upload\" (primary button, top right of Payroll → Attendance, with a tooltip): for employees who aren’t on the biometric system.",
-      "Two steps like the other uploads: 1 · Upload file, 2 · Review. Template (Excel): Employee ID, Employee name, Date, Check-in, Check-out. The name is there so HR can read the file; if it doesn’t match the ID the row is flagged \"Name doesn’t match the Employee ID (name)\". Times in 24-hour or AM/PM (or Excel times); a check-out earlier than the check-in counts as the next day. Accepts .xlsx, .xls, .csv.",
-      "A blue note on the upload step: unpaid days (loss of pay) for this month’s payroll go through the existing Loss of Pay upload, not this file.",
-      "Review statuses: Ready · Already recorded, skipped · Will replace (when \"Replace existing records\" is ticked; the checkbox appears only if some rows already have attendance) · problems: Employee ID not found, Date isn’t a date, Date is in the future, Check-in time is missing or not a time, Check-out isn’t a time, Duplicate row.",
-      "\"Import N records\" writes check-in / check-out for those days (keeping existing breaks when replacing), marked as uploaded (source = upload). They show in Attendance and the employee’s timesheet; late marks and the usual rules apply."
+      "Two steps: Upload file → Review. Template columns: Employee ID, Employee name, Date, Check-in, Check-out. A check-out earlier than the check-in counts as the next day. .xlsx / .xls / .csv.",
+      "Row problems: Employee ID not found · Name doesn’t match the Employee ID · Date isn’t a date · Date is in the future · Before the joining date ({date}) · After the last working day ({date}) · Check-in missing or not a time · Check-out isn’t a time · Duplicate row. Rows with existing attendance are skipped unless “Replace existing records” is ticked.",
+      "Unpaid days (loss of pay) for payroll still go through the existing Loss of Pay upload."
      ]
     ]
    ],
-   "prompt": "Build: Payroll → Attendance\n\nContext: we are building the ESS service module by module (Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Attendance module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules in \"How to use these notes\", and the prototype (docs/prototypes/leave-prototype.html): open it and go to this page.\n\nWhat this page is: Admin view of attendance.\n\nBuild or change:\n- Payroll → Attendance as described.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions, not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Behaviour matches the notes and the prototype on this page.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+   "prompt": "Build: Payroll → Attendance\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (HR / Admin) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: HR’s attendance service: daily log, monthly summary, holidays, shift schedule, disputes, downloads and bulk upload.\n\nBuild or change:\n- The Payroll → Attendance page shell with its five tabs, Download and Bulk upload, and the switched-off state.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- All tabs open, upload validation includes the employment-date checks, and the page works when attendance is off.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   },
   "pay:overtime": {
    "title": "Payroll → Overtime",
@@ -783,17 +825,18 @@
     [
      "Scope",
      [
-      "Existing employee list, plus a \"Profile updates\" sub-tab (HR approvals for ESS profile edits).",
-      "Employee status Probation / Active drives leave probation rules (see Leave)."
+      "Existing employee list, plus a “Profile updates” sub-tab (HR approvals for ESS profile edits). Employee status Probation / Active drives leave probation rules (see Leave).",
+      "Shift column is read-only (with a tooltip): shifts are set in the payroll cycle settings, not here.",
+      "Offboarded employees: a separate “Offboarded employees” section lists people whose last working day has passed (joined, last working day). They no longer appear in ESS; their attendance and timesheets count only from the joining date to the last working day."
      ]
     ]
    ],
-   "prompt": "Build: Payroll → Employees\n\nContext: we are building the ESS service module by module (Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Profile & employees module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules in \"How to use these notes\", and the prototype (docs/prototypes/leave-prototype.html): open it and go to this page.\n\nWhat this page is: Admin view of profile & employees.\n\nBuild or change:\n- Payroll → Employees as described.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions, not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Behaviour matches the notes and the prototype on this page.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+   "prompt": "Build: Payroll → Employees\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Profile & employees module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Admin view of employees.\n\nBuild or change:\n- The read-only shift column and the Offboarded employees section.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Offboarded people are listed separately and excluded from ESS lists.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   },
   "pay:settings:ato": {
-   "title": "Payroll settings → Attendance, timesheet & overtime",
+   "title": "Payroll settings → Attendance, timesheet & overtime (replaced)",
    "module": "Attendance / Timesheet / Overtime",
-   "what": "Settings for attendance, timesheets and overtime.",
+   "what": "Replaced by three tabs: Payroll settings → Attendance, Timesheet and Overtime. See those notes.",
    "sections": [
     [
      "General",
@@ -861,13 +904,257 @@
     ]
    ],
    "prompt": "Build: Payroll settings → ESS\n\nIn the existing \"ESS Settings\" tab of Payroll Settings, add \"What employees see in ESS\": switches for Payslips and My pay (both off by default). When off, hide those ESS pages, menu items, Overview tiles and direct links for everyone; when on, show them. Store per company. Read the developer notes for this page and match the prototype (docs/prototypes/leave-prototype.html). Don't ask questions; log decisions in docs/progress.md; keep tests green."
+  },
+  "ess:team:today": {
+   "title": "ESS → My team → Team today",
+   "module": "Attendance (manager)",
+   "what": "Who is in today, at a glance, for the manager’s team.",
+   "sections": [
+    [
+     "Summary cards",
+     [
+      "Unchanged: counts for the team today (checked in, late, yet to check in, on leave …)."
+     ]
+    ],
+    [
+     "Grid / List",
+     [
+      "A Grid / List switch above the team; the choice is remembered per browser. Grid: one card per person. List: a table with the same information. A card or row opens the team member summary.",
+      "Card: profile photo (or initials), name, email, ID · title, and a status chip: Present (or “Present · late”), Checked out, Yet to check in, On leave, Absent, Weekly off / Holiday.",
+      "Below: Shift · Attendance (“In 9:40 AM · Out 6:35 PM · 8h 55m at work”, “(auto)” after an automatic check-out, and the edited note “Edited · checked in at 10:40 AM”) · Timesheet (hours logged today; leave hours don’t count, leave shows “On leave”).",
+      "Night shifts: someone still on last night’s shift shows as Present with “In 10:00 PM (Fri 4 Dec)” and their hours so far. “Yet to check in” until they check in for tonight; Absent only after the shift end plus grace."
+     ]
+    ]
+   ],
+   "prompt": "Build: ESS → My team → Team today\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (manager) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Who is in today, at a glance, for the manager’s team.\n\nBuild or change:\n- Team today with summary cards, Grid / List switch, member cards / rows and the click-through to the member summary.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Statuses, night shifts and edited times show as in the prototype; offboarded people are excluded.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "ess:team:att": {
+   "title": "ESS → My team → Team attendance",
+   "module": "Attendance (manager)",
+   "what": "The team’s month at a glance and the manager’s attendance download.",
+   "sections": [
+    [
+     "Month grid",
+     [
+      "One row per team member, one cell per day, with month navigation. Codes: P present · L late · E left early · M missing check-out · ½ half day · A absent · Lv leave · H holiday · W worked on an off day · “·” not on ESS. A dot under the code = checked out automatically; the hover text also says when a time was edited. Totals at the end of each row: Late · Early · Missing.",
+      "Click a cell for that day (record, breaks, disputes)."
+     ]
+    ],
+    [
+     "Download report",
+     [
+      "Popup: Daily records or Monthly summary; This month / Last month / Custom range; Employees: Whole team / One employee (pick one) / Choose employees (tick several, search, select all). Excel, CSV fallback. The daily file includes “Edited by employee”; the summary file includes Left early, Missing check-out, Auto check-outs, Leave deducted and loss-of-pay columns."
+     ]
+    ]
+   ],
+   "prompt": "Build: ESS → My team → Team attendance\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (manager) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: The team’s month at a glance and the manager’s attendance download.\n\nBuild or change:\n- The month grid with the codes, auto/edited markers and row totals.\n- The Download report popup with whole team / one / chosen employees.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Grid codes and totals match the prototype; downloads contain the listed columns.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "ess:team:member": {
+   "title": "ESS → My team → Team member summary",
+   "module": "Attendance (manager)",
+   "what": "One team member’s summary, opened from Team today.",
+   "sections": [
+    [
+     "Layout",
+     [
+      "Header: photo, name, title · department · ID, email, shift, and “‹ Back to My team”.",
+      "Attendance (month switcher): tiles Present · Late · Half day · Absent · On leave · At work · Extra time (tooltip: time beyond the shift, claimed or not, plus approved overtime). Below, every day of the month (newest first); a day opens its record, disputes and audit trail.",
+      "Timesheets: that person’s week / month view; a day opens the full timesheet for review.",
+      "Three lists: Holidays (this year: upcoming first, then past greyed; “Worked” if they worked on it) · Overtime (requests with hours, date, note, status; approved total for the month) · Reimbursements (claims with amount, category, date, status; approved total). Anything waiting on this manager has Review, which opens the Approvals tab."
+     ]
+    ]
+   ],
+   "prompt": "Build: ESS → My team → Team member summary\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (manager) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: One team member’s summary, opened from Team today.\n\nBuild or change:\n- The team member summary page with attendance tiles and days, timesheets, holidays, overtime and reimbursements.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Opens from Team today (grid and list), numbers match the employee’s own pages, Back returns to My team.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:attendance:daily": {
+   "title": "Payroll → Attendance → Daily log",
+   "module": "Attendance (HR / Admin)",
+   "what": "Everyone’s attendance for one day.",
+   "sections": [
+    [
+     "Page",
+     [
+      "Date navigation, department filter, search, and status filters with counts: All · Present · Late · Half day · Absent · On leave · Yet to check in · Left early · Missing check-out · Auto checked out.",
+      "Table: Employee · Shift · Check-in · Check-out · Breaks · Hours · Location · Status · View. Edited times show “Edited · checked in at …” under the time; an open earlier session shows “Missing”. Only people employed on that date are listed.",
+      "View opens the day record: times, breaks, locations, disputes and the full audit trail (edits, approvals, uploads, location changes, automatic check-outs)."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll → Attendance → Daily log\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (HR / Admin) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Everyone’s attendance for one day.\n\nBuild or change:\n- The daily log with all filters, the table and the record popup with the audit trail.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Filter counts and rows match the prototype for the same data.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:attendance:summary": {
+   "title": "Payroll → Attendance → Monthly summary",
+   "module": "Attendance (HR / Admin)",
+   "what": "The month for everyone, as a calendar or a table, ready for payroll.",
+   "sections": [
+    [
+     "Views",
+     [
+      "Calendar / Table switch (remembered). Month navigation (“Month to date” chip for the current month) and a department filter. Only people employed some day in the month are listed.",
+      "Calendar: the same month grid as the manager’s Team attendance (codes, auto / edited markers, Late · Early · Missing totals). A cell opens the day record and audit trail.",
+      "Table: Employee · Shift · Working days · Present · Late · Left early · Missing check-out · Auto check-outs · Half days · Absent · On leave · Holidays · Worked on off days · Leave deducted · LOP days · Payable days. A row opens that employee’s month.",
+      "Payable days = days employed in the month − loss-of-pay days (unpaid leave + attendance deductions taken as loss of pay). Leave deducted = days taken from leave by the attendance rules."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll → Attendance → Monthly summary\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (HR / Admin) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: The month for everyone, as a calendar or a table, ready for payroll.\n\nBuild or change:\n- The monthly summary with the calendar view, the table with all columns, and the export with the same columns.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Numbers match the prototype for the same data.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:attendance:holidays": {
+   "title": "Payroll → Attendance → Holidays",
+   "module": "Attendance (HR / Admin)",
+   "what": "The company’s public holidays, the same list as Leave → Public holidays.",
+   "sections": [
+    [
+     "Rules",
+     [
+      "One list, two places: adding, editing or removing here or in Payroll settings → Leave → Public holidays changes both, and attendance uses it straight away (holidays aren’t absences; working on one is “Worked on holiday”)."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll → Attendance → Holidays\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (HR / Admin) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: The company’s public holidays, the same list as Leave → Public holidays.\n\nBuild or change:\n- The Holidays tab rendering the shared public holiday component and data.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- A change in either place shows in both.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:attendance:shifts": {
+   "title": "Payroll → Attendance → Shift schedule",
+   "module": "Attendance (HR / Admin)",
+   "what": "Read-only view of everyone’s shift.",
+   "sections": [
+    [
+     "Rules",
+     [
+      "Columns: Employee · Department · Shift · Weekly off · Since. Department filter and search. Offboarded employees excluded.",
+      "Work days, weekly offs and shift timings are set in the payroll cycle settings (existing). Shifts are effective-dated: a change applies from its date and earlier days keep the shift they had. If the live product already has this screen, keep it."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll → Attendance → Shift schedule\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (HR / Admin) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Read-only view of everyone’s shift.\n\nBuild or change:\n- The read-only Shift schedule (or keep the existing screen).\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Shows the shift effective today for each person.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:attendance:requests": {
+   "title": "Payroll → Attendance → Requests",
+   "module": "Attendance (HR / Admin)",
+   "what": "Attendance disputes waiting on Admin / HR, plus read-only visibility of ones sitting with people.",
+   "sections": [
+    [
+     "Rules",
+     [
+      "Shared admin requests list. Approve / Ask for update / Reject at the level waiting on Admin / HR. Pending disputes stay approvable after attendance is switched off."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll → Attendance → Requests\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (HR / Admin) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Attendance disputes waiting on Admin / HR, plus read-only visibility of ones sitting with people.\n\nBuild or change:\n- The Requests tab using the shared admin requests list for attendance disputes.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Decisions run the same effects as in My team → Approvals.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:settings:att": {
+   "title": "Payroll settings → Attendance",
+   "module": "Attendance (settings)",
+   "what": "Every attendance setting, in one tab.",
+   "sections": [
+    [
+     "Attendance on / off",
+     [
+      "Switch with On / Off chip. Together with the Timesheet switch it sets how the company tracks time (both = Attendance + timesheet, one = only that, none = Neither); the line under the switch shows the result.",
+      "Switching off takes effect from the next day (stored as attOffFrom; “Turns off from {date}. Until then everything works as normal. Switch it back on to cancel.”). From that day employees can’t check in, and nobody is marked absent or deducted for days while it’s off. Earlier days keep working: HR can review, approve and download them; pending disputes stay approvable.",
+      "Switching on starts tracking from that day; periods when it was off (attOffRanges) are never marked absent."
+     ]
+    ],
+    [
+     "Work days and shifts",
+     [
+      "Information only: work days, weekly offs and shift timings come from the payroll cycle settings; shift changes apply from their date; public holidays come from Leave → Public holidays."
+     ]
+    ],
+    [
+     "Working day rules",
+     [
+      "Grace period after shift start (default 15 min) and Half day if time at work is under (default 4.5 h). Hours worked = check-out − check-in (breaks are not taken out). The half-day limit and overtime use hours worked.",
+      "All attendance rules (grace, half-day, deductions, deduct-from order) apply from the next working day after a change; earlier days keep the rules they had (ruleHist). A banner shows “Rule changes apply from {date}”."
+     ]
+    ],
+    [
+     "Attendance deductions",
+     [
+      "Rows: Late check-in · Early check-out · Half day · Absent. Each: On/off, When (late and early: “Every N … in a month”; half day and absent: each one), Deduct (days), Take as (Leave / Loss of pay). Defaults: late on, every 1, 0.5, leave · early off, every 1, 0.5, leave, early grace 15 min · half day on, 0.5, loss of pay · absent on, 1, loss of pay.",
+      "Shared: Leave is deducted from {first} then {second}; When that leave runs out: Loss of pay / Negative balance (on the first type); More than one on the same day: Only the larger one (default) / All of them."
+     ]
+    ],
+    [
+     "Work locations",
+     [
+      "Default Office, WFH, Client site (asks for a name). HR can rename, add (with “Ask for a name”), turn off (at least one stays on) and remove added ones. Used at check-in, in the location bar and on timesheet entries; records keep the location they were made with. Tag only, no geofencing."
+     ]
+    ],
+    [
+     "Editing check-in and check-out times",
+     [
+      "Two switches: Check-in time (default off; an edit can only be earlier, so it can remove a late mark) and Check-out time (default on; includes the date for a forgotten check-out). Every edit is shown next to the recorded time and notifies the attendance approvers and Admin / HR in-app. No approval."
+     ]
+    ],
+    [
+     "Auto check-out",
+     [
+      "Off (default: a shift stays open until check-out; the next check-in is blocked until then) or Check out automatically at a time (default 11:59 PM), applied the first time that time comes round after the shift ends (a 10 PM–6 AM shift with 11:59 PM → 11:59 PM the next day). The employee is notified in-app and can dispute; automatic check-outs never suggest overtime."
+     ]
+    ],
+    [
+     "How far back employees can change attendance",
+     [
+      "Days (default 30, 0 = no limit). Covers raising / editing disputes and setting a forgotten check-out time. Older days can’t be disputed."
+     ]
+    ],
+    [
+     "Approvals",
+     [
+      "Approvals for attendance disputes: Level 1 / Level 2 (Reporting manager · Admin / HR · a specific person; None at Level 2). Note: only disputes need approval; checking in, breaks, checking out and edited times don’t.",
+      "Extra approval for big changes: on/off; Every request or Only when the times change by more than N minutes (default 60; a missed check-in or check-out always counts); endorsed by the department head or a specific person; skipped when the endorser is Level 1 or the employee.",
+      "Also email these people: on/off and up to 4 people who get a copy of every attendance approval email (managers, HR and Admin). Email content to come from product."
+     ]
+    ],
+    [
+     "Settings change log",
+     [
+      "At the bottom of each settings tab: When · Setting · Before · After · Changed by (Admin / HR, or System for automatic changes such as attendance switching off on its date). Typing in a field is one entry per minute. Last 8 with Show all."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll settings → Attendance\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Every attendance setting, in one tab.\n\nBuild or change:\n- The Attendance settings tab with every panel above, storing settings with history (rules from the next working day, on/off periods) and the change log.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Each setting changes ESS behaviour as described; rule changes don’t recalculate earlier days; the change log records every change.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:settings:ts": {
+   "title": "Payroll settings → Timesheet",
+   "module": "Timesheet (settings)",
+   "what": "Timesheet on/off, hours, projects, approval and approvers.",
+   "sections": [
+    [
+     "Panels",
+     [
+      "Timesheet on/off (with Attendance it sets how the company tracks time). Timesheet hours: break included in each shift (hours to log = shift − break). Project codes. Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”.",
+      "Approvals (Level 1 / Level 2), Extra approval for long weeks (Every request or weeks with more than N hours logged, default 50; endorser department head or a person; week status “With endorser” between Level 1 and Level 2), Also email these people (up to 4). Greyed out while timesheet approval is off.",
+      "Settings change log at the bottom."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll settings → Timesheet\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Timesheet (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Timesheet on/off, hours, projects, approval and approvers.\n\nBuild or change:\n- The Timesheet settings tab and the timesheet endorsement step (Level 1 → endorser → Level 2 / Payroll).\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Approving a week with the extra step on sends it to the endorser first.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:settings:ot": {
+   "title": "Payroll settings → Overtime",
+   "module": "Overtime (settings)",
+   "what": "Overtime on/off, rules and approvers.",
+   "sections": [
+    [
+     "Panels",
+     [
+      "Overtime on/off: when off there are no suggestions, no ESS Overtime tab and no new requests; approved overtime still counts and pending requests stay approvable.",
+      "Overtime rules: suggest overtime from N min extra (default 30). Overtime is hours worked beyond the shift length; every hour worked on a weekly off or holiday counts; it only counts once the employee requests it and every approval is given.",
+      "Approvals (Level 1 / Level 2), Extra approval for longer overtime (Every request or more than N hours, default 4), Also email these people (up to 4). Settings change log at the bottom.",
+      "Comp-off versus overtime for days off and an overtime “how far back” window are for the Overtime module."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll settings → Overtime\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Overtime (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Overtime on/off, rules and approvers.\n\nBuild or change:\n- The Overtime settings tab with on/off, rules and the approval set-up.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Turning overtime off hides suggestions and requests as described.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   }
  },
  "guide": {
   "intro": [
    "These notes follow you: open any page in the prototype, click \"Developer notes\", and you see what that page is, everything on it, its rules and the data it needs. Move to another page (or sub-tab) and the notes switch with you.",
    "At the bottom of every page’s notes is \"Build it with Claude\": a ready prompt for Claude Code that builds that page in the real code base. Copy it, paste it in, and it will read these notes and the prototype.",
-   "We’re building ESS module by module: Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements and Profile. Leave pages have the most detail. Other pages have notes too, but build them when their module comes up."
+   "We’re building ESS module by module: Leave (done), then Attendance (now), then Timesheet, Overtime, Reimbursements and Profile. Leave and Attendance pages have the most detail."
   ],
   "read": [
    "The prototype has three areas in the left sidebar: ESS - Employee (an employee, Rohan Mehta), ESS - Manager (a manager and approver, Priya Nair) and Payroll (the admin/HR side, opened from the Payroll dashboard’s Quick actions).",
@@ -878,8 +1165,9 @@
    "Help text: only core information is always on screen. Explanations, rules and examples go in a tooltip: a 13px grey info icon (antd InfoCircleOutlined, #8993A4) next to the field label, panel title or button, showing an antd Tooltip on hover or focus. This is the same pattern the Payroll code already uses (e.g. \"Rollout Salary\")."
   ],
   "order": [
-   "Leave module, in this order: Payroll settings → Leave (Leave types, Public holidays, Configuration, Approvals) → the leave rules (balances, accruals, probation, carry forward, sandwich, comp off) → ESS Leave (Overview, Apply, Leave type details, My requests + drawer, Public holidays) → approver views (My team Approvals and Leave calendar) → Payroll Leave (Overview, Leaves, Requests, Balances, Add leave) → links to Attendance and Timesheet (late deductions, leave rows).",
-   "Settings come first because they decide how every other Leave screen behaves."
+   "Attendance module, in this order: Payroll settings → Attendance (on/off with dates, working day rules with history, deductions, locations, editing, auto check-out, how far back, approvals + extra approval + email copies, change log) → the attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs) → ESS Overview attendance card and popup → ESS Attendance page and disputes → My team (Team today, member summary, Team attendance, approvals) → Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads) → Payroll settings → Timesheet / Overtime approval set-up.",
+   "Settings come first because they decide how every other attendance screen behaves.",
+   "Leave module (done): Payroll settings → Leave → leave rules → ESS Leave → approver views → Payroll Leave → links to Attendance and Timesheet."
   ],
   "shared": [
    [
@@ -894,9 +1182,9 @@
    [
     "Tracking modes",
     [
-     "Company setting: attendance only / timesheet only / attendance + timesheet / neither.",
-     "Use two helpers everywhere: attOn = attendance or both; tsOn = timesheet or both. Never write \"not timesheet means attendance\", because \"neither\" breaks it.",
-     "Neither: no attendance or timesheet UI at all (cards, recent days table, tabs, calendars). Leave, overtime and reimbursements still work."
+     "Two switches in Payroll settings: Attendance (Attendance tab) and Timesheet (Timesheet tab). Together they give the mode: both on = Attendance + timesheet, one on = only that, both off = Neither. Overtime has its own on/off switch (Overtime tab).",
+     "Use helpers everywhere: attOn = attendance or both; tsOn = timesheet or both; otOn = overtime switch. Never write “not timesheet means attendance”, because “neither” breaks it.",
+     "Attendance switching off takes effect from the next day and is kept as dated periods, so earlier days keep working (see the Attendance engine). Neither: no attendance or timesheet UI. Leave, overtime and reimbursements still work."
     ]
    ],
    [
@@ -908,7 +1196,27 @@
      "Actions at either level: Approve, Ask for update (comment required, goes straight back to the employee, status update_requested; resubmitting starts again at Level 1), Reject (requests only). Level 2 approval is final and runs the effects (attendance updated, leave applied, deduction reversed, etc).",
      "Queues: items waiting on a person appear in that person’s My team → Approvals. Items waiting on a team appear in Payroll → {service} → Requests. Payroll can see items sitting with people (read-only) and send a Remind notification.",
      "Leave cancellation and comp off requests use the leave approvers. Profile updates go straight to HR (no manager).",
-     "Request statuses: pending_l1, pending_l2, update_requested, approved, rejected, withdrawn, cancelled (approved leave that was cancelled)."
+     "Request statuses: pending_l1, pending_l2, update_requested, approved, rejected, withdrawn, cancelled (approved leave that was cancelled).",
+     "Extra approval (endorsement) is available for every request type, set per type in Payroll settings: Leave (longer than N days), Attendance disputes (times change by more than N minutes), Timesheets (weeks with more than N hours), Overtime (more than N hours). The endorser is the department head or a named person; it runs after Level 1 and before Level 2 and is skipped when it’s Level 1 or the employee. Request field lx, stage “x”; timesheet weeks use status with_endorser.",
+     "“Also email these people”: per request type, up to 4 people get a copy of every approval email (copy only, they don’t approve).",
+     "Attendance disputes don’t need approval for normal attendance: checking in, breaks, checking out and edited times never need approval. Only a dispute (asking to change the record) does."
+    ]
+   ],
+   [
+    "Attendance engine",
+    [
+     "Statuses per day (dayStatus): Present · Late · Left early · Half day · Absent · On leave · Holiday · Weekly off · Worked on weekly off / holiday · Missing check-out · Yet to check in · Not on ESS · blank (not employed / attendance off). Hours worked = check-out − check-in (breaks not taken out).",
+     "Late: check-in after shift start + grace (first-half leave moves the start to mid-shift). Left early: check-out before shift end (mid-shift with second-half leave) by more than the early grace, on a day that isn’t a half day. Half day: hours worked under the half-day limit. Absent: no check-in and no approved leave once the shift end + grace has passed (a night shift is absent only next morning). Before that it’s “Yet to check in”. A missing check-out blocking today’s check-in doesn’t change this.",
+     "Employment: attendance and timesheets only count from the joining date to the last working day (regardless of onboarding). After the last working day the employee leaves ESS and appears under Payroll → Employees → Offboarded.",
+     "Not on ESS (ESS access off or not onboarded): never marked absent; attendance only via bulk upload.",
+     "Night shifts: an end time at or before the start time ends the next day. The shift belongs to the date it starts (a 6 PM Friday shift is Friday; the weekly off runs from the end of the last shift to the start of the next). Times after midnight belong to the same session. A check-in between midnight and the shift end, with no session last night (and last night not off / on leave), counts toward last night’s shift and is late from its start.",
+     "Sessions: one per day. Auto check-out off: a session stays open until check-out and blocks the next check-in. Auto check-out on: closed at the set time after the shift ends (auto flag, no overtime suggestion). A past day still open shows “Missing check-out” and counts 0 hours until fixed.",
+     "Effective dating: rule changes (grace, half-day, deductions, deduct-from order) apply from the next working day; shift changes from their date; attendance on/off as dated periods. Never recalculate days before a change.",
+     "Deductions: events per day (late, early, half, absent) → counted per month (“every N”) → same-day rule (larger only / all) → taken as leave (in the set order; when it runs out: loss of pay or negative balance on the first type) or loss of pay. A day in the previous leave year comes off (and is given back to) that year’s balance. Reversal is automatic: when a dispute or leave changes the day, the deduction disappears. Days before tracking started / before joining / while attendance was off never deduct.",
+     "Edits and disputes: edited times keep the recorded time (inEdited / outEdited) and notify approvers + HR in-app. Disputes: one open per day, editable until final approval (old request deleted, approvals restart at Level 1), limited to the “how far back” window, not on full-day leave days; weekly offs and holidays allowed.",
+     "Audit trail per day: every change with who, when, before / after and why: check-in/out edits, disputes and approvals, bulk upload rows (file name), location changes, automatic check-outs. Settings have their own change log.",
+     "Background jobs (server, every few minutes): auto check-out; missing check-out reminder 1 hour after the shift ends (email + in-app, once per shift); deduction notification (in-app only, once per deduction); switch attendance off on its scheduled date.",
+     "Notifications: missing check-out reminder → employee, email + in-app. Deduction applied → employee, in-app. Edited time → attendance approvers (L1, L2) + Admin / HR, in-app. Automatic check-out → employee, in-app. Dispute submitted / decided → the approver at each level and the employee, email + in-app (email wording from product), plus “Also email these people”."
     ]
    ],
    [
@@ -921,7 +1229,8 @@
    [
     "Employee working days",
     [
-     "The prototype uses company-wide weekly offs. The real build must use each employee’s own working days and shift (the per-employee schedule already in the latest code) for: late marks, hours targets, leave day counts, half days, the sandwich rule, calendars and comp off eligibility."
+     "Work days, weekly offs and shift timings come from the payroll cycle settings (existing). Use each employee’s own working days and shift for late marks, hours targets, leave day counts, half days, the sandwich rule, calendars and comp off eligibility. The prototype shows Saturday–Sunday weekly offs for everyone.",
+     "Shifts are effective-dated: a change applies from its date and each day uses the shift that applied on it (never recalculate earlier days)."
     ]
    ],
    [
@@ -936,6 +1245,6 @@
     ]
    ]
   ],
-  "kickoff": "Kickoff: Leave module\n\nWe are building the ESS service module by module, starting with Leave (then Attendance, Timesheet, Overtime, Reimbursements, Profile).\n\nBefore writing any code:\n1. Open the prototype (docs/prototypes/leave-prototype.html) in a browser. Click through ESS - Employee → Leave, ESS - Manager → My team, and Payroll → Leave and Payroll settings → Leave. On each page open \"Developer notes\" and read the notes for that page, and \"How to use these notes\" for the shared rules.\n2. Find where leave lives in this code base today (Payroll → Employee Leaves, Payroll settings → Leave Policies, ESS → Leaves) and how data is loaded (API or mock layer).\n3. Write docs/leave/plan.md: the screens to build or change, the rules to implement as tested functions, the data model and endpoints needed, how existing leave policy data maps to the new model, and the build order (settings → rules → ESS → approvers → Payroll → attendance/timesheet links).\n4. Then build in that order, page by page, using the \"Build it with Claude\" prompt from each page’s notes.\n\nRules: don’t ask me questions (make the reasonable choice and log it in docs/progress.md), work on main, small commits, keep type-check/lint/tests green, and keep each employee’s own working days in every leave day count."
+  "kickoff": "Kickoff: Attendance module\n\nLeave is built. Next is Attendance (then Timesheet, Overtime, Reimbursements, Profile). The prototype has changed a lot for Attendance since the Leave hand-off.\n\nBefore writing any code:\n1. Open the new prototype (docs/prototypes/attendance-prototype.html) in a browser. Click through ESS - Employee → Overview and Attendance & Timesheet → Attendance, ESS - Manager → My team (Team today, a team member, Team attendance, Approvals), Payroll → Attendance (all five tabs) and Payroll settings → Attendance / Timesheet / Overtime. On each page open \"Developer notes\", and read \"How to use these notes\" (Shared rules and the Attendance engine).\n2. Read docs/attendance/attendance-module-spec.md (the full list of rules, settings, data and endpoints) and docs/attendance/changes-since-leave.md (what changed in the shared screens).\n3. Find where attendance lives in this code base today (ESS check-in, attendance calendar, Payroll attendance, payroll cycle settings with work days and shifts) and how data is loaded.\n4. Write docs/attendance/plan.md: screens to build or change, the attendance rules to implement as tested functions (statuses, night shifts, effective-dated shifts and rules, deductions, disputes, jobs), the data model changes and endpoints, how existing attendance data maps to it, and the build order (settings → engine → ESS Overview card → ESS Attendance → My team → Payroll Attendance → Timesheet / Overtime approval set-up).\n5. Then build in that order, page by page, using the \"Build it with Claude\" prompt from each page’s notes.\n\nRules: don’t ask me questions (make the reasonable choice and log it in docs/progress.md), work on main, small commits, keep type-check/lint/tests green, write unit tests for every attendance rule (day shift, night shift, half-day leave, rule changes mid-month, attendance switched off and on), and never recalculate days before a settings change."
  }
 }
