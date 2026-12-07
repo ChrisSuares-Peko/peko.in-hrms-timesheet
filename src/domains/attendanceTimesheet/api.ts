@@ -32,6 +32,8 @@ import type {
     AtsOverview,
     AtsSettings,
     SettingsLogEntry,
+    ShiftEntryInput,
+    WorkScheduleView,
     AttendanceCorrection,
     AttendanceBreak,
     AttendanceMonthView,
@@ -104,6 +106,11 @@ const call = async <T>(
 export const getAtsSettings = (s: AtsScope) => call<AtsSettings>(s, 'get', 'settings');
 export const updateAtsSettings = (s: AtsScope, body: Omit<Partial<AtsSettings>, 'leavePolicy'> & { leavePolicy?: Partial<LeavePolicy> }) =>
     call<AtsSettings>(s, 'put', 'settings', { body });
+/** PROTOTYPE-SETUP (Attendance module): work days and shifts (company and per employee), effective-dated. */
+export const getWorkSchedule = (s: AtsScope) => call<WorkScheduleView>(s, 'get', 'work-schedule');
+export const addCompanyShift = (s: AtsScope, body: ShiftEntryInput) => call<WorkScheduleView>(s, 'post', 'work-schedule/company', { body });
+export const addEmployeeShift = (s: AtsScope, employeeId: number, body: ShiftEntryInput) => call<WorkScheduleView>(s, 'post', `work-schedule/employees/${employeeId}`, { body });
+export const removeShiftChange = (s: AtsScope, body: { employeeId?: number | null; from: string }) => call<WorkScheduleView>(s, 'post', 'work-schedule/remove', { body });
 /** PROTOTYPE-SETUP (Attendance module: settings): the settings change log for one tab, newest first. */
 export const getSettingsLog = (s: AtsScope, tab: SettingsLogEntry['tab']) => call<SettingsLogEntry[]>(s, 'get', 'settings/log', { params: { tab } });
 /** Demo control: every open week goes to the manager now, as if today were the submission day. */

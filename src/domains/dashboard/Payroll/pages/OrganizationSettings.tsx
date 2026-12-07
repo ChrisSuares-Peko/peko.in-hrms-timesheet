@@ -11,12 +11,14 @@ import { PayrollServiceBar } from '@src/domains/attendanceTimesheet/payroll/admi
 // PROTOTYPE-SETUP: ESS Service 1 — Reimbursements settings (the Attendance, timesheet & overtime part moved to the
 // Attendance · Timesheet · Overtime tabs below).
 import AtsSettingsTab from '@src/domains/attendanceTimesheet/payroll/AtsSettingsTab';
-// PROTOTYPE-SETUP (Attendance module): Payroll settings → Attendance · Timesheet · Overtime (each sets its own notes key).
+// PROTOTYPE-SETUP (Payroll settings → ESS): what employees see in ESS (Payslips, My pay).
 import EssVisibilityTab from '@src/domains/attendanceTimesheet/payroll/EssVisibilityTab';
+// PROTOTYPE-SETUP (Attendance module): Payroll settings → Attendance · Timesheet · Overtime (each sets its own notes
+// key), and Payroll Cycle → Work days and shifts.
 import AttendanceSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/AttendanceSettingsTab';
 import OvertimeSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/OvertimeSettingsTab';
 import TimesheetSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/TimesheetSettingsTab';
-// PROTOTYPE-SETUP (Payroll settings → ESS): what employees see in ESS (Payslips, My pay).
+import WorkScheduleCard from '@src/domains/attendanceTimesheet/payroll/settings/WorkScheduleCard';
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 
 import ComplianceSettings from './complianceSettings';
@@ -69,7 +71,12 @@ const OrganizationSettings = () => {
         {
             key: '2',
             label: 'Payroll Cycle',
-            children: <PayrollCycleDetails setActiveTabKey={setActiveTabKey} />,
+            children: (
+                <>
+                    <PayrollCycleDetails setActiveTabKey={setActiveTabKey} />
+                    {activeTabKey === '2' && <WorkScheduleCard />}
+                </>
+            ),
         },
         {
             key: '3',

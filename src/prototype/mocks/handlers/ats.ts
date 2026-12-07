@@ -27,6 +27,7 @@ import {
     adminWeekGrid,
 } from '../store/atsAdmin';
 import { importAttendanceUpload, reviewAttendanceUpload } from '../store/atsAttendanceImport';
+import { runAttendanceJobs } from '../store/atsAttendanceJobs';
 import {
     addEntry,
     attendanceMonthOf,
@@ -137,6 +138,7 @@ import {
     timesheetStatusView,
     updateSettings,
 } from '../store/atsTeam';
+import { addCompanyShift, addEmployeeShift, removeShiftChange, workScheduleView } from '../store/atsWorkSchedule';
 
 const A = ':type/:uid/payroll/ats';
 
@@ -144,6 +146,8 @@ const A = ':type/:uid/payroll/ats';
 const run = <T>(mode: DataMode, fn: () => T): T => {
     try {
         autoRunSubmissionDay(mode);
+        // PROTOTYPE-SETUP (Attendance module): auto check-out, missing check-out reminders, deduction notices.
+        runAttendanceJobs(mode);
         return fn();
     } catch (e) {
         if (e instanceof RuleError) throw fail(e.status, e.message);
@@ -202,6 +206,11 @@ export const atsRoutes: MockRoute[] = [
     // ---- settings & demo ----------------------------------------------------------------------------------
     route('GET', `${A}/settings`, ctx => run(ctx.mode, () => getSettings(ctx.mode))),
     route('PUT', `${A}/settings`, ctx => run(ctx.mode, () => updateSettings(ctx.mode, ctx.body))),
+    // PROTOTYPE-SETUP (Attendance module): work days and shifts (company and per employee), effective-dated.
+    route('GET', `${A}/work-schedule`, ctx => run(ctx.mode, () => workScheduleView(ctx.mode))),
+    route('POST', `${A}/work-schedule/company`, ctx => run(ctx.mode, () => addCompanyShift(ctx.mode, ctx.body))),
+    route('POST', `${A}/work-schedule/employees/:id`, ctx => run(ctx.mode, () => addEmployeeShift(ctx.mode, ctx.params.id!, ctx.body))),
+    route('POST', `${A}/work-schedule/remove`, ctx => run(ctx.mode, () => removeShiftChange(ctx.mode, ctx.body))),
     // PROTOTYPE-SETUP (Attendance module: settings): the change log, per settings tab (att · ts · ot).
     route('GET', `${A}/settings/log`, ctx => run(ctx.mode, () => settingsLogOf(ctx.mode, typeof ctx.query.tab === 'string' ? ctx.query.tab : undefined))),
     // PROTOTYPE-SETUP (Final batch, Slice 1): "Run auto-submit now".

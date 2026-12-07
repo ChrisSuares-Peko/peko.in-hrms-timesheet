@@ -184,6 +184,46 @@ export interface ExtraApproval {
     by: 'head' | number;
 }
 
+/** PROTOTYPE-SETUP (Attendance module): a work schedule from a date (company, or one employee's own). */
+export interface ShiftEntryInput {
+    from: string;
+    shift: { start: string; end: string };
+    weeklyOff: Weekday[];
+}
+
+/** Work days and shifts: the company's entries and everyone's shift in force today. */
+export interface WorkScheduleView {
+    today: string;
+    company: ShiftEntryInput[];
+    employees: {
+        employee: PersonRef;
+        shift: { start: string; end: string };
+        shiftText: string;
+        weeklyOff: Weekday[];
+        /** When the shift in force started (null = always). */
+        since: string | null;
+        own: ShiftEntryInput[];
+        upcoming: ShiftEntryInput[];
+    }[];
+}
+
+/** PROTOTYPE-SETUP (Attendance module): an in-app notification. */
+export interface InboxNote {
+    id: string;
+    /** An employee id, or 'HR' (Admin / HR in Payroll). */
+    to: number | 'HR';
+    /** reminder · auto · deduction · edited · dispute (and later modules' kinds). */
+    kind: 'reminder' | 'auto' | 'deduction' | 'edited' | 'dispute';
+    title: string;
+    text: string;
+    /** Where Open goes: the attendance tab (with a date), My team, or Payroll → Attendance. */
+    link: { to: 'attendance' | 'team-attendance' | 'team-approvals' | 'payroll-attendance'; date?: string } | null;
+    at: string;
+    read: boolean;
+    /** An email went with it. */
+    email?: boolean;
+}
+
 /** One line of the settings change log. */
 export interface SettingsLogEntry {
     id: string;

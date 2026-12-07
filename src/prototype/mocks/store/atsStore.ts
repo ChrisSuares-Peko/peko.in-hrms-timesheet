@@ -196,6 +196,9 @@ export const logSettingsChange = (mode: DataMode, before: Partial<AtsSettings>, 
     if (entries.length) atsSettingsLog.set(mode, mergeLog(atsSettingsLog.get(mode), entries));
 };
 
+/** Adds entries to the settings change log as they are (for changes that aren't settings fields, e.g. shifts). */
+export const pushSettingsLog = (mode: DataMode, entries: SettingsLogEntry[]) => atsSettingsLog.set(mode, mergeLog(atsSettingsLog.get(mode), entries));
+
 /** The job: attendance switches off on its date (logged as System). Runs on every settings read. */
 const runAttendanceOffJob = (mode: DataMode) => {
     const raw = atsSettings.get(mode);
