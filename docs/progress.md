@@ -10,8 +10,8 @@ run stops, continue from the first step that isn't **done**. The Leave run's log
 2. Payroll settings → Attendance (switches, rules with history, deductions, locations, editing, auto check-out, how far
    back, approvals + extra approval + email copies, change log) — done (`d3f2acd`, tests `95b29d7`)
 3. Attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs) — done (`4d89fab`, `478c021`)
-4. ESS Overview attendance card and popup — in progress
-5. ESS Attendance page and disputes
+4. ESS Overview attendance card and popup — done (`7b2cc25`, `60d8811`, `c9dc5fb`)
+5. ESS Attendance page and disputes — in progress (dispute rules done in `60d8811`)
 6. My team (Team today, member summary, Team attendance, approvals)
 7. Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads)
 8. Payroll settings → Timesheet / Overtime approval set-up
@@ -64,6 +64,26 @@ Step 3 (engine):
 - **D21 Work schedule.** Payroll settings → Payroll Cycle → "Work days and shifts" (company shift, employees' own
   shifts, from a date ≥ today, upcoming changes removable). The seeded demo keeps the 9:30–6:30 company shift for
   everyone (the timesheet scenarios depend on it); night shifts are set up from this card.
+
+Step 4 (ESS Overview):
+- **D22 Check-in / check-out stay errors on a repeat.** The UI disables every button while a request or its popup is
+  open; the server still refuses a second check-in for the same shift (existing behaviour). Break start / end are
+  idempotent (a repeat is ignored), as the spec asks.
+- **D23 Locations at check-in in every attendance mode.** The popup's "Working from" uses the company's work locations
+  (custom ones too: `WorkLocation` accepts any id). The location bar after check-in stays an Attendance-only mode
+  feature, as before.
+- **D24 Disputes pulled forward.** The table's Raise / Edit dispute needed the dispute rules, so they were built in
+  step 4 (window, full-day leave, edit = delete + new request at Level 1, extra approval, notifications). Each day
+  carries `disputeBlock` so screens use the server's rule.
+- **D25 Payroll month lock kept.** The spec says there's no month lock; the existing lock (processed months are read-
+  only) is a Payroll / Timesheet rule, so it stays until the Timesheet module.
+- **D26 In-app notifications on the Overview** show as an "Updates" group (latest 5) under Needs your action.
+
+VERIFY (step 4, Chrome 1440, dev server): ESS - Employee Overview renders the 3-row grid with the forgotten-shift
+warning and "Check out from Fri, 4 Dec"; the popup shows the banner, the shift line and the check-out pre-filled with
+the shift end on its day; Last 10 working days shows Missing check-out, Left early, a worked weekly off, Absent today
+after the shift end, Timesheet status and the pinned Action column; Payroll settings → Attendance renders every panel
+(approvals, extra approval, email copies). No page errors (only antd deprecation warnings that were there before).
 
 VERIFY (step 2): type-check, lint (changed files), unit tests (`attendanceSettings.test.ts` 15) and the attendance /
 prototype suites (490) pass. Browser check of the three tabs is folded into the step 4 check.
