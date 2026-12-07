@@ -13,8 +13,8 @@ run stops, continue from the first step that isn't **done**. The Leave run's log
 4. ESS Overview attendance card and popup — done (`7b2cc25`, `60d8811`, `c9dc5fb`)
 5. ESS Attendance page and disputes — done (`60d8811`, `3bfd4b7` and the tracking-start fix after it)
 6. My team (Team today, member summary, Team attendance, approvals) — done (`c8fb05a`, `d7d6d5b`)
-7. Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads) — in progress
-8. Payroll settings → Timesheet / Overtime approval set-up
+7. Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads) — done (`942f6bf`, `7ca120a`)
+8. Payroll settings → Timesheet / Overtime approval set-up — settings done in step 2; overtime extra approval wired (`7a37b1a`); see Open items
 
 ## Decisions
 
@@ -87,6 +87,36 @@ Step 5 (ESS Attendance):
   My team and Payroll (people picker when given). Excel via exceljs, CSV if that fails.
 - **D29 Totals.** The nine tiles are now Present · Late · Left early · Half day · Absent · Missing check-out · On leave
   · Holidays · Worked (with overtime); Break time moved out (it's in each day's Breaks column).
+
+Step 7 (Payroll → Attendance):
+- **D33 New tabs, old ones retired.** Daily log, Monthly summary and Shift schedule are new components on new
+  endpoints (the old ones read `atsLegacy`'s copy). Holidays is Leave's public holiday list (`SharedHolidaysTab`). The
+  old tab components under `dashboard/Payroll/components/timesheet/` are no longer rendered.
+- **D34 No direct marking.** Mark Attendance and Add Holiday are gone from the page: HR changes attendance only through
+  disputes and the bulk upload (the spec's rule); holidays are edited in the shared list.
+- **D35 Upload template** gains the Employee name column; a file without it still reads (told apart by the header).
+- **D36 Off but reachable.** The page (route gate) and its dashboard tile stay when attendance was on before.
+
+Step 8 (Timesheet / Overtime approval set-up):
+- The Timesheet and Overtime tabs (switches, approvals, extra approval, email copies, change log) were built in step 2.
+- The overtime extra approval now adds the endorser after Level 1 for longer overtime.
+
+## Open items (for the Timesheet and Overtime modules)
+
+- **Timesheet extra approval** ("With endorser" week status between Level 1 and Level 2) and **email copies for
+  timesheets and overtime**: the settings are stored, shown and logged, but the week flow has no endorser state yet
+  and those approval emails don't exist yet — they belong with the Timesheet / Overtime approval engines.
+- **Payroll month lock**: the spec says there's no month lock; processed months are still read-only (a Payroll /
+  Timesheet rule, D25).
+- **Not on ESS** (ESS access off / not onboarded): supported by the engine, no per-employee flag in the mock yet (D18).
+- **Clean-up**: `AtsSettingsTab section="ato"`, the old Payroll attendance tab components and `atsLegacy`'s attendance
+  endpoints are unused and can be removed in a clean-up commit.
+- **Full test suite**: 367 tests outside this module (Corporate Travel, Gift Cards, employee dashboard, …) were
+  failing before this run started and are unchanged; the attendance / timesheet / prototype suites (547) pass.
+
+VERIFY (step 7, Chrome 1440): Payroll → Attendance → Daily log lists 21 people with working filters and counts
+(Present 17 · Late 2 · Absent 3 · On leave 1), edited / still-in check-outs and View. No page errors.
+Production build passes (`yarn build:windows`).
 
 Step 6 (My team):
 - **D30 Member summary on the existing member page.** `<base>/my-team/members/:id` already had the attendance tiles and
