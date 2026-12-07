@@ -70,7 +70,9 @@ const MyTeamPage = () => {
     let active: MyTeamTab = requested && tabs.includes(requested) ? requested : tabs[0];
     if (legacy) active = 'approvals';
     // PROTOTYPE-SETUP (Developer notes): Approvals → ess:team:approvals, Leave calendar → ess:team:leavecal, other tabs → ess:team:<tab>.
-    useDevPage(active === 'leave-calendar' ? 'ess:team:leavecal' : `ess:team:${active}`);
+    // PROTOTYPE-SETUP (Attendance module): the notes key for Team attendance is ess:team:att.
+    const NOTES_KEY: Record<string, string> = { 'leave-calendar': 'ess:team:leavecal', attendance: 'ess:team:att' };
+    useDevPage(NOTES_KEY[active] ?? `ess:team:${active}`);
 
     // Unknown or hidden tab in the URL → the first visible tab.
     useEffect(() => {

@@ -12,8 +12,8 @@ run stops, continue from the first step that isn't **done**. The Leave run's log
 3. Attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs) — done (`4d89fab`, `478c021`)
 4. ESS Overview attendance card and popup — done (`7b2cc25`, `60d8811`, `c9dc5fb`)
 5. ESS Attendance page and disputes — done (`60d8811`, `3bfd4b7` and the tracking-start fix after it)
-6. My team (Team today, member summary, Team attendance, approvals) — in progress
-7. Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads)
+6. My team (Team today, member summary, Team attendance, approvals) — done (`c8fb05a`, `d7d6d5b`)
+7. Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads) — in progress
 8. Payroll settings → Timesheet / Overtime approval set-up
 
 ## Decisions
@@ -87,6 +87,15 @@ Step 5 (ESS Attendance):
   My team and Payroll (people picker when given). Excel via exceljs, CSV if that fails.
 - **D29 Totals.** The nine tiles are now Present · Late · Left early · Half day · Absent · Missing check-out · On leave
   · Holidays · Worked (with overtime); Break time moved out (it's in each day's Breaks column).
+
+Step 6 (My team):
+- **D30 Member summary on the existing member page.** `<base>/my-team/members/:id` already had the attendance tiles and
+  the timesheets; it gained the contact line, the month's days, and the Holidays · Overtime · Reimbursements lists
+  (one new endpoint) rather than becoming a new page.
+- **D31 Team today's status chip** is worked out on the screen from the row (checked out, present · late, …) — the day
+  status stays the engine's.
+- **D32 Endorsement in the inbox.** The extra approval step is a person step on the trail, so it already lands in the
+  endorser's My team → Approvals (same as leave).
 
 VERIFY (step 5, Chrome 1440): the Attendance tab shows Today · December totals · Notes / calendar (Missing on Fri 4
 Dec, worked weekly off Sat 5, Absent today) · My disputes (the seeded pending one) / My attendance (shift, Missing,
