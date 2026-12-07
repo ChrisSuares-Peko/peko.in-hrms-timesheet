@@ -71,7 +71,7 @@ const OvNotifications = ({
     const { actions, requests, announcements } = home;
     const [first, ...rest] = announcements;
     const firstLine = first?.date ? `${first.title} on ${dayjs(first.date).format('ddd D MMM')}` : first?.title;
-    const nothing = !actions.length && !requests.length && !first;
+    const nothing = !actions.length && !requests.length && !first && !(home.updates ?? []).length;
     const feed = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (feed.current) feed.current.scrollTop = 0;
@@ -104,6 +104,28 @@ const OvNotifications = ({
                             </List.Item>
                         )}
                     />
+                </Group>
+            )}
+            {/* PROTOTYPE-SETUP (Attendance module): the latest in-app notifications. */}
+            {(home.updates ?? []).length > 0 && (
+                <Group title="Updates">
+                    <ul className="m-0 flex list-none flex-col gap-2 p-0" data-updates>
+                        {home.updates.map(n => (
+                            <li key={n.id}>
+                                <button
+                                    type="button"
+                                    onClick={() => n.link && navigate(hrefOf({ tab: 'attendance', ...(n.link.date ? { date: n.link.date } : {}) }))}
+                                    className="flex w-full cursor-pointer items-start gap-3 rounded-lg border-0 bg-white px-4 py-3 text-left transition-shadow hover:shadow-sm"
+                                >
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm font-medium text-[var(--peko-text)]">{n.title}</span>
+                                        <span className="block text-xs text-[var(--peko-muted)]">{n.text}</span>
+                                    </span>
+                                    <span className="shrink-0 text-xs text-[var(--peko-muted)]">{dayjs(n.at).format('D MMM')}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
                 </Group>
             )}
             {requests.length > 0 && (

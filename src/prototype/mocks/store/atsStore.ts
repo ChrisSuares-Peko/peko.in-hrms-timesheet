@@ -59,7 +59,7 @@ import {
     type RouteContext,
     stepName,
 } from '@src/prototype/rules/attendance';
-import { type ShiftEntry, activeSessionDay, isMissingCheckOut, scheduleOn } from '@src/prototype/rules/attendanceEngine';
+import { type ShiftEntry, activeSessionDay, disputeProblem, isMissingCheckOut, scheduleOn } from '@src/prototype/rules/attendanceEngine';
 import {
     DEFAULT_ATT_WINDOW_DAYS,
     DEFAULT_AUTO_OUT,
@@ -601,6 +601,12 @@ const latestCorrectionOn = (mode: DataMode, e: MockEmployee, date: string) =>
     correctionsOf(mode, e).find(c => c.date === date && c.trail.status !== 'CANCELLED');
 
 /** One day of attendance with status, overtime and lock — what every screen shows. */
+/** PROTOTYPE-SETUP (Attendance module): why a day can't be disputed (the same rule the server applies). */
+const disputeBlockOf = (settings: AtsSettings, date: string, t: string, status: AttendanceDay['status'], d: { checkIn: string | null; halfLeave?: unknown }) => {
+    const why = disputeProblem({ date, today: t, windowDays: settings.attWindowDays, fullDayLeave: status === 'on-leave' && !d.halfLeave && !d.checkIn, employed: true });
+    return why ? { disputeBlock: why } : {};
+};
+
 /**
  * PROTOTYPE-SETUP (Attendance module): the day the employee's punch card works on — last night's night shift while
  * it's still open and nothing has started today; otherwise today.
@@ -697,6 +703,7 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
         ...(correction
             ? { correction: { id: correction.id, state: requestState(correction.trail), statusLabel: trailLabel(correction.trail) } }
             : {}),
+        ...disputeBlockOf(settings, date, t, status, d),
     };
 };
 

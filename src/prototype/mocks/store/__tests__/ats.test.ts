@@ -621,16 +621,18 @@ describe('profile updates', () => {
 
 // PROTOTYPE-SETUP (Overview, Slice 3): the Overview's table, notifications and shortcut summaries.
 describe('overview home', () => {
-    it("lists this week's and last week's working days up to today, newest first", () => {
+    // PROTOTYPE-SETUP (Attendance module): the last 10 working days (weekly offs and holidays only when worked).
+    it('lists the last 10 working days up to today, newest first', () => {
         const h = homeOf(M, sneha);
-        expect(h.recentDays.length).toBeGreaterThan(0);
+        expect(h.recentDays.length).toBe(10);
         // Weekly offs drop out unless worked, so on a weekend the newest row is the last working day.
         let newest = s.today;
         while (!isWorkingDay(newest)) newest = addDays(newest, -1);
         expect(h.recentDays[0].date).toBe(newest);
-        expect(h.recentDays.every(d => d.date >= addDays(weekStartOf(s.today), -7) && d.date <= s.today)).toBe(true);
+        expect(h.recentDays.every(d => d.date >= addDays(s.today, -40) && d.date <= s.today)).toBe(true);
         expect(h.recentDays.map(d => d.date)).toEqual([...h.recentDays.map(d => d.date)].sort().reverse());
         const open = h.recentDays.find(d => d.date === s.openDay)!;
+        // An earlier day still open is the current session if it's the last working day, else Missing check-out.
         expect(open.attendance).toMatchObject({ open: true, carried: true, checkOut: null });
         expect(open.overtime).toEqual({ kind: 'none' });
         expect(h.recentDays.find(d => d.date === s.overtimeDay)?.overtime.kind ?? 'unclaimed').toBe('unclaimed');

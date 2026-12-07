@@ -1,3 +1,7 @@
+// PROTOTYPE-SETUP (Attendance module): "Raise dispute" / "Edit dispute" (was "Request attendance correction"). Days
+// outside the "how far back" window and full-day leave days can't be picked; weekly offs and holidays can. Editing an
+// open dispute (waiting at any level, or sent back) replaces it with a new one that starts again at Level 1 — a
+// banner says so first.
 // PROTOTYPE-SETUP: ESS Service 1 — request an attendance correction. Opened from the Attendance tab (its header
 // button with no date; the day detail with its date), from the timesheet's "logged outside check-in hours" flag
 // (pre-filled via `initial`, `fromTimesheet`) and, through the Attendance tab, from the Overview. Rules (one pending
@@ -17,7 +21,7 @@ import dayjs, { Dayjs } from 'dayjs';
 import { useAppDispatch } from '@src/hooks/store';
 import { showToast } from '@src/slices/apiSlice';
 
-import { createCorrection, getAttendanceMonth } from '../api';
+import { createCorrection, editCorrection, getAttendanceMonth } from '../api';
 import { useApprovalLine } from './approvalText';
 import { displayTime, displayTimeOn } from './format';
 import { useAtsScope } from '../hooks/useAtsScope';
@@ -39,6 +43,9 @@ export interface CorrectionModalProps {
     onClose: () => void;
     /** Called after the request was created (the modal closes itself first). */
     onSubmitted: () => void;
+    /** PROTOTYPE-SETUP (Attendance module): editing an open dispute — its requested times and reason, and whether Level
+     *  1 has already approved it (the banner says approvals start again). */
+    editing?: { id: string; requested: CorrectionTimes; reason: string; levelOneApproved: boolean } | null;
 }
 
 interface FormValues {
@@ -85,16 +92,18 @@ export const recordedText = (r: Recorded | null | undefined): ReactNode => {
 
 /** Why a day can't be picked, or null when it can. */
 const blockedReason = (date: string, today: string, day: AttendanceDay | undefined): string | null => {
-    if (date > today) return 'Future dates can’t be corrected.';
+    if (date > today) return 'You can’t dispute a day that hasn’t happened yet.';
     if (!day) return null; // its month is still loading
     if (day.label === 'Before joining') return 'Before your joining date.';
     if (day.locked) return day.lockReason ?? 'Payroll for this month has been processed.';
-    if (day.correction?.state === 'pending') return 'A correction for this day is already waiting for approval.';
-    if (day.carried) return 'Still checked in. Check out from the Today panel first.';
+    // PROTOTYPE-SETUP (Attendance module): the "how far back" window and full-day leave (the server's rule).
+    if (day.disputeBlock) return day.disputeBlock;
+    if (day.correction?.state === 'pending' || day.correction?.state === 'update_requested') return 'There’s already an open dispute for this day. Edit it instead.';
+    if (day.carried && day.status !== 'missing-check-out') return 'Still checked in. Check out from the Today panel first.';
     return null;
 };
 
-const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd, shiftStart, onClose, onSubmitted }: CorrectionModalProps) => {
+const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd, shiftStart, onClose, onSubmitted, editing }: CorrectionModalProps) => {
     const approvalLine = useApprovalLine('attendance');
     const scope = useAtsScope();
     const dispatch = useAppDispatch();
@@ -140,6 +149,11 @@ const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd
         let checkOut = day?.checkOut ?? (entry ? current?.checkOut ?? null : null);
         let days = day ? day.outDays : (entry && current?.outDays) || 0;
         if (entry && initial) ({ checkIn, checkOut, outDays: days } = initial);
+        // Editing: start from the dispute's requested times and reason.
+        if (entry && editing) {
+            ({ checkIn, checkOut, outDays: days } = editing.requested);
+            form.setFieldValue('reason', editing.reason);
+        }
         seeded.current = { checkIn, checkOut, outDays: days };
         // setFields (not setFieldsValue): no deep compare of the old and new dayjs values, which warns falsely.
         form.setFields([
@@ -214,17 +228,18 @@ const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd
             return;
         }
         setSaving(true);
-        const res = await createCorrection(scope, {
-            date: picked,
+        const body = {
             checkIn: toHHmm(values.checkIn),
             checkOut: toHHmm(values.checkOut),
             outDays: values.checkOut ? outDays : 0,
             reason: values.reason.trim(),
-            ...(fromTimesheet && onEntryDay ? { fromTimesheet: true } : {}),
-        });
+        };
+        const res = editing
+            ? await editCorrection(scope, editing.id, body)
+            : await createCorrection(scope, { date: picked, ...body, ...(fromTimesheet && onEntryDay ? { fromTimesheet: true } : {}) });
         setSaving(false);
         if (res) {
-            dispatch(showToast({ description: 'Correction request sent for approval.', variant: 'success' }));
+            dispatch(showToast({ description: editing ? 'Dispute updated. Approvals start again at Level 1.' : 'Dispute sent for approval.', variant: 'success' }));
             onClose();
             onSubmitted();
         }
@@ -238,8 +253,9 @@ const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd
         },
     });
 
-    const title = picked ? `Request attendance correction · ${dayjs(picked).format('ddd, D MMM YYYY')}` : 'Request attendance correction';
-    const stillIn = Boolean(recorded?.open);
+    const verb = editing ? 'Edit dispute' : 'Raise dispute';
+    const title = picked ? `${verb} · ${dayjs(picked).format('ddd, D MMM YYYY')}` : verb;
+    const stillIn = Boolean(recorded?.open) && pickedDay?.status !== 'missing-check-out';
 
     return (
         <Modal
@@ -264,6 +280,20 @@ const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd
             >
                 <Text className="text-sm text-[var(--peko-muted)] mb-3">Enter the correct times.</Text>
 
+                {editing && (
+                    <Alert
+                        type="warning"
+                        showIcon
+                        className="mb-3"
+                        data-edit-restart
+                        message={
+                            editing.levelOneApproved
+                                ? 'Level 1 has already approved this. Saving your changes starts the approvals again at Level 1.'
+                                : 'Saving your changes starts the approvals again at Level 1.'
+                        }
+                    />
+                )}
+
                 {fromTimesheet && onEntryDay && (
                     <Alert type="info" showIcon className="mb-3" message="Pre-filled from time you logged outside your check-in hours." />
                 )}
@@ -281,7 +311,8 @@ const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd
                             const m = dayjs(d).format('YYYY-MM');
                             if (m <= today.slice(0, 7)) loadMonth(m);
                         }}
-                        disabledDate={d => blockedReason(d.format(ISO), today, dayOf(d.format(ISO))) !== null}
+                        disabled={Boolean(editing)}
+                        disabledDate={d => blockedReason(d.format(ISO), today, dayOf(d.format(ISO))) !== null && !(editing && d.format(ISO) === date)}
                         cellRender={(cur, info) => {
                             if (info.type !== 'date' || typeof cur === 'number') return info.originNode;
                             const iso = dayjs(cur).format(ISO);
@@ -304,7 +335,7 @@ const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd
                     </div>
                 )}
 
-                {stillIn && <Alert type="warning" showIcon className="mb-3" message="Still checked in. Check out from the Today panel first, then request a correction." />}
+                {stillIn && <Alert type="warning" showIcon className="mb-3" message="Still checked in. Check out from the Today panel first, then raise a dispute." />}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
                     <Form.Item<FormValues>
@@ -368,7 +399,7 @@ const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd
                 <div className="-mx-6 -mb-5 mt-2 flex justify-end gap-2 border-0 border-t border-solid border-[var(--peko-line)] px-6 py-3" data-modal-footer>
                     <Button onClick={onClose}>Cancel</Button>
                     <Button type="primary" htmlType="submit" loading={saving} disabled={stillIn}>
-                        Send for approval
+                        {editing ? 'Save and send again' : 'Send for approval'}
                     </Button>
                 </div>
             </Form>

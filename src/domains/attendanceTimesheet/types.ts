@@ -451,6 +451,9 @@ export interface AttendanceDay {
     lockReason?: string;
     /** Latest attendance correction for the day, if any. */
     correction?: { id: string; state: RequestState; statusLabel: string };
+    /** PROTOTYPE-SETUP (Attendance module): why the day can't be disputed (outside the "how far back" window, full-day
+     *  leave, a future day); missing = it can. */
+    disputeBlock?: string;
 }
 
 export interface AttendanceTotals {
@@ -1243,7 +1246,10 @@ export type OverviewLink = { tab: AtsTab; date?: string } | { page: 'leaves' | '
 export interface OverviewDay {
     date: string;
     /** PROTOTYPE-SETUP (HR rules, Slice 4): minutesAtWork = hours worked, breaks included (so far, while open). */
-    attendance: Pick<AttendanceDay, 'status' | 'label' | 'checkIn' | 'checkOut' | 'outDays' | 'open' | 'carried' | 'lateMinutes' | 'minutesAtWork' | 'breakMinutes'>;
+    attendance: Pick<AttendanceDay, 'status' | 'label' | 'checkIn' | 'checkOut' | 'outDays' | 'open' | 'carried' | 'lateMinutes' | 'minutesAtWork' | 'breakMinutes'> &
+        Pick<AttendanceDay, 'earlyMinutes' | 'inEdited' | 'outEdited' | 'auto' | 'halfLeave' | 'disputeBlock'>;
+    /** PROTOTYPE-SETUP (Attendance module): the day's open dispute (waiting or sent back) — "Edit dispute". */
+    dispute?: { id: string; requested: CorrectionTimes; reason: string; levelOneApproved: boolean };
     /** expectedMinutes: the timesheet's target for the day (the expectedMinutes rule). */
     timesheet: { weekStatus: TimesheetStatus; changePending: boolean; loggedMinutes: number; expectedMinutes: number };
     /** No overtime / extra time not claimed yet / the day's overtime request. */
@@ -1292,6 +1298,9 @@ export interface EssHomeView {
     myTeam: { waiting: number } | null;
     /** PROTOTYPE-SETUP (Payroll settings → ESS): the Payslips tile shows only when Payslips is on. */
     essShow: EssShow;
+    /** PROTOTYPE-SETUP (Attendance module): the latest in-app notifications (automatic check-out, reminders,
+     *  deductions, edited times, disputes), newest first. */
+    updates: InboxNote[];
 }
 
 export interface ApprovalCounts {

@@ -148,7 +148,7 @@ const EssOverviewPage = () => {
                     {/* PROTOTYPE-SETUP (Overview v4, Slice 5): no Recent days when nothing is tracked. */}
                     {hasTracking(mode) && (
                         <div className="ess-ov__r">
-                            <OvStatusTable days={home.recentDays} mode={mode} today={today} linkTo={paths.section} />
+                            <OvStatusTable days={home.recentDays} mode={mode} today={today} linkTo={paths.section} approvalOn={overview.approvalEnabled} onChanged={load} />
                         </div>
                     )}
                     <div className="ess-ov__n">

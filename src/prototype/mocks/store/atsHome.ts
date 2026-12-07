@@ -12,6 +12,7 @@ import dayjs from 'dayjs';
 
 import type {
     ApprovalTrail,
+    AttendanceDay,
     EssHomeView,
     OverviewAction,
     OverviewDay,
@@ -31,6 +32,7 @@ import { lateNotification } from '@src/prototype/rules/leave';
 import { periodEndOf, periodLabel } from '@src/prototype/rules/timesheetFiling';
 
 import { lateDeductionsByDate, overtimeViewOf } from './atsEss';
+import { notesFor } from './atsInbox';
 import { profileRequestsOf } from './atsProfile';
 import { atsReimbursements, leaveRequestsOf } from './atsRequests';
 import {
@@ -71,14 +73,23 @@ const recentDaysOf = (mode: DataMode, e: MockEmployee): OverviewDay[] => {
     if (!hasTracking(getSettings(mode).mode)) return [];
     const t = today();
     const suggestions = new Map(overtimeViewOf(mode, e, currentMonth()).suggestions.map(s => [s.date, s.minutes]));
-    // From last week's Monday up to today.
-    const from = addDays(weekStartOf(t), -7);
-    const count = Math.round((new Date(`${t}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000) + 1;
-    const dates = Array.from({ length: count }, (_, i) => addDays(t, -i)).filter(d => d >= e.dateOfJoin);
-    const days = dates
-        .map(date => ({ date, a: attendanceDay(mode, e, date), logged: loggedOn(mode, e, date) }))
-        .filter(({ a, logged }) => !['holiday', 'weekly-off'].includes(a.status) || logged > 0 || Boolean(a.checkIn));
+    // PROTOTYPE-SETUP (Attendance module): the last 10 working days up to today (weekly offs and holidays only when
+    // worked), looking back at most 40 days.
+    const days: { date: string; a: AttendanceDay; logged: number }[] = [];
+    for (let i = 0; i < 40 && days.length < 10; i += 1) {
+        const date = addDays(t, -i);
+        if (date < e.dateOfJoin) break;
+        const a = attendanceDay(mode, e, date);
+        const logged = loggedOn(mode, e, date);
+        if (!['holiday', 'weekly-off', 'none'].includes(a.status) || logged > 0 || Boolean(a.checkIn)) days.push({ date, a, logged });
+    }
+    const openDisputes = new Map(
+        correctionsOf(mode, e)
+            .filter(c => c.trail.status.startsWith('PENDING') || c.trail.status === 'UPDATE_REQUESTED')
+            .map(c => [c.date, c])
+    );
     return days.map(({ date, a, logged }) => {
+        const c = openDisputes.get(date);
         const week = weekOf(mode, e, date);
         const request = activeOvertimeOn(mode, e, date);
         let overtime: OverviewDay['overtime'] = { kind: 'none' };
@@ -100,7 +111,14 @@ const recentDaysOf = (mode: DataMode, e: MockEmployee): OverviewDay[] => {
                 lateMinutes: a.lateMinutes,
                 minutesAtWork: a.minutesAtWork,
                 breakMinutes: a.breakMinutes,
+                ...(a.earlyMinutes ? { earlyMinutes: a.earlyMinutes } : {}),
+                ...(a.inEdited ? { inEdited: a.inEdited } : {}),
+                ...(a.outEdited ? { outEdited: a.outEdited } : {}),
+                ...(a.auto ? { auto: true } : {}),
+                ...(a.halfLeave ? { halfLeave: a.halfLeave } : {}),
+                ...(a.disputeBlock ? { disputeBlock: a.disputeBlock } : {}),
             },
+            ...(c ? { dispute: { id: c.id, requested: c.requested, reason: c.reason, levelOneApproved: c.trail.steps.some(st => st.level === 1 && !st.endorsement && st.decision === 'APPROVED') } } : {}),
             timesheet: {
                 weekStatus: week.status,
                 changePending: editedAfterSending(week),
@@ -143,7 +161,7 @@ const actionsOf = (mode: DataMode, e: MockEmployee): OverviewAction[] => {
         actions.unshift({
             kind: 'still-checked-in',
             title: `You’re still checked in from ${dayDm(open.date)}`,
-            text: 'Check out of that day before checking in today. If the time is wrong, request a correction.',
+            text: 'Check out of that shift before checking in again. If the time is wrong, raise a dispute.',
             button: 'Go to attendance',
             link: { tab: 'attendance' },
             tone: 'info',
@@ -211,7 +229,7 @@ const UPDATE_TITLE: Record<OverviewRequest['type'], string> = {
     leave: 'leave request',
     overtime: 'overtime request',
     reimbursement: 'reimbursement claim',
-    attendance: 'attendance correction',
+    attendance: 'attendance dispute',
     profile: 'profile update',
 };
 
@@ -300,7 +318,7 @@ const allRequestsOf = (mode: DataMode, e: MockEmployee): OverviewRequest[] => {
         items.push({
             type: 'attendance',
             id: c.id,
-            title: 'Attendance correction',
+            title: 'Attendance dispute',
             detail: dm(c.date),
             statusText: trailStatusText(c.trail),
             state,
@@ -358,6 +376,8 @@ export const homeOf = (mode: DataMode, e: MockEmployee): EssHomeView => {
         mode: settings.mode,
         approvalEnabled: settings.timesheetApproval.enabled,
         recentDays: recentDaysOf(mode, e),
+        // PROTOTYPE-SETUP (Attendance module): the latest in-app notifications.
+        updates: notesFor(mode, e.id).slice(0, 5),
         actions: actionsOf(mode, e),
         requests: requestsOf(mode, e),
         announcements: announcementsOf(hasTracking(settings.mode)),
