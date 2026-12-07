@@ -111,7 +111,7 @@ import {
     exportStatus,
 } from '@src/prototype/rules/timesheetImport';
 
-import { auditDay, notifyDispute, withDisputeEndorsement } from './atsDisputes';
+import { auditDay, notifyDispute, withDisputeEndorsement, withOvertimeEndorsement } from './atsDisputes';
 import { pushNote } from './atsInbox';
 import { leaveViewOf } from './atsLeave';
 import { atsReimbursements } from './atsRequests';
@@ -1153,7 +1153,8 @@ export const createOvertime = (mode: DataMode, e: MockEmployee, input: OvertimeI
         minutes: Math.round(input.minutes),
         description: input.description?.trim() || (input.kind === 'worked' ? 'Extra hours worked' : ''),
         basis: overtimeBasisFor(settings.mode),
-        trail: startTrail('overtime', managerRef(e), settings, routeContext(e)),
+        // PROTOTYPE-SETUP (Attendance module): plus the extra approval for longer overtime.
+        trail: withOvertimeEndorsement(mode, e, startTrail('overtime', managerRef(e), settings, routeContext(e)), input.minutes),
         createdAt: at,
         updatedAt: at,
     };
@@ -1180,7 +1181,7 @@ export const resubmitOvertime = (mode: DataMode, e: MockEmployee, id: string, in
     const other = activeOvertimeOn(mode, e, next.date);
     if (other && other.id !== id) throw new RuleError(`You already have an overtime request for ${dayLabel(next.date)}.`);
     const at = nowIso();
-    const trail = resubmitTrail(o.trail, at, e.fullName);
+    const trail = withOvertimeEndorsement(mode, e, resubmitTrail(o.trail, at, e.fullName), next.minutes);
     atsOvertime.update(mode, list =>
         list.map(x => (x.id === id ? { ...x, date: next.date, minutes: next.minutes, description: next.description?.trim() || x.description, trail, updatedAt: at } : x))
     );

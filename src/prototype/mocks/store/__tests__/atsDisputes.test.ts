@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays } from '@src/prototype/rules/attendance';
 
 import { findEmployee } from '../../data/employees';
-import { correctionsView, createCorrection, editCorrection } from '../atsEss';
+import { correctionsView, createCorrection, createOvertime, editCorrection } from '../atsEss';
 import { notesFor } from '../atsInbox';
 import { leaveViewOf } from '../atsLeave';
 import { atsLeaveRequests } from '../atsRequests';
@@ -120,5 +120,17 @@ describe('approval', () => {
         expect(recordOf(M, rahul, d)).toMatchObject({ checkIn: '09:30', source: 'correction' });
         expect(leaveViewOf(M, rahul).lateDeductions.find(x => x.date === d && x.kind === 'late')?.state).toBe('reversed');
         expect(notesFor(M, rahul.id).some(n => n.title === 'Attendance dispute approved')).toBe(true);
+    });
+});
+
+// PROTOTYPE-SETUP (Attendance module: Payroll settings → Overtime): the extra approval for longer overtime.
+describe('extra approval for longer overtime', () => {
+    it('more than the limit (hours) adds the endorser after Level 1', () => {
+        const ceo = findEmployee('ACME-021')!;
+        updateSettings(M, { extraApproval: { overtime: { on: true, when: 'over', threshold: 2, by: ceo.id } } as never });
+        const short = createOvertime(M, rahul, { kind: 'planned', date: addDays(today(), 3), minutes: 60, description: 'Release' });
+        expect(short.trail.steps.some(st => st.endorsement)).toBe(false);
+        const long = createOvertime(M, rahul, { kind: 'planned', date: addDays(today(), 4), minutes: 180, description: 'Migration' });
+        expect(long.trail.steps.find(st => st.endorsement)).toMatchObject({ approverId: ceo.id });
     });
 });
