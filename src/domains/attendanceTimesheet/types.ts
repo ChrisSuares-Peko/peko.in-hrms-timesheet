@@ -184,6 +184,21 @@ export interface ExtraApproval {
     by: 'head' | number;
 }
 
+/** PROTOTYPE-SETUP (Attendance module): My team → Team member summary (besides attendance and timesheets). */
+export interface MemberSummaryView {
+    employee: PersonRef;
+    email: string;
+    shiftText: string;
+    /** This year's public holidays: upcoming first, then past; "Worked" when they checked in. */
+    holidays: { date: string; name: string; past: boolean; worked: boolean }[];
+    overtime: { id: string; date: string; minutes: number; note: string; statusLabel: string; state: RequestState; waitingForYou: boolean }[];
+    /** Approved overtime this month. */
+    overtimeApprovedMinutes: number;
+    reimbursements: { id: string; date: string; amount: number; category: string; statusLabel: string; state: RequestState; waitingForYou: boolean }[];
+    /** Approved claims this month. */
+    reimbursementsApproved: number;
+}
+
 /** PROTOTYPE-SETUP (Attendance module): the attendance download (ESS, My team, Payroll). */
 export type AttendanceExportKind = 'daily' | 'summary';
 export interface AttendanceExport {

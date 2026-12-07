@@ -92,13 +92,13 @@ const CorrectionTimes = ({ item }: { item: RequestItem }) => {
         <div className="rounded-lg bg-[var(--peko-subtle)] px-3 py-2 max-w-[420px]">
             <Flex gap={6} align="center" className="mb-1">
                 <StatusTag color="blue" className="!m-0">
-                    Correction
+                    Dispute
                 </StatusTag>
             </Flex>
             <div className="grid grid-cols-[auto_1fr_1fr] gap-x-4 gap-y-0.5 text-sm">
                 <span />
                 <Typography.Text type="secondary" className="text-xs">
-                    Current
+                    Recorded
                 </Typography.Text>
                 <Typography.Text type="secondary" className="text-xs">
                     Requested

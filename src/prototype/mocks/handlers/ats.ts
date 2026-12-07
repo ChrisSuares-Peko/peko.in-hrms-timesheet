@@ -105,6 +105,7 @@ import {
     withdrawLeaveRequest,
 } from '../store/atsLeave';
 import { leaveEmailLog } from '../store/atsLeaveEmail';
+import { memberSummaryOf } from '../store/atsMemberSummary';
 import { createProfileRequest, myProfileOf, withdrawProfileRequest } from '../store/atsProfile';
 import { currentMonth, getSettings, overtimeContext, resetTodayCheckIn, settingsLogOf, today, weekView } from '../store/atsStore';
 import {
@@ -319,6 +320,8 @@ export const atsRoutes: MockRoute[] = [
     route('GET', `${A}/team/members/:employeeId/timesheet/month`, ess((ctx, me) => timesheetMonthOf(ctx.mode, member(ctx, me), monthParam(ctx.query)))),
     // PROTOTYPE-SETUP (Leave fixes): an approver's read-only "View" of a team member's leave request.
     route('GET', `${A}/team/members/:employeeId/leave`, ess((ctx, me) => leaveViewOf(ctx.mode, member(ctx, me)))),
+    // PROTOTYPE-SETUP (Attendance module): the team member summary's holidays, overtime and reimbursements.
+    route('GET', `${A}/team/members/:employeeId/summary`, ess((ctx, me) => memberSummaryOf(ctx.mode, member(ctx, me), me))),
     route('GET', `${A}/team/members/:employeeId/attendance`, ess((ctx, me) => attendanceMonthOf(ctx.mode, member(ctx, me), monthParam(ctx.query)))),
     // PROTOTYPE-SETUP (My team, Slice 4): Team attendance (month grid) and the Leave calendar.
     route('GET', `${A}/team/attendance`, ess((ctx, me) => teamAttendance(ctx.mode, me, monthParam(ctx.query)))),

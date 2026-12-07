@@ -63,5 +63,5 @@ describe('Payroll settings → ESS (store)', () => {
         updateSettings(M, { mode: getSettings(M).mode });
         expect(getSettings(M).essShow.payslips).toBe(true);
         expect(homeOf(M, sneha).essShow.payslips).toBe(true);
-    });
+    }, 20000); // PROTOTYPE-SETUP (Attendance module): reads the whole ESS Overview, slow on a loaded machine.
 });

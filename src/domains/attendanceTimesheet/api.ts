@@ -32,6 +32,7 @@ import type {
     AtsOverview,
     AtsSettings,
     SettingsLogEntry,
+    MemberSummaryView,
     AttendanceExport,
     AttendanceExportKind,
     ShiftEntryInput,
@@ -226,6 +227,8 @@ export const getMemberWeek = (s: AtsScope, employeeId: number, date: string) =>
     call<TimesheetWeekView>(s, 'get', `team/members/${employeeId}/timesheet/week`, { params: { date } });
 export const getMemberMonth = (s: AtsScope, employeeId: number, month: string) =>
     call<TimesheetMonthView>(s, 'get', `team/members/${employeeId}/timesheet/month`, { params: { month } });
+/** PROTOTYPE-SETUP (Attendance module): the team member summary's holidays, overtime and reimbursements. */
+export const getMemberSummary = (s: AtsScope, employeeId: number) => call<MemberSummaryView>(s, 'get', `team/members/${employeeId}/summary`);
 export const getMemberAttendance = (s: AtsScope, employeeId: number, month: string) =>
     call<AttendanceMonthView>(s, 'get', `team/members/${employeeId}/attendance`, { params: { month } });
 
