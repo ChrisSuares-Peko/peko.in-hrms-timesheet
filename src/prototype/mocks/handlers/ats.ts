@@ -106,6 +106,7 @@ import {
 } from '../store/atsLeave';
 import { leaveEmailLog } from '../store/atsLeaveEmail';
 import { memberSummaryOf } from '../store/atsMemberSummary';
+import { adminAttendanceDay, adminAttendanceExport, adminAttendanceMonth, adminAttendancePeople, adminDayRecord } from '../store/atsPayrollAttendance';
 import { createProfileRequest, myProfileOf, withdrawProfileRequest } from '../store/atsProfile';
 import { currentMonth, getSettings, overtimeContext, resetTodayCheckIn, settingsLogOf, today, weekView } from '../store/atsStore';
 import {
@@ -234,6 +235,22 @@ export const atsRoutes: MockRoute[] = [
         const team = teamOf(ctx.mode, me).filter(x => !ids.length || ids.includes(x.id));
         return attendanceExport(ctx.mode, team, ctx.query.kind === 'summary' ? 'summary' : 'daily', String(ctx.query.from ?? ''), String(ctx.query.to ?? ''));
     })),
+    // PROTOTYPE-SETUP (Attendance module): Payroll → Attendance (daily log, monthly summary, a day's record, download).
+    route('GET', `${A}/payroll/admin/attendance/day`, ctx => run(ctx.mode, () => adminAttendanceDay(ctx.mode, dateParam(ctx.query), ctx.query.dept ? String(ctx.query.dept) : undefined))),
+    route('GET', `${A}/payroll/admin/attendance/month`, ctx => run(ctx.mode, () => adminAttendanceMonth(ctx.mode, monthParam(ctx.query), ctx.query.dept ? String(ctx.query.dept) : undefined))),
+    route('GET', `${A}/payroll/admin/attendance/record/:employeeId/:date`, ctx => run(ctx.mode, () => adminDayRecord(ctx.mode, ctx.params.employeeId!, ctx.params.date!))),
+    route('GET', `${A}/payroll/admin/attendance/people`, ctx => run(ctx.mode, () => adminAttendancePeople(ctx.mode))),
+    route('GET', `${A}/payroll/admin/attendance/export`, ctx =>
+        run(ctx.mode, () =>
+            adminAttendanceExport(ctx.mode, {
+                kind: ctx.query.kind === 'summary' ? 'summary' : 'daily',
+                from: String(ctx.query.from ?? ''),
+                to: String(ctx.query.to ?? ''),
+                ...(ctx.query.dept ? { dept: String(ctx.query.dept) } : {}),
+                ids: String(ctx.query.emp ?? '').split(',').filter(Boolean).map(Number),
+            })
+        )
+    ),
     route('GET', `${A}/attendance/export`, ess((ctx, me) => attendanceExport(ctx.mode, [me], ctx.query.kind === 'summary' ? 'summary' : 'daily', String(ctx.query.from ?? ''), String(ctx.query.to ?? '')))),
     route('POST', `${A}/check-in`, ess((ctx, me) => checkIn(ctx.mode, me, ctx.body as Parameters<typeof checkIn>[2]))),
     route('POST', `${A}/check-out`, ess((ctx, me) => checkOut(ctx.mode, me, ctx.body as Parameters<typeof checkOut>[2]))),

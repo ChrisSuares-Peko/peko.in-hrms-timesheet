@@ -32,6 +32,9 @@ import type {
     AtsOverview,
     AtsSettings,
     SettingsLogEntry,
+    AdminAttendanceDay,
+    AdminAttendanceMonth,
+    AdminDayRecord,
     MemberSummaryView,
     AttendanceExport,
     AttendanceExportKind,
@@ -141,6 +144,13 @@ export const withdrawProfileUpdate = (s: AtsScope, id: string) =>
 // ---- ESS ------------------------------------------------------------------------------------------------
 
 export const getOverview = (s: AtsScope) => call<AtsOverview>(s, 'get', 'overview');
+/** PROTOTYPE-SETUP (Attendance module): Payroll → Attendance. */
+export const getAdminAttendanceDay = (s: AtsScope, date: string, dept?: string) => call<AdminAttendanceDay>(s, 'get', 'payroll/admin/attendance/day', { params: { date, ...(dept ? { dept } : {}) } });
+export const getAdminAttendanceMonth = (s: AtsScope, month: string, dept?: string) => call<AdminAttendanceMonth>(s, 'get', 'payroll/admin/attendance/month', { params: { month, ...(dept ? { dept } : {}) } });
+export const getAdminDayRecord = (s: AtsScope, employeeId: number, date: string) => call<AdminDayRecord>(s, 'get', `payroll/admin/attendance/record/${employeeId}/${date}`);
+export const getAdminAttendancePeople = (s: AtsScope) => call<PersonRef[]>(s, 'get', 'payroll/admin/attendance/people');
+export const getAdminAttendanceExport = (s: AtsScope, params: { kind: AttendanceExportKind; from: string; to: string; employees?: number[] }) =>
+    call<AttendanceExport>(s, 'get', 'payroll/admin/attendance/export', { params: { kind: params.kind, from: params.from, to: params.to, emp: (params.employees ?? []).join(',') } });
 /** PROTOTYPE-SETUP (Attendance module): My team → Team attendance → Download report. */
 export const getTeamAttendanceExport = (s: AtsScope, params: { kind: AttendanceExportKind; from: string; to: string; employees?: number[] }) =>
     call<AttendanceExport>(s, 'get', 'team/attendance/export', { params: { kind: params.kind, from: params.from, to: params.to, emp: (params.employees ?? []).join(',') } });

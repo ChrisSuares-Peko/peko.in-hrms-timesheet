@@ -182,6 +182,7 @@ export const payrollRoutes = [
             // PROTOTYPE-SETUP (Overview v4, Slice 5): also off in 'none' mode (no attendance or timesheet tracking).
             <AtsModeGate
                 hiddenIn={['timesheet', 'none']}
+                keepIfAttendanceWasOn
                 title="Attendance tracking is off"
                 subTitle="Your company doesn't track check-in and check-out in its current Attendance & Timesheet mode."
             >

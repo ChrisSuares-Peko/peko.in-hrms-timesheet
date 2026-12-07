@@ -3,8 +3,11 @@
 // ModeGate; reads the new ATS settings.
 import type { ReactNode } from 'react';
 
+
 import { Button, Result, Skeleton } from 'antd';
 import { useNavigate } from 'react-router-dom';
+
+import { attendanceWasOn } from '@src/prototype/rules/attendanceSettings';
 
 import type { AtsMode } from '../types';
 import { payrollLinks, useAtsSettings } from './usePayrollAts';
@@ -15,15 +18,18 @@ type AtsModeGateProps = {
     title: string;
     subTitle: string;
     children: ReactNode;
+    /** PROTOTYPE-SETUP (Attendance module): stay open when attendance was on before (earlier days can still be
+     *  reviewed, approved and downloaded). */
+    keepIfAttendanceWasOn?: boolean;
 };
 
-const AtsModeGate = ({ hiddenIn, title, subTitle, children }: AtsModeGateProps) => {
+const AtsModeGate = ({ hiddenIn, title, subTitle, children, keepIfAttendanceWasOn = false }: AtsModeGateProps) => {
     const navigate = useNavigate();
     const { settings, loading } = useAtsSettings();
     const hidden = Array.isArray(hiddenIn) ? hiddenIn : [hiddenIn];
 
     if (loading && !settings) return <Skeleton active paragraph={{ rows: 6 }} />;
-    if (settings && hidden.includes(settings.mode)) {
+    if (settings && hidden.includes(settings.mode) && !(keepIfAttendanceWasOn && attendanceWasOn(settings))) {
         return (
             <Result
                 status="info"

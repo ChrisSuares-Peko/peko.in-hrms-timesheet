@@ -58,6 +58,7 @@ import { useScrollToTop } from '@src/hooks/useScrollToTop';
 import useGetAddonDetails from '@src/hooks/useSubscriptionAddons';
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 import { QUICK_ACTIONS_ID, type PayrollService, serviceLinks } from '@src/prototype/persona/payrollServices';
+import { attendanceWasOn } from '@src/prototype/rules/attendanceSettings';
 import { paths } from '@src/routes/paths';
 import { alterProductTour } from '@src/slices/userSlice';
 import { accessKeys } from '@utils/accessKeys';
@@ -285,6 +286,9 @@ const Dash = () => {
     // PROTOTYPE-SETUP (Leave module, update — Payroll navigation): no service tabs. Each service is opened from these
     // Quick actions, and its tile shows what's waiting for the admin.
     const adminCounts = useAdminCounts();
+    // PROTOTYPE-SETUP (Attendance module): attendance switched off after being on — HR can still review earlier days.
+    const attWasOn = Boolean(atsSettings && attendanceWasOn(atsSettings));
+    const attOff = Boolean(atsSettings && !atsSettings.attendanceOn && attWasOn);
     // PROTOTYPE-SETUP (Developer notes): the Payroll dashboard.
     useDevPage('pay:dashboard');
     const waitingOn = (s: PayrollService) => badgeOf(adminCounts, s);
@@ -328,7 +332,8 @@ const Dash = () => {
             icon: timesheetIcon,
             title: 'Attendance',
             iconNode: <ClockCircleOutlined />,
-            description: 'Attendance disputes',
+            // PROTOTYPE-SETUP (Attendance module): the tile stays when attendance is switched off, for earlier days.
+            description: attOff ? 'Off · earlier records and disputes' : 'Attendance disputes',
             isActive: true,
             link: serviceLinks.attendance,
             ref: timesheetRef,
@@ -428,7 +433,7 @@ const Dash = () => {
     const atsMode = atsSettings?.mode;
     const navMenuDetails = allNavMenuDetails.filter(
         item =>
-            !(item.title === 'Attendance' && (atsMode === 'timesheet' || atsMode === 'none')) &&
+            !(item.title === 'Attendance' && (atsMode === 'timesheet' || atsMode === 'none') && !attWasOn) &&
             !(item.title === 'Timesheet' && (atsMode === 'attendance' || atsMode === 'none')) &&
             !(item.title === 'Overtime' && atsMode === 'none')
     );

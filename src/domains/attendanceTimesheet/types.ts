@@ -184,6 +184,76 @@ export interface ExtraApproval {
     by: 'head' | number;
 }
 
+/** PROTOTYPE-SETUP (Attendance module): Payroll → Attendance → Daily log. */
+export type AdminDayFilter = 'all' | 'present' | 'late' | 'half' | 'absent' | 'leave' | 'yet' | 'early' | 'missing' | 'auto';
+export interface AdminAttendanceDay {
+    date: string;
+    today: string;
+    departments: string[];
+    counts: Record<AdminDayFilter, number>;
+    rows: {
+        employee: PersonRef;
+        shiftText: string;
+        status: DayStatus;
+        label: string;
+        checkIn: string | null;
+        checkOut: string | null;
+        outDays: number;
+        inEdited: string | null;
+        outEdited: string | null;
+        auto: boolean;
+        breakMinutes: number;
+        minutesAtWork: number;
+        location: string;
+        filters: Exclude<AdminDayFilter, 'all'>[];
+    }[];
+}
+
+/** Payroll → Attendance → Monthly summary (calendar and table). */
+export interface AdminAttendanceMonth {
+    month: string;
+    today: string;
+    dates: string[];
+    monthToDate: boolean;
+    departments: string[];
+    rows: {
+        employee: PersonRef;
+        shiftText: string;
+        days: { date: string; status: DayStatus; label: string; auto: boolean; edited: boolean; open: boolean; early: boolean }[];
+        late: number;
+        early: number;
+        missing: number;
+        summary: {
+            workingDays: number;
+            present: number;
+            late: number;
+            leftEarly: number;
+            missingCheckOut: number;
+            autoCheckOuts: number;
+            halfDays: number;
+            absent: number;
+            onLeave: number;
+            holidays: number;
+            workedOffDays: number;
+            leaveDeducted: number;
+            lopDays: number;
+            payableDays: number;
+        };
+    }[];
+}
+
+/** The day record HR opens: times, breaks, locations, disputes and the audit trail. */
+export interface AdminDayRecord {
+    employee: PersonRef;
+    date: string;
+    day: AttendanceDay;
+    source: AttendanceRecord['source'] | null;
+    uploadFile: string | null;
+    locations: { at: string; name: string; client?: string }[];
+    disputes: { id: string; requested: CorrectionTimes; recorded: CorrectionTimes; reason: string; statusLabel: string; at: string }[];
+    audit: AttendanceAudit[];
+}
+
 /** PROTOTYPE-SETUP (Attendance module): My team → Team member summary (besides attendance and timesheets). */
 export interface MemberSummaryView {
     employee: PersonRef;

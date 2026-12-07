@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button, Tabs, TabsProps } from 'antd';
 import { useSearchParams } from 'react-router-dom';
@@ -7,59 +7,51 @@ import { useSearchParams } from 'react-router-dom';
 // attendance corrections (was "Attendance corrections"). Overtime moved to its own service tab (Payroll → Overtime).
 import InfoTip from '@src/components/peko/InfoTip';
 import { PekoPageHeader, PekoTabLabel } from '@src/components/peko/PageHeader';
+import { getAdminAttendanceExport, getAdminAttendancePeople } from '@src/domains/attendanceTimesheet/api';
+import AttendanceDownloadModal from '@src/domains/attendanceTimesheet/components/AttendanceDownloadModal';
+import { SharedHolidaysTab } from '@src/domains/attendanceTimesheet/leave/settings/LeavePoliciesTab';
+import { DailyLog, MonthlySummary, ShiftSchedule } from '@src/domains/attendanceTimesheet/payroll/admin/AdminAttendanceTabs';
 import AdminRequestsList from '@src/domains/attendanceTimesheet/payroll/admin/AdminRequestsList';
 import { PayrollServiceBar, useAdminCounts } from '@src/domains/attendanceTimesheet/payroll/admin/adminShared';
 import AttendanceUploadModal from '@src/domains/attendanceTimesheet/payroll/admin/AttendanceUploadModal';
+import { usePayrollScope } from '@src/domains/attendanceTimesheet/payroll/usePayrollAts';
+import type { PersonRef } from '@src/domains/attendanceTimesheet/types';
 import { useAppDispatch } from '@src/hooks/store';
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 import { showToast } from '@src/slices/apiSlice';
 
-import AddHolidaysModal from '../components/modals/AddHolidaysModal';
-import MarkAttendanceModal from '../components/modals/MarkAttendanceModal';
-import DailyLogTab from '../components/timesheet/DailyLogTab';
-import HolidaysTab from '../components/timesheet/HolidaysTab';
-import MonthlySummaryTab from '../components/timesheet/MonthlySummaryTab';
-import ShiftScheduleTab from '../components/timesheet/ShiftScheduleTab';
-// PROTOTYPE-SETUP: ESS Service 1 — the old OvertimeTab (approve) and DisputeTab (review) are isolated: no longer
-// rendered here, left in place under ../components/timesheet/ until the cleanup.
+// PROTOTYPE-SETUP (Attendance module): Daily log · Monthly summary · Holidays (the Leave list) · Shift schedule ·
+// Requests. Top right: Download and Bulk attendance upload. HR can't mark or edit attendance here: disputes (Requests)
+// and the bulk upload are the only changes (the old Mark Attendance and Add Holiday actions are gone; holidays are
+// edited in the shared list). The old tabs' components under ../components/timesheet/ are no longer used.
+
+type TabKey = 'daily' | 'summary' | 'holidays' | 'shifts' | 'requests';
 
 const tabItems = (waiting: number): TabsProps['items'] => [
-    { key: '1', label: 'Daily Log' },
-    { key: '2', label: 'Monthly Summary' },
-    { key: '4', label: 'Holidays' },
-    { key: '5', label: 'Shift Schedule' },
-    // PROTOTYPE-SETUP: ESS Service 1 — renamed from "Dispute". (Payroll admin, Slice 5): "Requests".
+    { key: 'daily', label: 'Daily log' },
+    { key: 'summary', label: 'Monthly summary' },
+    { key: 'holidays', label: 'Holidays' },
+    { key: 'shifts', label: 'Shift schedule' },
     // PROTOTYPE-SETUP (Design update): the count is a small red pill on the tab.
-    { key: '6', label: <PekoTabLabel label="Requests" count={waiting} /> },
+    { key: 'requests', label: <PekoTabLabel label="Requests" count={waiting} /> },
 ];
 
 const Timesheet = () => {
     const [params] = useSearchParams();
-    const [activeTab, setActiveTab] = useState(params.get('view') === 'requests' ? '6' : '1');
+    const [activeTab, setActiveTab] = useState<TabKey>(params.get('view') === 'requests' ? 'requests' : 'daily');
     const counts = useAdminCounts();
-    // PROTOTYPE-SETUP (Developer notes): Payroll → Attendance (its tabs fall back to pay:attendance).
+    // PROTOTYPE-SETUP (Developer notes): pay:attendance:daily · summary · holidays · shifts · requests.
     useDevPage(`pay:attendance:${activeTab}`);
-    const [markAttendanceOpen, setMarkAttendanceOpen] = useState(false);
-    const [addHolidayOpen, setAddHolidayOpen] = useState(false);
-    const [dailyRefetchTrigger, setDailyRefetchTrigger] = useState(0);
+    const [reloadKey, setReloadKey] = useState(0);
     // PROTOTYPE-SETUP (Bulk attendance upload): for employees who aren't on the biometric system.
     const [uploading, setUploading] = useState(false);
+    const [downloading, setDownloading] = useState(false);
+    const [people, setPeople] = useState<PersonRef[]>([]);
+    const scope = usePayrollScope();
     const dispatch = useAppDispatch();
-    // PROTOTYPE-SETUP (Design update): the page action sits right-aligned on the tab row.
-    let action = null;
-    if (activeTab === '1' || activeTab === '2') {
-        action = (
-            <Button type="primary" onClick={() => setMarkAttendanceOpen(true)}>
-                Mark Attendance
-            </Button>
-        );
-    } else if (activeTab === '4') {
-        action = (
-            <Button type="primary" onClick={() => setAddHolidayOpen(true)}>
-                Add Holiday
-            </Button>
-        );
-    }
+    useEffect(() => {
+        getAdminAttendancePeople(scope).then(res => res && setPeople(res));
+    }, [scope]);
 
     return (
         <>
@@ -68,13 +60,16 @@ const Timesheet = () => {
                 title="Attendance"
                 description="Everyone’s daily attendance, monthly summary, holidays, shifts and disputes."
                 actions={
-                    <span className="inline-flex items-center">
+                    <span className="inline-flex items-center gap-2">
+                        <Button onClick={() => setDownloading(true)} data-attendance-download-open>
+                            Download
+                        </Button>
                         <Button type="primary" onClick={() => setUploading(true)} data-bulk-attendance>
                             Bulk attendance upload
                         </Button>
                         <InfoTip
                             label="About bulk attendance upload"
-                            title="For employees who aren’t on the biometric system: upload their check-in and check-out times from an Excel file. Unpaid days (loss of pay) for this month’s payroll go through the existing Loss of Pay upload instead."
+                            title="For employees who aren’t on the biometric system: upload their check-in and check-out times from an Excel file. Every row it adds or replaces is in that day’s audit trail with the file name. Unpaid days (loss of pay) for this month’s payroll go through the existing Loss of Pay upload instead."
                         />
                     </span>
                 }
@@ -85,32 +80,25 @@ const Timesheet = () => {
                 onImported={message => {
                     setUploading(false);
                     dispatch(showToast({ variant: 'success', description: message }));
-                    setDailyRefetchTrigger(t => t + 1);
+                    setReloadKey(t => t + 1);
                 }}
             />
-
-            <MarkAttendanceModal
-                open={markAttendanceOpen}
-                onCancel={() => setMarkAttendanceOpen(false)}
-                onSuccess={() => setDailyRefetchTrigger(t => t + 1)}
+            <AttendanceDownloadModal
+                open={downloading}
+                title="Download attendance"
+                fileStem="attendance"
+                people={people}
+                onClose={() => setDownloading(false)}
+                fetchExport={p => getAdminAttendanceExport(scope, p)}
             />
 
-            <AddHolidaysModal
-                open={addHolidayOpen}
-                holidayType="ADD"
-                holiDayData={null}
-                handleCancel={() => setAddHolidayOpen(false)}
-                setRefresh={() => setDailyRefetchTrigger(t => t + 1)}
-                setHolidayData={() => {}}
-            />
+            <Tabs activeKey={activeTab} items={tabItems(counts?.attendance ?? 0)} onChange={k => setActiveTab(k as TabKey)} />
 
-            <Tabs activeKey={activeTab} items={tabItems(counts?.attendance ?? 0)} onChange={setActiveTab} tabBarExtraContent={action} />
-
-            {activeTab === '1' && <DailyLogTab refetchTrigger={dailyRefetchTrigger} />}
-            {activeTab === '2' && <MonthlySummaryTab />}
-            {activeTab === '4' && <HolidaysTab refetchTrigger={dailyRefetchTrigger} />}
-            {activeTab === '5' && <ShiftScheduleTab />}
-            {activeTab === '6' && <AdminRequestsList type="attendance" />}
+            {activeTab === 'daily' && <DailyLog reloadKey={reloadKey} />}
+            {activeTab === 'summary' && <MonthlySummary reloadKey={reloadKey} />}
+            {activeTab === 'holidays' && <SharedHolidaysTab />}
+            {activeTab === 'shifts' && <ShiftSchedule />}
+            {activeTab === 'requests' && <AdminRequestsList type="attendance" />}
         </>
     );
 };

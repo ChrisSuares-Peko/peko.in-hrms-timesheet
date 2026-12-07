@@ -640,6 +640,27 @@ const Configuration = ({ view, onView }: { view: LeaveSettingsView; onView: (v: 
 
 // ---- the tab ------------------------------------------------------------------------------------------------
 
+/**
+ * PROTOTYPE-SETUP (Attendance module): Payroll → Attendance → Holidays — the same public holiday list as Leave → Public
+ * holidays (one list, two places: a change in either shows in both, and attendance uses it straight away).
+ */
+export const SharedHolidaysTab = () => {
+    const scope = usePayrollScope();
+    const dispatch = useAppDispatch();
+    const [view, setView] = useState<LeaveSettingsView | null>(null);
+    useEffect(() => {
+        getLeaveSettings(scope).then(res => res && setView(res));
+    }, [scope]);
+    const onView = (next: LeaveSettingsView | false, message?: string) => {
+        if (!next) return false;
+        setView(next);
+        if (message) dispatch(showToast({ variant: 'success', description: message }));
+        return true;
+    };
+    if (!view) return <Skeleton active paragraph={{ rows: 6 }} />;
+    return <Holidays view={view} onView={onView} />;
+};
+
 const LeavePoliciesTab = () => {
     const scope = usePayrollScope();
     const dispatch = useAppDispatch();
