@@ -140,6 +140,9 @@ export const withdrawProfileUpdate = (s: AtsScope, id: string) =>
 // ---- ESS ------------------------------------------------------------------------------------------------
 
 export const getOverview = (s: AtsScope) => call<AtsOverview>(s, 'get', 'overview');
+/** PROTOTYPE-SETUP (Attendance module): My team → Team attendance → Download report. */
+export const getTeamAttendanceExport = (s: AtsScope, params: { kind: AttendanceExportKind; from: string; to: string; employees?: number[] }) =>
+    call<AttendanceExport>(s, 'get', 'team/attendance/export', { params: { kind: params.kind, from: params.from, to: params.to, emp: (params.employees ?? []).join(',') } });
 /** PROTOTYPE-SETUP (Attendance module): "Download my attendance". */
 export const getMyAttendanceExport = (s: AtsScope, params: { kind: AttendanceExportKind; from: string; to: string }) => call<AttendanceExport>(s, 'get', 'attendance/export', { params });
 /** PROTOTYPE-SETUP (Attendance module): `at` = an edited time (when HR allows it), `location` / `client` = working from. */

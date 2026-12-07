@@ -1049,6 +1049,9 @@ export interface TeamAttendanceView {
         days: (AttendanceDay & { loggedMinutes: number })[];
         /** Late check-ins this month, up to today. */
         lateCount: number;
+        /** PROTOTYPE-SETUP (Attendance module): left early and missing check-outs this month, up to today. */
+        earlyCount: number;
+        missingCount: number;
     }[];
 }
 
@@ -1089,6 +1092,15 @@ export interface TeamTodayRow {
     outDays?: number;
     breaks?: { count: number; minutes: number; onBreak: boolean };
     openFrom?: { date: string; checkIn: string };
+    /** PROTOTYPE-SETUP (Attendance module): work email, today's shift, the session's day when it's last night's night
+     *  shift, late minutes, an automatic check-out and edited times. */
+    email?: string;
+    shiftText?: string;
+    sessionDate?: string;
+    lateMinutes?: number;
+    auto?: boolean;
+    inEdited?: string | null;
+    outEdited?: string | null;
 }
 
 export interface TeamTodayView {

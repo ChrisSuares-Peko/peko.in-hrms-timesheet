@@ -135,6 +135,7 @@ import {
     emailCcOf,
     logSettingsChange,
     isCompanyOffDay,
+    activeDayOf,
 } from './atsStore';
 import { actorOf } from '../data/ats-seed';
 import { MockEmployee, findEmployee } from '../data/employees';
@@ -173,9 +174,18 @@ export const assertManages = (manager: MockEmployee, employee: MockEmployee | un
 export const teamToday = (mode: DataMode, manager: MockEmployee): TeamTodayView => {
     const t = today();
     const rows = teamOf(mode, manager).map(e => {
-        const d = attendanceDay(mode, e, t);
+        // PROTOTYPE-SETUP (Attendance module): someone still on last night's night shift shows that session.
+        const session = activeDayOf(mode, e);
+        const d = attendanceDay(mode, e, session);
         return {
             employee: personRef(e),
+            email: e.email,
+            ...(d.shiftText ? { shiftText: d.shiftText } : {}),
+            ...(session !== t ? { sessionDate: session } : {}),
+            lateMinutes: d.lateMinutes,
+            ...(d.auto ? { auto: true } : {}),
+            ...(d.inEdited ? { inEdited: d.inEdited } : {}),
+            ...(d.outEdited ? { outEdited: d.outEdited } : {}),
             status: d.status,
             ...(d.label ? { label: d.label } : {}),
             checkIn: d.checkIn,
@@ -186,8 +196,8 @@ export const teamToday = (mode: DataMode, manager: MockEmployee): TeamTodayView 
             outDays: d.outDays,
             breaks: { count: d.breaks.length, minutes: d.breakMinutes, onBreak: d.onBreak },
             ...(() => {
-                const open = openSessionBefore(mode, e, t);
-                return open?.checkIn && !d.checkIn ? { openFrom: { date: open.date, checkIn: open.checkIn } } : {};
+                const open = openSessionBefore(mode, e, session);
+                return open?.checkIn && !d.checkIn && open.date !== session ? { openFrom: { date: open.date, checkIn: open.checkIn } } : {};
             })(),
         };
     });
@@ -947,7 +957,14 @@ export const teamAttendance = (mode: DataMode, manager: MockEmployee, month: str
         mode: settings.mode,
         rows: teamOf(mode, manager).map(e => {
             const days = attendanceMonthOf(mode, e, month).days.map(d => ({ ...d, loggedMinutes: loggedOn(mode, e, d.date) }));
-            return { employee: personRef(e), days, lateCount: days.filter(d => d.date <= t && d.lateMinutes > 0).length };
+            const upTo = days.filter(d => d.date <= t);
+            return {
+                employee: personRef(e),
+                days,
+                lateCount: upTo.filter(d => d.lateMinutes > 0 && d.status !== 'missing-check-out').length,
+                earlyCount: upTo.filter(d => (d.earlyMinutes ?? 0) > 0).length,
+                missingCount: upTo.filter(d => d.status === 'missing-check-out').length,
+            };
         }),
     };
 };

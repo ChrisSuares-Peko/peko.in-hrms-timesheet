@@ -139,6 +139,7 @@ import {
     timesheetQueue,
     timesheetStatusView,
     updateSettings,
+    teamOf,
 } from '../store/atsTeam';
 import { addCompanyShift, addEmployeeShift, removeShiftChange, workScheduleView } from '../store/atsWorkSchedule';
 
@@ -226,6 +227,12 @@ export const atsRoutes: MockRoute[] = [
     // PROTOTYPE-SETUP (Overview, Slice 3): the Overview's table, notifications and shortcut summaries.
     route('GET', `${A}/home`, ess((ctx, me) => homeOf(ctx.mode, me))),
     // PROTOTYPE-SETUP (Attendance module): "Download my attendance" (daily records or monthly summary, a range).
+    // PROTOTYPE-SETUP (Attendance module): My team → Team attendance → Download report (whole team / chosen people).
+    route('GET', `${A}/team/attendance/export`, ess((ctx, me) => {
+        const ids = String(ctx.query.emp ?? '').split(',').filter(Boolean).map(Number);
+        const team = teamOf(ctx.mode, me).filter(x => !ids.length || ids.includes(x.id));
+        return attendanceExport(ctx.mode, team, ctx.query.kind === 'summary' ? 'summary' : 'daily', String(ctx.query.from ?? ''), String(ctx.query.to ?? ''));
+    })),
     route('GET', `${A}/attendance/export`, ess((ctx, me) => attendanceExport(ctx.mode, [me], ctx.query.kind === 'summary' ? 'summary' : 'daily', String(ctx.query.from ?? ''), String(ctx.query.to ?? '')))),
     route('POST', `${A}/check-in`, ess((ctx, me) => checkIn(ctx.mode, me, ctx.body as Parameters<typeof checkIn>[2]))),
     route('POST', `${A}/check-out`, ess((ctx, me) => checkOut(ctx.mode, me, ctx.body as Parameters<typeof checkOut>[2]))),

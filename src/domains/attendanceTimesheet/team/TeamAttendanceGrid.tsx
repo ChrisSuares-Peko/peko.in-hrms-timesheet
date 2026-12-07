@@ -1,3 +1,7 @@
+// PROTOTYPE-SETUP (Attendance module): codes P present · L late · E left early · M missing check-out · ½ half day ·
+// A absent · Lv leave · H holiday · W worked on an off day · "·" not on ESS; a dot under the code = checked out
+// automatically; the hover text says when a time was edited. Totals at the end of each row: Late · Early · Missing.
+// "Download report" (whole team / one employee / choose employees; daily records or monthly summary).
 // PROTOTYPE-SETUP (My team, Slice 4): My team → Team attendance — a month grid, one row per direct report (the name
 // column stays put while the days scroll inside the card) and one column per day: weekly offs and holidays shaded,
 // today highlighted. Each cell is a code in its status colour:
@@ -13,9 +17,11 @@ import dayjs from 'dayjs';
 
 import { ESS_CARD } from '@src/components/ess/essTokens';
 import { addMonths, hasTimesheets } from '@src/prototype/rules/attendance';
+import { editedNote } from '@src/prototype/rules/attendanceEngine';
 import { lateDayDetail } from '@src/prototype/rules/leave';
 
-import { getTeamAttendance } from '../api';
+import { getTeamAttendance, getTeamAttendanceExport } from '../api';
+import AttendanceDownloadModal from '../components/AttendanceDownloadModal';
 import { displayTime, displayTimeOn, formatDuration } from '../components/format';
 import { DayStatusTag } from '../components/StatusTags';
 import { useAtsScope } from '../hooks/useAtsScope';
@@ -47,15 +53,34 @@ const LOOK: Record<string, string> = {
     H: 'bg-[#ECFDFF] text-[#0E7090]',
     W: 'bg-[#EEF4FF] text-[#3538CD]',
     In: 'bg-[#EFF8FF] text-[#175CD3]',
+    E: 'bg-[#FFFAEB] text-[var(--peko-warning-ink)]',
+    M: 'bg-[var(--peko-error-bg)] text-[var(--peko-error-ink)]',
+    '·': 'bg-transparent text-[var(--peko-muted)]',
 };
 
-export const cellCode = (d: Pick<Day, 'status' | 'open'>) => (d.open ? 'In' : CODE[d.status] ?? '');
+export const cellCode = (d: Pick<Day, 'status' | 'open'>) => {
+    if (d.status === 'missing-check-out') return 'M';
+    if (d.status === 'not-on-ess') return '·';
+    return d.open ? 'In' : CODE[d.status] ?? '';
+};
 
-export const LEGEND = 'P present · L late · ½ half day · A absent · Lv leave · H holiday · W worked on an off day · In still checked in';
+export const LEGEND = 'P present · L late · E left early · M missing check-out · ½ half day · A absent · Lv leave · H holiday · W worked on an off day · · not on ESS · dot = checked out automatically';
+
+/** The cell's hover text: the day, its label and any edited time. */
+const cellTitle = (d: Day) =>
+    [
+        `${dayjs(d.date).format('ddd D MMM')}${d.label ? `: ${d.label}` : ''}`,
+        d.inEdited ? `check-in edited (recorded ${displayTime(d.inEdited)})` : '',
+        d.outEdited ? `check-out edited (recorded ${displayTime(d.outEdited)})` : '',
+        d.auto ? 'checked out automatically' : '',
+    ]
+        .filter(Boolean)
+        .join(' · ');
 
 /** "6:56 PM", "5:00 AM (next day)", "Still checked in" or "–". */
 const checkOutText = (day: Day) => {
-    if (day.checkOut) return displayTimeOn(day.checkOut, day.outDays);
+    if (day.checkOut) return `${displayTimeOn(day.checkOut, day.outDays)}${day.auto ? ' (auto)' : ''}`;
+    if (day.status === 'missing-check-out') return 'Missing check-out';
     return day.checkIn ? 'Still checked in' : '–';
 };
 
@@ -75,8 +100,11 @@ const TeamDayModal = ({ person, day, view, onClose }: { person: PersonRef | null
                 <DayStatusTag status={day.status} label={day.label} />
                 {day.label && day.status !== 'holiday' && <Text className="ml-2 text-xs text-[var(--peko-muted)]">{day.label}</Text>}
             </div>
-            <Row label="Shift">{off ? 'Off' : `${displayTime(view.shift.start)} – ${displayTime(view.shift.end)}`}</Row>
-            <Row label="Check in">{day.checkIn ? displayTime(day.checkIn) : '–'}</Row>
+            <Row label="Shift">{off ? 'Off' : day.shiftText ?? `${displayTime(view.shift.start)} – ${displayTime(view.shift.end)}`}</Row>
+            <Row label="Check in">
+                {day.checkIn ? displayTime(day.checkIn) : '–'}
+                {day.inEdited && <span className="block text-[11px] text-[var(--peko-muted)]">{editedNote('in', day.inEdited)}</span>}
+            </Row>
             <Row label="Check out">{checkOutText(day)}</Row>
             <Row label="Time at work">{day.checkIn ? formatDuration(day.minutesAtWork) : '–'}</Row>
             {hasTimesheets(view.mode) && <Row label="Timesheet">{formatDuration(day.loggedMinutes)} logged</Row>}
@@ -86,8 +114,9 @@ const TeamDayModal = ({ person, day, view, onClose }: { person: PersonRef | null
                 </Row>
             )}
             {day.lateMinutes > 0 && <Row label="Late by">{formatDuration(day.lateMinutes)}</Row>}
-            {day.lateDeduction && <Row label="Late deduction">{lateDayDetail(day.lateDeduction)}</Row>}
-            {day.correction && <Row label="Correction">{day.correction.statusLabel}</Row>}
+            {day.lateDeduction && <Row label="Deduction">{lateDayDetail(day.lateDeduction)}</Row>}
+            {(day.earlyMinutes ?? 0) > 0 && <Row label="Left early by">{formatDuration(day.earlyMinutes ?? 0)}</Row>}
+            {day.correction && <Row label="Dispute">{day.correction.statusLabel}</Row>}
         </Modal>
     );
 };
@@ -97,6 +126,7 @@ const TeamAttendanceGrid = () => {
     const [month, setMonth] = useState(dayjs().format('YYYY-MM'));
     const [view, setView] = useState<TeamAttendanceView | null>(null);
     const [cell, setCell] = useState<{ person: PersonRef; day: Day } | null>(null);
+    const [downloading, setDownloading] = useState(false);
 
     const load = useCallback(async () => {
         setView(null);
@@ -115,10 +145,13 @@ const TeamAttendanceGrid = () => {
                 <Text className="min-w-[120px] text-center font-medium">{dayjs(`${month}-01`).format('MMMM YYYY')}</Text>
                 <Button size="small" icon={<RightOutlined />} aria-label="Next month" onClick={() => setMonth(m => addMonths(m, 1))} />
                 <span className="flex-1" />
-                <Text type="secondary" className="text-xs">
-                    {LEGEND}
-                </Text>
+                <Button onClick={() => setDownloading(true)} disabled={!view?.rows.length} data-download-report>
+                    Download report
+                </Button>
             </div>
+            <Text type="secondary" className="text-xs">
+                {LEGEND}
+            </Text>
             {!view ? (
                 <Skeleton active paragraph={{ rows: 5 }} />
             ) : (
@@ -138,6 +171,8 @@ const TeamAttendanceGrid = () => {
                                     </th>
                                 ))}
                                 <th className="px-2 py-2 text-center font-medium text-[var(--peko-text-2)]">Late</th>
+                                <th className="px-2 py-2 text-center font-medium text-[var(--peko-text-2)]">Early</th>
+                                <th className="px-2 py-2 text-center font-medium text-[var(--peko-text-2)]">Missing</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -153,13 +188,14 @@ const TeamAttendanceGrid = () => {
                                             <td key={d.date} className={`px-0.5 py-1 text-center ${view.off.includes(d.date) ? 'bg-[var(--peko-track)]' : ''} ${d.date === view.today ? 'bg-[#FFF1F1]' : ''}`}>
                                                 <button
                                                     type="button"
-                                                    title={`${dayjs(d.date).format('ddd D MMM')}${d.label ? `: ${d.label}` : ''}`}
+                                                    title={cellTitle(d)}
                                                     onClick={() => setCell({ person: r.employee, day: d })}
                                                     className={`h-[22px] w-[26px] cursor-pointer rounded border-0 p-0 text-[10px] font-semibold ${code ? LOOK[code] : 'bg-transparent text-gray-300'}`}
                                                     data-cell={code || '-'}
                                                     data-date={d.date}
                                                 >
                                                     {code}
+                                                    {d.auto && <span className="mx-auto block h-1 w-1 rounded-full bg-current" data-auto-dot />}
                                                 </button>
                                             </td>
                                         );
@@ -167,6 +203,8 @@ const TeamAttendanceGrid = () => {
                                     <td className="px-2 text-center">
                                         {r.lateCount ? <span className="rounded-full bg-[#FFFAEB] px-2 py-0.5 font-semibold text-[var(--peko-warning-ink)]">{r.lateCount}</span> : <span className="text-[var(--peko-muted)]">0</span>}
                                     </td>
+                                    <td className="px-2 text-center">{r.earlyCount || <span className="text-[var(--peko-muted)]">0</span>}</td>
+                                    <td className="px-2 text-center">{r.missingCount || <span className="text-[var(--peko-muted)]">0</span>}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -175,6 +213,14 @@ const TeamAttendanceGrid = () => {
                 </div>
             )}
             {view && <TeamDayModal person={cell?.person ?? null} day={cell?.day ?? null} view={view} onClose={() => setCell(null)} />}
+            <AttendanceDownloadModal
+                open={downloading}
+                title="Download team attendance"
+                fileStem="team-attendance"
+                people={view?.rows.map(r => r.employee) ?? []}
+                onClose={() => setDownloading(false)}
+                fetchExport={p => getTeamAttendanceExport(scope, p)}
+            />
         </div>
     );
 };
