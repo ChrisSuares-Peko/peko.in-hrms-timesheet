@@ -288,6 +288,14 @@ export interface PersonRef {
 export type DayStatus =
     | 'present'
     | 'late'
+    /** PROTOTYPE-SETUP (Attendance module): checked out before the shift end by more than the early grace. */
+    | 'left-early'
+    /** PROTOTYPE-SETUP (Attendance module): an earlier day never checked out (counts 0 hours until fixed). */
+    | 'missing-check-out'
+    /** PROTOTYPE-SETUP (Attendance module): not on ESS (ESS access off or not onboarded): never marked absent. */
+    | 'not-on-ess'
+    /** PROTOTYPE-SETUP (Attendance module): not employed that day, or attendance off / not tracked: blank. */
+    | 'none'
     | 'half-day'
     | 'absent'
     | 'on-leave'
@@ -315,6 +323,19 @@ export interface AttendanceRecord {
     checkOut: string | null;
     /** Days between the check-in day and the check-out (0 = same day, 1 = next day, …). */
     outDays?: number;
+    /** PROTOTYPE-SETUP (Attendance module): 1 when a night-shift check-in after midnight counts toward the shift that
+     *  started the day before (the record's date). */
+    inDays?: number;
+    /** PROTOTYPE-SETUP (Attendance module): the time actually recorded when the employee edited the check-in /
+     *  check-out (null or missing = not edited). */
+    inEdited?: string | null;
+    outEdited?: string | null;
+    /** Checked out automatically (auto check-out). */
+    auto?: boolean;
+    /** The bulk upload file a row came from (source 'upload'). */
+    uploadFile?: string;
+    /** Every change to the record: who, when, before / after and why. */
+    audit?: AttendanceAudit[];
     /** Breaks taken during the session. */
     breaks?: AttendanceBreak[];
     /** How the times got here. 'correction' = an approved attendance correction; 'upload' = Payroll's bulk
@@ -322,6 +343,18 @@ export interface AttendanceRecord {
     source: 'ess' | 'manual' | 'correction' | 'upload';
     /** PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — where they worked from, as it changed. */
     locations?: LocationStamp[];
+}
+
+/** PROTOTYPE-SETUP (Attendance module): one line of a day's audit trail. */
+export interface AttendanceAudit {
+    /** ISO date-time. */
+    at: string;
+    by: string;
+    /** What changed, e.g. "Check-in", "Check-out", "Location", "Dispute", "Upload". */
+    field: string;
+    before: string | null;
+    after: string | null;
+    why: string;
 }
 
 /** PROTOTYPE-SETUP (Final batch, Slice 2): "working from" since a time of day (Attendance only mode; no geofencing). */
@@ -353,6 +386,17 @@ export interface AttendanceDay {
     /** A break is running right now. */
     onBreak: boolean;
     lateMinutes: number;
+    /** PROTOTYPE-SETUP (Attendance module): minutes checked out before the shift end, beyond the early grace (0 if none). */
+    earlyMinutes?: number;
+    /** PROTOTYPE-SETUP (Attendance module): 1 = the check-in was after midnight on a night shift (record's date = shift day). */
+    inDays?: number;
+    /** The recorded times when the employee edited them. */
+    inEdited?: string | null;
+    outEdited?: string | null;
+    /** Checked out automatically. */
+    auto?: boolean;
+    /** The day's shift, "9:30 AM–6:30 PM" / "10:00 PM–6:00 AM (next day)". */
+    shiftText?: string;
     /** PROTOTYPE-SETUP (Final batch, Slice 1): approved half-day leave on this day. */
     halfLeave?: LeaveHalf | null;
     /** PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — the day's location timeline (default Office). */
@@ -1590,6 +1634,14 @@ export interface LeaveBalance {
 export interface LateDeduction {
     date: string;
     lateMinutes: number;
+    /** PROTOTYPE-SETUP (Attendance module): which deduction (late check-in by default), its minutes (late by / left
+     *  early by / worked / 0) and its count in the month ("4th this month"). */
+    kind?: 'late' | 'early' | 'half' | 'absent';
+    minutes?: number;
+    nth?: number;
+    every?: number;
+    /** It took the first leave type below zero (run out = negative balance). */
+    negative?: boolean;
     days: number;
     /** The leave type it came from, or loss of pay when no type in the order had enough left. */
     from: LeaveType | 'LOP';

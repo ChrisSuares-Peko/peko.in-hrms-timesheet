@@ -35,6 +35,7 @@ import {
     addDays,
     approvalPathText,
     cancelTrail,
+    deriveDay,
     formatDuration,
     hasCheckIn,
     hasTimesheets,
@@ -46,6 +47,8 @@ import {
     trailLabel,
     weekStartOf,
 } from '@src/prototype/rules/attendance';
+import { type AttEvent, deductionMarks, eventsOfDay } from '@src/prototype/rules/attendanceEngine';
+import { attTrackedOn, attendanceWasOn, ruleSetOn } from '@src/prototype/rules/attendanceSettings';
 import {
     COMP_OFF,
     CANCEL_FROM_MESSAGES,
@@ -115,6 +118,10 @@ import {
     recordOf,
     scheduleOf,
     today,
+    settingsFor,
+    leaveNameOn,
+    halfLeaveOn,
+    trackingStartedOn,
 } from './atsStore';
 import { MockEmployee, findEmployee } from '../data/employees';
 import type { DataMode } from '../envelope';
@@ -204,37 +211,59 @@ export const leaveSummary = (mode: DataMode, l: Pick<LeaveRequest, 'type' | 'sta
 // ---- late check-ins --------------------------------------------------------------------------------------------
 
 /**
- * Late check-ins since `from` (only when check-in is tracked): late now → deducted (pending while a dispute waits); not
- * late any more because an approved dispute changed the check-in → reversed, on the day it was approved.
+ * PROTOTYPE-SETUP (Attendance module): every attendance deduction since `from` — late check-in, early check-out, half
+ * day and absent — counted per month and with the same-day rule, each with the rules in force on its day. Only days
+ * attendance was tracked, and no absences before tracking started (the first check-in recorded) or before joining.
+ * A dispute waiting → pending (still deducted). An approved dispute that took the event away → reversed, on the day
+ * it was approved. Leave on the day takes it away too (the day is on leave).
  */
 export const lateEventsOf = (mode: DataMode, e: MockEmployee, from: string): LateMark[] => {
     const settings = getSettings(mode);
-    if (!hasCheckIn(settings.mode)) return [];
+    if (!hasCheckIn(settings.mode) && !attendanceWasOn(settings)) return [];
     const t = today();
-    const { shift } = scheduleOf(mode, e);
+    const started = trackingStartedOn(mode);
     const approved = new Map(
         correctionsOf(mode, e)
             .filter(c => c.trail.status === 'APPROVED')
             .map(c => [c.date, c])
     );
-    const lateAt = (checkIn: string | null) => {
-        if (!checkIn) return 0;
-        const by = toMinutes(checkIn) - toMinutes(shift.start);
-        return by > settings.graceMinutes ? by : 0;
-    };
-    const out: LateMark[] = [];
-    for (let d = from; d <= t; d = addDays(d, 1)) {
-        const day = recordOf(mode, e, d)?.checkIn ? attendanceDay(mode, e, d) : null;
-        const c = day && day.lateMinutes === 0 ? approved.get(d) : undefined;
-        const was = c ? lateAt(c.current.checkIn) : 0;
-        if (day && day.lateMinutes > 0) {
-            out.push({ date: d, lateMinutes: day.lateMinutes, state: day.correction?.state === 'pending' ? 'pending' : 'deducted' });
-        } else if (c && was > 0) {
-            const decidedAt = [...c.trail.steps].reverse().find(s => s.at)?.at ?? c.updatedAt;
-            out.push({ date: d, lateMinutes: was, state: 'reversed', reversedOn: decidedAt.slice(0, 10) });
+    const events: AttEvent[] = [];
+    const reversed: LateMark[] = [];
+    const dates: string[] = [];
+    for (let d = from; d <= t; d = addDays(d, 1)) dates.push(d);
+    dates.filter(d => attTrackedOn(settings, d)).forEach(d => {
+        const day = attendanceDay(mode, e, d);
+        const now = eventsOfDay({ ...day, pending: day.correction?.state === 'pending' }).filter(x => x.kind !== 'absent' || (started !== null && d >= started));
+        events.push(...now);
+        const c = approved.get(d);
+        if (c) {
+            // What the day was before the dispute: the same day with the recorded times.
+            const s = settingsFor(mode, e, d);
+            const before = deriveDay({
+                date: d,
+                today: t,
+                checkIn: c.current.checkIn,
+                checkOut: c.current.checkOut,
+                outDays: c.current.outDays,
+                settings: s,
+                holidayName: publicHolidayOn(mode, d),
+                leaveName: leaveNameOn(mode, e, d),
+                halfLeave: halfLeaveOn(mode, e, d),
+                earlyGraceMinutes: s.attDeductions.early.grace,
+            });
+            const decidedAt = [...c.trail.steps].reverse().find(x => x.at)?.at ?? c.updatedAt;
+            eventsOfDay({ date: d, ...before })
+                .filter(x => !now.some(n => n.kind === x.kind))
+                .forEach(x => {
+                    const r = ruleSetOn(settings, d).attDeductions[x.kind];
+                    if (r.on) reversed.push({ date: d, lateMinutes: x.minutes, kind: x.kind, days: r.days, as: r.as, state: 'reversed', reversedOn: decidedAt.slice(0, 10), order: ruleSetOn(settings, d).lateOrder });
+                });
         }
-    }
-    return out;
+    });
+    const marks = deductionMarks(events, d => ruleSetOn(settings, d)).map(
+        (m): LateMark => ({ date: m.date, lateMinutes: m.minutes, kind: m.kind, days: m.days, as: m.as, nth: m.nth, every: m.every, order: m.order, runOut: m.runOut, state: m.pending ? 'pending' : 'deducted' })
+    );
+    return [...marks, ...reversed].sort((x, y) => x.date.localeCompare(y.date));
 };
 
 /** The latest dispute (attendance correction) for a late day, for the Notes panel. */

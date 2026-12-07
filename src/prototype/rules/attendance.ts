@@ -416,9 +416,9 @@ export const checkOutMinutes = (checkOut: string, outDays = 0) => toMinutes(chec
  * Hours worked: the full time from check-in to check-out, breaks included. While still checked in, until now
  * (`nowAbs` = minutes from the check-in day's midnight); without it, 0.
  */
-export const workedMinutes = (input: { checkIn: string | null; checkOut: string | null; outDays?: number; nowAbs?: number }) => {
+export const workedMinutes = (input: { checkIn: string | null; checkOut: string | null; outDays?: number; inDays?: number; nowAbs?: number }) => {
     if (!input.checkIn) return 0;
-    const start = toMinutes(input.checkIn);
+    const start = toMinutes(input.checkIn) + (input.inDays ?? 0) * MINUTES_PER_DAY;
     if (input.checkOut) return Math.max(0, checkOutMinutes(input.checkOut, input.outDays ?? 0) - start);
     return input.nowAbs === undefined ? 0 : Math.max(0, input.nowAbs - start);
 };
@@ -478,46 +478,93 @@ export const validateBreaks = (
 export interface DayInput {
     date: string;
     today: string;
-    /** Minutes since midnight now — for the time at work while still checked in. */
+    /** Minutes since midnight now — for the time at work while still checked in, and whether the shift is over. */
     nowMinutes?: number;
     checkIn: string | null;
     checkOut: string | null;
     /** Days between the check-in day and the check-out (0 = same day). */
     outDays?: number;
+    /** PROTOTYPE-SETUP (Attendance module): 1 = a night-shift check-in after midnight (the date is the shift day). */
+    inDays?: number;
     breaks?: AttendanceBreak[];
+    /** The day's shift (an end at or before the start ends the next day), rules and weekly offs. */
     settings: Pick<AtsSettings, 'shift' | 'graceMinutes' | 'halfDayThresholdMinutes' | 'weeklyOff'>;
     holidayName?: string;
     /** Full-day approved leave, e.g. "Casual Leave". */
     leaveName?: string;
     /** PROTOTYPE-SETUP (Final batch, Slice 1): approved half-day leave (first or second half). */
     halfLeave?: LeaveHalf | null;
+    /** PROTOTYPE-SETUP (Attendance module): employed on the date (joining date … last working day). Default true. */
+    employed?: boolean;
+    /** Attendance was tracked on the date (on, and not in an off period). Default true. */
+    tracked?: boolean;
+    /** On ESS (ESS access and onboarded). Off: never absent ("Not on ESS"). Default true. */
+    essActive?: boolean;
+    /** A past session never checked out that isn't the current one (last night's night shift is current). */
+    missing?: boolean;
+    /** Early check-out grace in minutes (checked out before the shift end by more than this = left early). */
+    earlyGraceMinutes?: number;
 }
 
 export type DerivedDay = Pick<
     AttendanceDay,
     'status' | 'checkIn' | 'checkOut' | 'outDays' | 'open' | 'carried' | 'minutesAtWork' | 'lateMinutes' | 'label' | 'breaks' | 'breakMinutes' | 'onBreak' | 'halfLeave'
-> & { isOffDay: boolean };
+> & { isOffDay: boolean; earlyMinutes: number };
 
 /** PROTOTYPE-SETUP (Final batch, Slice 1): "Half-day leave (first half)" */
 export const halfLeaveText = (half: LeaveHalf) => `Half-day leave (${half === 'FIRST' ? 'first' : 'second'} half)`;
 
+/**
+ * PROTOTYPE-SETUP (Attendance module): a shift as minutes from the start of its day. An end at or before the start
+ * ends the next day (10 PM – 6 AM = 1320 → 1800).
+ */
+export const shiftSpan = (shift: { start: string; end: string }) => {
+    const start = toMinutes(shift.start);
+    const raw = toMinutes(shift.end);
+    const end = raw <= start ? raw + MINUTES_PER_DAY : raw;
+    return { start, end, length: end - start, night: raw <= start };
+};
+
 /** The middle of the shift, in minutes: where a half-day leave splits the day. */
-export const midShiftMinutes = (shift: { start: string; end: string }) =>
-    toMinutes(shift.start) + Math.round((toMinutes(shift.end) - toMinutes(shift.start)) / 2);
+export const midShiftMinutes = (shift: { start: string; end: string }) => {
+    const sp = shiftSpan(shift);
+    return sp.start + Math.round(sp.length / 2);
+};
+
+/** "9:30 AM–6:30 PM" / "10:00 PM–6:00 AM (next day)". */
+export const shiftText = (shift: { start: string; end: string }) =>
+    `${displayTime(shift.start)}–${displayTime(shift.end)}${shiftSpan(shift).night ? ' (next day)' : ''}`;
+
+/**
+ * The shift for the day has ended, plus the grace period: only then can a day with no check-in be Absent. For a
+ * night shift that's the next morning (Thursday's 10 PM – 6 AM shift is over at 6:15 AM Friday). Without the time
+ * now, any earlier day is over and today isn't.
+ */
+export const shiftOver = (input: { date: string; today: string; nowMinutes?: number; shift: { start: string; end: string }; graceMinutes: number }) => {
+    if (input.date > input.today) return false;
+    if (input.nowMinutes === undefined) return input.date < input.today;
+    return daysBetween(input.date, input.today) * MINUTES_PER_DAY + input.nowMinutes > shiftSpan(input.shift).end + input.graceMinutes;
+};
 
 /**
  * Day status:
- * On leave → On leave. Holiday / weekly off → Holiday / Weekly off, or "Worked on weekly off/holiday" if
- * checked in. No check-in → Absent (past), not checked in (today), upcoming (future).
- * Otherwise: Half day if the (completed) time at work is under the threshold; Late if check-in is after shift
- * start + grace; else Present. A session that isn't checked out yet is never a half day.
+ * Not employed → blank ("none"). On leave → On leave. Holiday / weekly off → Holiday / Weekly off, or "Worked on
+ * weekly off/holiday" if checked in. No check-in → not tracked (attendance off) = blank; Absent once the shift end +
+ * grace has passed (a night shift: next morning; not on ESS: "Not on ESS"); before that "Yet to check in" (today and
+ * earlier) or upcoming. Checked in: Late if after shift start + grace (first-half leave moves the start to
+ * mid-shift). Still open on an earlier day that isn't the current session → Missing check-out (0 hours). Checked
+ * out: Half day if hours worked are under the limit (not with half-day leave); Left early if out before the shift
+ * end (mid-shift with second-half leave) by more than the early grace; Late wins over Left early ("Late · left
+ * early").
  */
 export const deriveDay = (input: DayInput): DerivedDay => {
     const { date, today, settings } = input;
     const off = input.holidayName ? 'holiday' : isWeeklyOff(date, settings) && 'weekly-off';
     const open = Boolean(input.checkIn && !input.checkOut);
+    const inDays = input.inDays ?? 0;
     const nowAbs = input.nowMinutes === undefined || date > today ? undefined : daysBetween(date, today) * MINUTES_PER_DAY + input.nowMinutes;
     const breaks = input.checkIn ? input.breaks ?? [] : [];
+    const span = shiftSpan(settings.shift);
     const base = {
         checkIn: input.checkIn,
         checkOut: input.checkOut,
@@ -528,9 +575,15 @@ export const deriveDay = (input: DayInput): DerivedDay => {
         breaks,
         breakMinutes: breakMinutesOf(breaks, open && date === today ? input.nowMinutes : undefined),
         onBreak: open && Boolean(runningBreak(breaks)),
+        earlyMinutes: 0,
     };
-    const atWork = workedMinutes({ checkIn: input.checkIn, checkOut: input.checkOut, outDays: input.outDays, nowAbs: open ? nowAbs : undefined });
+    const inAbs = input.checkIn ? toMinutes(input.checkIn) + inDays * MINUTES_PER_DAY : 0;
+    const outAbs = input.checkOut ? checkOutMinutes(input.checkOut, input.outDays ?? 0) : 0;
+    let atWork = 0;
+    if (input.checkIn && input.checkOut) atWork = Math.max(0, outAbs - inAbs);
+    else if (input.checkIn && !input.missing && nowAbs !== undefined) atWork = Math.max(0, nowAbs - inAbs);
 
+    if (input.employed === false) return { ...base, status: 'none', minutesAtWork: 0, lateMinutes: 0, label: '' };
     if (input.leaveName && !input.checkIn) {
         return { ...base, status: 'on-leave', minutesAtWork: 0, lateMinutes: 0, label: input.leaveName };
     }
@@ -539,45 +592,45 @@ export const deriveDay = (input: DayInput): DerivedDay => {
     if (input.leaveName && !input.halfLeave) {
         return { ...base, status: 'on-leave', minutesAtWork: atWork, lateMinutes: 0, label: `${input.leaveName} · checked in` };
     }
+    const over = shiftOver({ date, today, nowMinutes: input.nowMinutes, shift: settings.shift, graceMinutes: settings.graceMinutes });
+    const tracked = input.tracked !== false;
+    const ess = input.essActive !== false;
     // PROTOTYPE-SETUP (Final batch, Slice 1): half-day leave — the other half is a working half: the late mark moves
-    // to mid-shift for first-half leave, there's no "half day" status, and no check-in on a past day is "Absent
-    // (other half)".
+    // to mid-shift for first-half leave, the early mark to mid-shift for second-half leave, there's no "half day"
+    // status, and no check-in once the shift is over is "Absent (other half)".
     const half = !off && input.halfLeave ? input.halfLeave : null;
-    if (half) {
-        const label = halfLeaveText(half);
-        if (!input.checkIn) {
-            if (date < today) return { ...base, status: 'absent', minutesAtWork: 0, lateMinutes: 0, label: `${label} · Absent (other half)`, halfLeave: half };
-            return { ...base, status: date === today ? 'not-checked-in' : 'upcoming', minutesAtWork: 0, lateMinutes: 0, label, halfLeave: half };
-        }
-        const startAt = half === 'FIRST' ? midShiftMinutes(settings.shift) : toMinutes(settings.shift.start);
-        const lateBy = toMinutes(input.checkIn) - startAt;
-        const lateMinutes = lateBy > settings.graceMinutes ? lateBy : 0;
-        return { ...base, status: lateMinutes ? 'late' : 'present', minutesAtWork: atWork, lateMinutes, label, halfLeave: half };
+    if (!off && !input.checkIn) {
+        const halfExtra = half ? { halfLeave: half } : {};
+        const halfLabel = half ? halfLeaveText(half) : '';
+        if (!tracked) return { ...base, status: half ? 'on-leave' : 'none', minutesAtWork: 0, lateMinutes: 0, label: halfLabel, ...halfExtra };
+        if (over && !ess) return { ...base, status: half ? 'on-leave' : 'not-on-ess', minutesAtWork: 0, lateMinutes: 0, label: halfLabel || 'Not on ESS', ...halfExtra };
+        if (over) return { ...base, status: 'absent', minutesAtWork: 0, lateMinutes: 0, ...(half ? { label: `${halfLabel} · Absent (other half)` } : {}), ...halfExtra };
+        const status: DayStatus = date > today ? 'upcoming' : 'not-checked-in';
+        return { ...base, status, minutesAtWork: 0, lateMinutes: 0, ...(half ? { label: halfLabel } : {}), ...halfExtra };
     }
     if (off) {
         const label = off === 'holiday' ? input.holidayName : 'Weekly off';
         if (input.checkIn) {
-            return {
-                ...base,
-                status: 'worked-off-day',
-                minutesAtWork: atWork,
-                lateMinutes: 0,
-                label: `Worked on ${off === 'holiday' ? 'holiday' : 'weekly off'}`,
-            };
+            const status: DayStatus = input.missing ? 'missing-check-out' : 'worked-off-day';
+            return { ...base, status, minutesAtWork: input.missing ? 0 : atWork, lateMinutes: 0, label: `Worked on ${off === 'holiday' ? 'holiday' : 'weekly off'}` };
         }
         return { ...base, status: off, minutesAtWork: 0, lateMinutes: 0, label };
     }
-    if (!input.checkIn) {
-        let status: DayStatus = 'absent';
-        if (date === today) status = 'not-checked-in';
-        if (date > today) status = 'upcoming';
-        return { ...base, status, minutesAtWork: 0, lateMinutes: 0 };
-    }
-    const lateBy = toMinutes(input.checkIn) - toMinutes(settings.shift.start);
+    const startAt = half === 'FIRST' ? midShiftMinutes(settings.shift) : span.start;
+    const lateBy = inAbs - startAt;
     const lateMinutes = lateBy > settings.graceMinutes ? lateBy : 0;
-    let status: DayStatus = lateMinutes ? 'late' : 'present';
-    if (!open && atWork < settings.halfDayThresholdMinutes) status = 'half-day';
-    return { ...base, status, minutesAtWork: atWork, lateMinutes };
+    const halfExtra = half ? { halfLeave: half, label: halfLeaveText(half) } : {};
+    if (open) {
+        if (input.missing) return { ...base, status: 'missing-check-out', minutesAtWork: 0, lateMinutes, label: 'Missing check-out', ...(half ? { halfLeave: half } : {}) };
+        return { ...base, status: lateMinutes ? 'late' : 'present', minutesAtWork: atWork, lateMinutes, ...halfExtra };
+    }
+    if (!half && atWork < settings.halfDayThresholdMinutes) return { ...base, status: 'half-day', minutesAtWork: atWork, lateMinutes };
+    const endAt = half === 'SECOND' ? midShiftMinutes(settings.shift) : span.end;
+    const earlyBy = endAt - outAbs;
+    const earlyMinutes = earlyBy > (input.earlyGraceMinutes ?? 15) ? earlyBy : 0;
+    if (lateMinutes) return { ...base, earlyMinutes, status: 'late', minutesAtWork: atWork, lateMinutes, ...halfExtra, ...(earlyMinutes && !half ? { label: 'Late · left early' } : {}) };
+    if (earlyMinutes) return { ...base, earlyMinutes, status: 'left-early', minutesAtWork: atWork, lateMinutes: 0, ...halfExtra };
+    return { ...base, status: 'present', minutesAtWork: atWork, lateMinutes: 0, ...halfExtra };
 };
 
 // ---- overtime -----------------------------------------------------------------------------------------------
@@ -1569,7 +1622,7 @@ export const applyProfileChanges = (current: PersonalDetails, changes: ProfileCh
 // ---- team today -------------------------------------------------------------------------------------------
 
 export const teamTodayCounts = (statuses: DayStatus[]) => ({
-    checkedIn: statuses.filter(s => ['present', 'late', 'half-day', 'worked-off-day'].includes(s)).length,
+    checkedIn: statuses.filter(s => ['present', 'late', 'half-day', 'worked-off-day', 'left-early'].includes(s)).length,
     late: statuses.filter(s => s === 'late').length,
     notCheckedIn: statuses.filter(s => s === 'not-checked-in' || s === 'absent').length,
     onLeave: statuses.filter(s => s === 'on-leave').length,
@@ -1585,6 +1638,10 @@ export const DAY_STATUS_LABEL: Record<DayStatus, string> = {
     holiday: 'Holiday',
     'weekly-off': 'Weekly off',
     'worked-off-day': 'Worked on weekly off/holiday',
-    'not-checked-in': 'Not checked in',
+    'not-checked-in': 'Yet to check in',
     upcoming: 'Upcoming',
+    'left-early': 'Left early',
+    'missing-check-out': 'Missing check-out',
+    'not-on-ess': 'Not on ESS',
+    none: '',
 };

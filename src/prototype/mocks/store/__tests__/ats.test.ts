@@ -112,10 +112,11 @@ describe('seed scenarios', () => {
         if (!isWorkingDay(s.today)) return;
         const view = teamToday(M, arjun);
         const by = (code: string) => view.rows.find(r => r.employee.employeeId === code)!.status;
-        expect(by('ACME-005')).toBe('not-checked-in');
-        expect(by('ACME-006')).toBe('on-leave');
         // PROTOTYPE-SETUP (Overview v2, Slice 1): today's seeded punches only exist once their time has passed.
         const now = new Date().getHours() * 60 + new Date().getMinutes();
+        // PROTOTYPE-SETUP (Attendance module): no check-in is "Yet to check in" until the shift end + grace (6:40 PM).
+        expect(by('ACME-005')).toBe(now > 18 * 60 + 40 ? 'absent' : 'not-checked-in');
+        expect(by('ACME-006')).toBe('on-leave');
         if (now >= 9 * 60 + 55) {
             expect(by('ACME-003')).toBe('late');
             expect(view.counts.late).toBe(1);
@@ -928,25 +929,26 @@ describe('final batch: late check-in deductions', () => {
         expect(leaveViewOf(M, sneha).balances.find(b => b.type === 'ANNUAL')!.ledger.some(e => e.kind === 'LATE_REVERSED')).toBe(true);
         expect(after.dispute).toBeUndefined();
     });
-    // PROTOTYPE-SETUP (Settings): the deduction is saved from Attendance, timesheet & overtime (PUT settings), with
-    // the order inside a partial leave policy. A late check-in then deducts the new amount from the new first type.
-    it('saved from the attendance settings: the new amount and order apply to late check-ins', () => {
+    // PROTOTYPE-SETUP (Settings): the deduction is saved from the attendance settings (PUT settings), with the order
+    // inside a partial leave policy. PROTOTYPE-SETUP (Attendance module): the change applies from the next working
+    // day — every earlier deduction keeps the amount and order it had.
+    it('saved from the attendance settings: the new amount and order apply from the next working day', () => {
         const before = leaveViewOf(M, sneha).lateDeductions;
-        if (!before.length) return; // no late check-ins this leave year
+        if (!before.length) return; // no deductions this leave year
         const saved = updateSettings(M, { lateDeductionDays: 1, leavePolicy: { lateOrder: ['CASUAL', 'ANNUAL'] } } as Parameters<typeof updateSettings>[1]);
         expect(saved.lateDeductionDays).toBe(1);
+        expect(saved.attDeductions.late.days).toBe(1);
         expect(saved.leavePolicy.lateOrder).toEqual(['CASUAL', 'ANNUAL']);
         expect(saved.leavePolicy.types.length).toBeGreaterThan(0); // the rest of the policy is kept
+        expect(saved.ruleHist).toHaveLength(1);
         const after = leaveViewOf(M, sneha);
-        expect(after.lateDeductionDays).toBe(1);
-        expect(after.lateDeductions.length).toBe(before.length);
-        after.lateDeductions.filter(d => d.state !== 'reversed').forEach(d => expect(d.days).toBe(1));
-        expect(after.lateDeductions[0].from).toBe('CASUAL');
+        expect(after.lateDeductions.map(d => [d.date, d.kind, d.days])).toEqual(before.map(d => [d.date, d.kind, d.days]));
     });
-    it('0 days per late check-in turns it off', () => {
+    it('turning the late deduction off applies from the next working day too', () => {
+        const before = leaveViewOf(M, sneha).lateDeductions.length;
         updateSettings(M, { lateDeductionDays: 0 });
-        expect(leaveViewOf(M, sneha).lateDeductions).toEqual([]);
-        expect(lateDeductionsByDate(M, sneha).size).toBe(0);
+        expect(getSettings(M).attDeductions.late.on).toBe(false);
+        expect(leaveViewOf(M, sneha).lateDeductions.length).toBe(before);
     });
     // PROTOTYPE-SETUP (Final batch, Slice 5): shown on the days, and as Overview notifications.
     it('days carry their deduction; recent deducted ones are Overview notifications (max 3, newest first)', () => {
@@ -960,8 +962,9 @@ describe('final batch: late check-in deductions', () => {
         const recent = all.filter(x => x.state === 'deducted' && x.date >= addDays(s.today, -6));
         expect(late.length).toBe(Math.min(3, recent.length));
         late.forEach(a => {
-            expect(a.title).toMatch(/^Late on \w{3} \d{1,2} \w{3} · −0\.5 day$/);
-            expect(a.button).toBe('Request correction');
+            // PROTOTYPE-SETUP (Attendance module): every kind of deduction ("Absent on Mon 7 Dec · −1 day").
+            expect(a.title).toMatch(/^(Late check-in|Early check-out|Half day|Absent) on \w{3} \d{1,2} \w{3} · −\d+(\.\d+)? days?$/);
+            expect(a.button).toBe('Raise dispute');
         });
     });
 });

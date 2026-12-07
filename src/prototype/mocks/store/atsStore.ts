@@ -34,6 +34,8 @@ import {
     leaveRowsFor,
     dayWindow,
     deriveDay,
+    shiftSpan,
+    shiftText,
     editModeFor,
     entryMins,
     hasCheckIn,
@@ -57,6 +59,7 @@ import {
     type RouteContext,
     stepName,
 } from '@src/prototype/rules/attendance';
+import { type ShiftEntry, activeSessionDay, isMissingCheckOut, scheduleOn } from '@src/prototype/rules/attendanceEngine';
 import {
     DEFAULT_ATT_WINDOW_DAYS,
     DEFAULT_AUTO_OUT,
@@ -65,7 +68,10 @@ import {
     extraApprovalOf,
     locationsOf,
     mergeLog,
+    attTrackedOn,
+    attendanceWasOn,
     modeOf,
+    ruleSetOn,
     settingsChanges,
     switchesOf,
 } from '@src/prototype/rules/attendanceSettings';
@@ -82,7 +88,7 @@ import {
 
 
 import { holidayNameOn } from './atsHolidays';
-import { approvedLeaveOn } from './atsRequests';
+import { approvedLeaveOn, lifeOf } from './atsRequests';
 import { createCollection } from './persistentStore';
 import { buildAtsSeed, recordKey, weekId } from '../data/ats-seed';
 import { isoDateTime, monthsAgo, toIsoDate } from '../data/dates';
@@ -331,13 +337,44 @@ export const firstUnprocessedMonth = (mode: DataMode) =>
  * the company's, else the company's (Attendance & Timesheet settings). Used for late marks, hours targets, leave day
  * counts, half days, the sandwich rule, calendars and comp off eligibility.
  */
-export const scheduleOf = (mode: DataMode, e: Pick<MockEmployee, 'workSchedule'>) => {
+export const scheduleOf = (mode: DataMode, e: Pick<MockEmployee, 'workSchedule' | 'id'>, date: string = today()) => {
     const s = getSettings(mode);
-    return { weeklyOff: e.workSchedule?.weeklyOff ?? s.weeklyOff, shift: e.workSchedule?.shift ?? s.shift };
+    const ws = workScheduleOf(mode);
+    // PROTOTYPE-SETUP (Attendance module): effective-dated — the entry in force on the date (company, then the
+    // employee's own changes); a change never recalculates earlier days.
+    const own = [...(e.workSchedule ? [{ from: '0000-01-01', ...e.workSchedule }] : []), ...(ws.employees[e.id] ?? [])];
+    const on = scheduleOn(ws.company, own, date, { shift: s.shift, weeklyOff: s.weeklyOff });
+    return { weeklyOff: on.weeklyOff, shift: on.shift };
 };
 
-/** The settings with the employee's own weekly offs and shift — what the day rules read for them. */
-export const settingsFor = (mode: DataMode, e: Pick<MockEmployee, 'workSchedule'>): AtsSettings => ({ ...getSettings(mode), ...scheduleOf(mode, e) });
+/**
+ * The settings with the employee's own weekly offs and shift on the date, and the attendance rules in force on it —
+ * what the day rules read for them.
+ */
+export const settingsFor = (mode: DataMode, e: Pick<MockEmployee, 'workSchedule' | 'id'>, date: string = today()): AtsSettings => {
+    const s = getSettings(mode);
+    const r = ruleSetOn(s, date);
+    return { ...s, ...scheduleOf(mode, e, date), graceMinutes: r.graceMinutes, halfDayThresholdMinutes: r.halfDayThresholdMinutes, attDeductions: r.attDeductions };
+};
+
+// ---- PROTOTYPE-SETUP (Attendance module): work days and shifts ("payroll cycle settings"), effective-dated -------
+
+export interface WorkSchedule {
+    /** The company's work days and shift, from a date. */
+    company: ShiftEntry[];
+    /** Each employee's own shift changes, from a date. */
+    employees: Record<number, ShiftEntry[]>;
+}
+
+export const atsWorkSchedule = createCollection<WorkSchedule>('ats-work-schedule', () => ({ company: [], employees: {} }));
+
+/** The schedule with the company's first entry filled in from the settings (never saved: the saved shift). */
+export const workScheduleOf = (mode: DataMode): WorkSchedule => {
+    const ws = atsWorkSchedule.get(mode);
+    if (ws.company.length) return ws;
+    const s = atsSettings.get(mode);
+    return { ...ws, company: [{ from: '0000-01-01', shift: s.shift ?? DEFAULT_SETTINGS.shift, weeklyOff: s.weeklyOff ?? DEFAULT_SETTINGS.weeklyOff }] };
+};
 
 /** A leave type's name ("Annual", "Comp off"; an id no longer configured shows as itself). */
 export const leaveTypeName = (mode: DataMode, id: string) => {
@@ -531,6 +568,19 @@ export const openSessionBefore = (mode: DataMode, e: MockEmployee, date: string)
         .map(d => recordOf(mode, e, d))
         .find(r => r?.checkIn && !r.checkOut);
 
+/**
+ * PROTOTYPE-SETUP (Attendance module): the day attendance tracking started — the first check-in recorded in Peko
+ * (no absences before it). Null when nothing has been recorded yet.
+ */
+export const trackingStartedOn = (mode: DataMode) => {
+    const all = atsAttendance.get(mode);
+    let first: string | null = null;
+    Object.values(all).forEach(r => {
+        if (r?.checkIn && (!first || r.date < first)) first = r.date;
+    });
+    return first as string | null;
+};
+
 /** PROTOTYPE-SETUP (Overview, Slice 1) — demo control: clear today's check-in and check-out for both personas. */
 export const resetTodayCheckIn = (mode: DataMode) => {
     const keys = [ESS_EMPLOYEE, ESS_MANAGER].map(e => recordKey(e.id, today()));
@@ -548,18 +598,41 @@ const latestCorrectionOn = (mode: DataMode, e: MockEmployee, date: string) =>
     correctionsOf(mode, e).find(c => c.date === date && c.trail.status !== 'CANCELLED');
 
 /** One day of attendance with status, overtime and lock — what every screen shows. */
+/**
+ * PROTOTYPE-SETUP (Attendance module): the day the employee's punch card works on — last night's night shift while
+ * it's still open and nothing has started today; otherwise today.
+ */
+export const activeDayOf = (mode: DataMode, e: MockEmployee) => {
+    const t = today();
+    const y = addDays(t, -1);
+    const yRec = recordOf(mode, e, y);
+    return activeSessionDay({
+        today: t,
+        yesterdayNight: shiftSpan(scheduleOf(mode, e, y).shift).night,
+        yesterdayOpen: Boolean(yRec?.checkIn && !yRec.checkOut),
+        todayHasRecord: Boolean(recordOf(mode, e, t)?.checkIn),
+    });
+};
+
 export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): AttendanceDay => {
-    const settings = settingsFor(mode, e);
+    const settings = settingsFor(mode, e, date);
     const t = today();
     const locked = isDayLocked(mode, date);
     const lock = locked ? { locked: true, lockReason: lockReasonFor(date) } : { locked: false };
     if (date < e.dateOfJoin) {
         return { date, status: 'upcoming', checkIn: null, checkOut: null, outDays: 0, open: false, carried: false, minutesAtWork: 0, breaks: [], breakMinutes: 0, onBreak: false, lateMinutes: 0, overtimeMinutes: 0, label: 'Before joining', ...lock };
     }
+    // PROTOTYPE-SETUP (Attendance module): attendance only counts up to the last working day.
+    const life = lifeOf(mode, e);
+    if (life.exitDate && date > life.exitDate) {
+        return { date, status: 'none', checkIn: null, checkOut: null, outDays: 0, open: false, carried: false, minutesAtWork: 0, breaks: [], breakMinutes: 0, onBreak: false, lateMinutes: 0, overtimeMinutes: 0, label: 'After the last working day', ...lock };
+    }
     const timesheetOnly = settings.mode === 'timesheet';
     // PROTOTYPE-SETUP (Overview v4, Slice 5): check-in records are only read when check-in is tracked
-    // ('none' keeps them stored but hides them).
-    const rec = hasCheckIn(settings.mode) ? recordOf(mode, e, date) : undefined;
+    // ('none' keeps them stored but hides them). PROTOTYPE-SETUP (Attendance module): after attendance is switched
+    // off (on its date), earlier records are still read, so HR can review, approve and download them.
+    const rec = hasCheckIn(settings.mode) || attendanceWasOn(settings) ? recordOf(mode, e, date) : undefined;
+    const open = Boolean(rec?.checkIn && !rec.checkOut);
     const d = deriveDay({
         date,
         today: t,
@@ -572,6 +645,12 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
         holidayName: publicHolidayOn(mode, date),
         leaveName: leaveNameOn(mode, e, date),
         halfLeave: halfLeaveOn(mode, e, date),
+        // PROTOTYPE-SETUP (Attendance module): night shifts, days attendance was off, missing check-outs, early
+        // check-outs.
+        inDays: rec?.inDays ?? 0,
+        tracked: timesheetOnly || attTrackedOn(settings, date),
+        missing: isMissingCheckOut({ date, today: t, open, activeDay: open && date < t ? activeDayOf(mode, e) : t }),
+        earlyGraceMinutes: settings.attDeductions.early.grace,
     });
     const logged = loggedOn(mode, e, date);
     let { status, label } = d;
@@ -579,7 +658,7 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
         if (d.isOffDay) {
             status = 'worked-off-day';
             label = 'Worked on weekly off/holiday';
-        } else if (status === 'absent' || status === 'not-checked-in' || status === 'upcoming') status = 'present';
+        } else if (status === 'absent' || status === 'not-checked-in' || status === 'upcoming' || status === 'none') status = 'present';
     }
     if (timesheetOnly && status === 'not-checked-in') status = 'upcoming';
     const correction = latestCorrectionOn(mode, e, date);
@@ -596,6 +675,12 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
         breakMinutes: d.breakMinutes,
         onBreak: d.onBreak,
         lateMinutes: d.lateMinutes,
+        ...(d.earlyMinutes ? { earlyMinutes: d.earlyMinutes } : {}),
+        ...(rec?.inDays ? { inDays: rec.inDays } : {}),
+        ...(rec?.inEdited ? { inEdited: rec.inEdited } : {}),
+        ...(rec?.outEdited ? { outEdited: rec.outEdited } : {}),
+        ...(rec?.auto && d.checkOut ? { auto: true } : {}),
+        shiftText: shiftText(settings.shift),
         ...(d.halfLeave ? { halfLeave: d.halfLeave } : {}),
         // PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — where they worked from (default Office).
         ...(settings.mode === 'attendance' && d.checkIn ? { locations: dayLocations(rec?.locations, d.checkIn) } : {}),

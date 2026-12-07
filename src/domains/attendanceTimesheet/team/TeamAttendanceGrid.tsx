@@ -33,6 +33,8 @@ const CODE: Partial<Record<DayStatus, string>> = {
     'on-leave': 'Lv',
     holiday: 'H',
     'worked-off-day': 'W',
+    'left-early': 'E',
+    'missing-check-out': 'M',
 };
 
 /** Code + colours: the status colours (green present, amber late, purple leave, …). */

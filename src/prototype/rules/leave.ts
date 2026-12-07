@@ -34,6 +34,8 @@
 //   routing ........... the approval chain is rules/attendance.ts (startTrail / decide / resubmitTrail); leave
 //                       cancellations and comp off use the leave approvers (routeTypeOf)
 import type {
+    AttDeductions,
+    DeductAs,
     ApprovalType,
     LateDeduction,
     LeaveAppliesTo,
@@ -62,7 +64,8 @@ import type {
     Weekday,
 } from '@src/domains/attendanceTimesheet/types';
 
-import { DEFAULT_LEAVE_POLICY, DEFAULT_LEAVE_TYPES, DEFAULT_MATERNITY, MATERNITY_MIN, RuleError, addDays, approverPersonId, nextStatus, weekdayOf } from './attendance';
+import { DEFAULT_LEAVE_POLICY, DEFAULT_LEAVE_TYPES, DEFAULT_MATERNITY, MATERNITY_MIN, RuleError, addDays, approverPersonId, formatDuration, nextStatus, weekdayOf } from './attendance';
+import { type AttAllocated, type AttEventKind, type AttMark, allocateAttDeductions, deductionReason } from './attendanceEngine';
 
 // ---- defaults --------------------------------------------------------------------------------------------------
 
@@ -1276,7 +1279,19 @@ export interface LateMark {
     /** pending = a dispute (correction) is waiting: still deducted. reversed = a dispute was approved. */
     state: 'deducted' | 'pending' | 'reversed';
     reversedOn?: string;
+    /** PROTOTYPE-SETUP (Attendance module): any attendance deduction, with the rules of its day (see
+     *  attendanceEngine.deductionMarks). Without these it's a late check-in of `lateDays`, from the policy's order. */
+    kind?: AttEventKind;
+    days?: number;
+    as?: DeductAs;
+    nth?: number;
+    every?: number;
+    order?: string[];
+    runOut?: AttDeductions['runOut'];
 }
+
+/** Ledger and notes wording per kind: "Late check-in deduction", "Absent deduction", … */
+export const DEDUCTION_KIND_LABEL: Record<AttEventKind, string> = { late: 'Late check-in', early: 'Early check-out', half: 'Half day', absent: 'Absent' };
 
 /**
  * Each late mark, in date order, deducts `days` from the first type in `order` that still has that much left (after
@@ -1320,11 +1335,19 @@ export const lateDayDetail = (d: Pick<LateDeduction, 'days' | 'from' | 'fromLabe
     return `${amount} · ${where}${d.state === 'pending' ? ' (reversed if your dispute is approved)' : ''}`;
 };
 
-/** Overview notification: "Late on Fri 23 Oct · −0.5 day" / "Deducted from Annual leave. If you weren’t late, …" */
-export const lateNotification = (d: Pick<LateDeduction, 'days' | 'from' | 'fromLabel'>, dayText: string) => ({
-    title: `Late on ${dayText} · −${daysText(d.days)}`,
-    text: `${d.from === 'LOP' ? 'No leave left, so it’s loss of pay.' : `Deducted from ${typeLabel(d.fromLabel)}.`} If you weren’t late, raise a dispute.`,
-});
+/**
+ * Overview notification (PROTOTYPE-SETUP, Attendance module: every kind): "Late check-in on Fri 23 Oct · −0.5 day" /
+ * "Late by 20m · 4th this month. Deducted from Annual leave. If the record is wrong, raise a dispute."
+ */
+export const lateNotification = (d: Pick<LateDeduction, 'days' | 'from' | 'fromLabel' | 'kind' | 'minutes' | 'lateMinutes' | 'nth' | 'every'>, dayText: string) => {
+    const kind = d.kind ?? 'late';
+    const where = d.from === 'LOP' ? 'Taken as loss of pay.' : `Deducted from ${typeLabel(d.fromLabel)}.`;
+    const reason = deductionReason({ kind, minutes: d.minutes ?? d.lateMinutes, nth: d.nth ?? 1, every: d.every ?? 1 }, formatDuration);
+    return {
+        title: `${DEDUCTION_KIND_LABEL[kind]} on ${dayText} · −${daysText(d.days)}`,
+        text: `${reason}. ${where} If the record is wrong, raise a dispute.`,
+    };
+};
 
 /** Ledger line: "−0.5 · Annual" (+ " · dispute pending") or "+0.5 · reversed". */
 export const lateLedgerText = (d: Pick<LateDeduction, 'days' | 'from' | 'fromLabel' | 'state'>) => {
@@ -1472,26 +1495,69 @@ export const computeLeaveYear = (input: LeaveYearInput) => {
         };
     });
 
-    const late = allocateLateDeductions(
-        input.late.filter(m => m.date >= year.start && m.date <= asOf && m.date >= facts.dateOfJoin),
-        input.lateDays,
-        policy.lateOrder.filter(id => base.some(b => b.t.id === id)),
-        id => {
-            const b = base.find(x => x.t.id === id);
-            return b ? b.credited - b.approved : 0;
-        },
-        id => base.find(x => x.t.id === id)?.t.name ?? id
-    );
+    // PROTOTYPE-SETUP (Attendance module): every attendance deduction (late, early, half day, absent) in the year,
+    // taken as leave (in its day's order; run out: loss of pay or a negative balance on the first type) or loss of
+    // pay. A reversed one is listed but takes nothing.
+    const known = (ids: string[]) => ids.filter(id => base.some(b => b.t.id === id));
+    const inYearMarks = input.late.filter(m => m.date >= year.start && m.date <= asOf && m.date >= facts.dateOfJoin);
+    const asMark = (m: LateMark): AttMark => ({
+        date: m.date,
+        kind: m.kind ?? 'late',
+        minutes: m.lateMinutes,
+        ...(m.state === 'pending' ? { pending: true } : {}),
+        days: m.days ?? input.lateDays,
+        as: m.as ?? 'leave',
+        nth: m.nth ?? 1,
+        every: m.every ?? 1,
+        order: known(m.order ?? policy.lateOrder),
+        runOut: m.runOut ?? 'lop',
+    });
+    const leftOf = (id: string) => {
+        const b = base.find(x => x.t.id === id);
+        return b ? b.credited - b.approved : 0;
+    };
+    const labelOf = (id: string) => base.find(x => x.t.id === id)?.t.name ?? id;
+    const live = inYearMarks.filter(m => m.state !== 'reversed' && (m.days ?? input.lateDays) > 0).sort((a, b) => a.date.localeCompare(b.date));
+    const alloc = allocateAttDeductions(live.map(asMark), leftOf);
+    const toDeduction = (a: AttAllocated, m: LateMark): Omit<LateDeduction, 'dispute'> => ({
+        date: a.date,
+        lateMinutes: a.minutes,
+        kind: a.kind,
+        minutes: a.minutes,
+        nth: a.nth,
+        every: a.every,
+        days: a.days,
+        from: a.from,
+        fromLabel: a.from === 'LOP' ? 'Loss of pay' : labelOf(a.from),
+        state: m.state,
+        ...(a.negative ? { negative: true } : {}),
+        ...(m.reversedOn ? { reversedOn: m.reversedOn } : {}),
+    });
+    const reversed = inYearMarks
+        .filter(m => m.state === 'reversed' && (m.days ?? input.lateDays) > 0)
+        .map(m => {
+            const mk = asMark(m);
+            const from = mk.as === 'lop' ? 'LOP' : mk.order.find(t => leftOf(t) - (alloc.byType[t] ?? 0) >= mk.days) ?? 'LOP';
+            return toDeduction({ ...mk, from }, m);
+        });
+    const late = {
+        // allocateAttDeductions keeps the (date-sorted) order, so each result lines up with its mark.
+        deductions: [...alloc.deductions.map((a, i) => toDeduction(a, live[i])), ...reversed].sort((a, b) => a.date.localeCompare(b.date)),
+        byType: alloc.byType,
+        lossOfPay: alloc.lossOfPay,
+    };
 
     const balances = base.map(b => {
         const lateDays = late.byType[b.t.id] ?? 0;
         late.deductions
             .filter(d => d.from === b.t.id && d.state !== 'reversed')
-            .forEach(d => b.ledger.push({ date: d.date, kind: 'LATE', amount: -d.days, text: `Late check-in deduction${d.state === 'pending' ? ' (dispute pending)' : ''}` }));
+            .forEach(d =>
+                b.ledger.push({ date: d.date, kind: 'LATE', amount: -d.days, text: `${DEDUCTION_KIND_LABEL[d.kind ?? 'late']} deduction${d.negative ? ' (negative balance)' : ''}${d.state === 'pending' ? ' (dispute pending)' : ''}` })
+            );
         late.deductions
             .filter(d => d.state === 'reversed' && d.from === b.t.id)
             .forEach(d =>
-                b.ledger.push({ date: d.reversedOn ?? d.date, kind: 'LATE_REVERSED', amount: null, text: `Late check-in on ${dayMonth(d.date)}: +${fmtDays(d.days)} reversed (dispute approved)` })
+                b.ledger.push({ date: d.reversedOn ?? d.date, kind: 'LATE_REVERSED', amount: null, text: `${DEDUCTION_KIND_LABEL[d.kind ?? 'late']} on ${dayMonth(d.date)}: +${fmtDays(d.days)} reversed (dispute approved)` })
             );
         return {
             type: b.t.id,

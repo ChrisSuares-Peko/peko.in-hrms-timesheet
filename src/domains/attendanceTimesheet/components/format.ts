@@ -42,6 +42,10 @@ export const DAY_STATUS_COLOR: Record<DayStatus, string> = {
     'worked-off-day': 'geekblue',
     'not-checked-in': 'default',
     upcoming: 'default',
+    'left-early': 'warning',
+    'missing-check-out': 'error',
+    'not-on-ess': 'default',
+    none: 'default',
 };
 
 /**

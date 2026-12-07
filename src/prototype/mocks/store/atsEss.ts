@@ -158,12 +158,16 @@ const entryLabel = (x: Pick<TimesheetEntry, 'date' | 'start' | 'end' | 'startNex
 
 /**
  * PROTOTYPE-SETUP (Final batch, Slice 5): late check-in deductions by date (this leave year), when check-in is tracked
- * and deductions are on — added to the attendance days the screens show.
+ * — added to the attendance days the screens show. PROTOTYPE-SETUP (Attendance module): every kind of attendance
+ * deduction; with "all of them" on one day, the day shows the larger one.
  */
 export const lateDeductionsByDate = (mode: DataMode, e: MockEmployee) => {
-    const settings = getSettings(mode);
-    if (!hasCheckIn(settings.mode) || !settings.lateDeductionDays) return new Map<string, LateDeduction>();
-    return new Map(leaveViewOf(mode, e).lateDeductions.map(d => [d.date, d]));
+    const out = new Map<string, LateDeduction>();
+    leaveViewOf(mode, e).lateDeductions.forEach(d => {
+        const cur = out.get(d.date);
+        if (!cur || d.days > cur.days) out.set(d.date, d);
+    });
+    return out;
 };
 
 const withLateDeduction =

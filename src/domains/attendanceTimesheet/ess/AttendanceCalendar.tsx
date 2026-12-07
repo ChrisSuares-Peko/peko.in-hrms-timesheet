@@ -26,6 +26,10 @@ export const DAY_LOOK: Record<DayStatus, { bg: string; fg: string; short: string
     'worked-off-day': { bg: '#F0F5FF', fg: '#1D39C4', short: 'Worked off', code: 'W' },
     'not-checked-in': { bg: '#FFFFFF', fg: '#616161', short: 'Not in', code: '·' },
     upcoming: { bg: '#FFFFFF', fg: '#BFBFBF', short: '', code: '' },
+    'left-early': { bg: '#FFFAEB', fg: '#B54708', short: 'Left early', code: 'E' },
+    'missing-check-out': { bg: '#FEF3F2', fg: '#B42318', short: 'Missing', code: 'M' },
+    'not-on-ess': { bg: '#F5F5F5', fg: '#8B8B8B', short: 'Not on ESS', code: '·' },
+    none: { bg: '#FFFFFF', fg: '#BFBFBF', short: '', code: '' },
 };
 
 const LEGEND: DayStatus[] = [
