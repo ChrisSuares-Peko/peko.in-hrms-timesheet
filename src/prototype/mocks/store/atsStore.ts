@@ -572,14 +572,15 @@ export const openSessionBefore = (mode: DataMode, e: MockEmployee, date: string)
         .find(r => r?.checkIn && !r.checkOut);
 
 /**
- * PROTOTYPE-SETUP (Attendance module): the day attendance tracking started — the first check-in recorded in Peko
- * (no absences before it). Null when nothing has been recorded yet.
+ * PROTOTYPE-SETUP (Attendance module): the day attendance tracking started for the employee — their first check-in
+ * recorded in Peko (no absences before it; the whole company's first check-in when `employeeId` is left out). Null
+ * when nothing has been recorded yet.
  */
-export const trackingStartedOn = (mode: DataMode) => {
+export const trackingStartedOn = (mode: DataMode, employeeId?: number) => {
     const all = atsAttendance.get(mode);
     let first: string | null = null;
     Object.values(all).forEach(r => {
-        if (r?.checkIn && (!first || r.date < first)) first = r.date;
+        if (r?.checkIn && (employeeId === undefined || r.employeeId === employeeId) && (!first || r.date < first)) first = r.date;
     });
     return first as string | null;
 };

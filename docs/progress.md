@@ -11,8 +11,8 @@ run stops, continue from the first step that isn't **done**. The Leave run's log
    back, approvals + extra approval + email copies, change log) — done (`d3f2acd`, tests `95b29d7`)
 3. Attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs) — done (`4d89fab`, `478c021`)
 4. ESS Overview attendance card and popup — done (`7b2cc25`, `60d8811`, `c9dc5fb`)
-5. ESS Attendance page and disputes — in progress (dispute rules done in `60d8811`)
-6. My team (Team today, member summary, Team attendance, approvals)
+5. ESS Attendance page and disputes — done (`60d8811`, `3bfd4b7` and the tracking-start fix after it)
+6. My team (Team today, member summary, Team attendance, approvals) — in progress
 7. Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads)
 8. Payroll settings → Timesheet / Overtime approval set-up
 
@@ -78,6 +78,19 @@ Step 4 (ESS Overview):
 - **D25 Payroll month lock kept.** The spec says there's no month lock; the existing lock (processed months are read-
   only) is a Payroll / Timesheet rule, so it stays until the Timesheet module.
 - **D26 In-app notifications on the Overview** show as an "Updates" group (latest 5) under Needs your action.
+
+Step 5 (ESS Attendance):
+- **D27 Tracking start per employee.** "No absences before tracking started (the first check-in recorded)": the seed
+  has one older record that made the company-wide first check-in weeks earlier than everyone else's, so everyone had
+  weeks of absences. Tracking starts at each employee's own first check-in instead.
+- **D28 One download for everyone.** `AttendanceDownloadModal` + `atsAttendanceExport` serve the employee (themself),
+  My team and Payroll (people picker when given). Excel via exceljs, CSV if that fails.
+- **D29 Totals.** The nine tiles are now Present · Late · Left early · Half day · Absent · Missing check-out · On leave
+  · Holidays · Worked (with overtime); Break time moved out (it's in each day's Breaks column).
+
+VERIFY (step 5, Chrome 1440): the Attendance tab shows Today · December totals · Notes / calendar (Missing on Fri 4
+Dec, worked weekly off Sat 5, Absent today) · My disputes (the seeded pending one) / My attendance (shift, Missing,
+breaks, hours, status, Dispute). Notes newest first. No page errors.
 
 VERIFY (step 4, Chrome 1440, dev server): ESS - Employee Overview renders the 3-row grid with the forgotten-shift
 warning and "Check out from Fri, 4 Dec"; the popup shows the banner, the shift line and the check-out pre-filled with

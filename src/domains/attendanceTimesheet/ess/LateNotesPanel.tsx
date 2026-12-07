@@ -35,7 +35,7 @@ const LateNotesPanel = ({ reloadKey, onDispute, className = '' }: { reloadKey: n
     useEffect(() => {
         let live = true;
         getLeaveView(scope).then(res => {
-            if (live && res) setNotes([...res.lateDeductions].reverse());
+            if (live && res) setNotes(res.lateDeductions);
         });
         return () => {
             live = false;

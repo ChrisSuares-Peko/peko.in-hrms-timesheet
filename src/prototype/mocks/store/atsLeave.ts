@@ -221,7 +221,7 @@ export const lateEventsOf = (mode: DataMode, e: MockEmployee, from: string): Lat
     const settings = getSettings(mode);
     if (!hasCheckIn(settings.mode) && !attendanceWasOn(settings)) return [];
     const t = today();
-    const started = trackingStartedOn(mode);
+    const started = trackingStartedOn(mode, e.id);
     const approved = new Map(
         correctionsOf(mode, e)
             .filter(c => c.trail.status === 'APPROVED')
