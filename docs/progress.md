@@ -1,4 +1,28 @@
-# Progress — Leave module: fixes, bulk attendance upload, ESS visibility, email notifications and copies
+# Progress — Attendance module
+
+PROTOTYPE-SETUP. Run log. Sources: `docs/attendance/attendance-module-spec.md`, `docs/attendance/changes-since-leave.md`,
+`docs/dev-notes/dev-notes.json` and `docs/prototypes/attendance-prototype.html`. Plan: `docs/attendance/plan.md`. If a
+run stops, continue from the first step that isn't **done**. The Leave run's log is below (and in git history).
+
+## Steps
+
+1. Plan (`docs/attendance/plan.md`) — done
+2. Payroll settings → Attendance (switches, rules with history, deductions, locations, editing, auto check-out, how far
+   back, approvals + extra approval + email copies, change log) — in progress
+3. Attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs)
+4. ESS Overview attendance card and popup
+5. ESS Attendance page and disputes
+6. My team (Team today, member summary, Team attendance, approvals)
+7. Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads)
+8. Payroll settings → Timesheet / Overtime approval set-up
+
+## Decisions
+
+D1–D5: see `docs/attendance/plan.md` §7.
+
+---
+
+# Earlier run — Leave module
 
 PROTOTYPE-SETUP. Run log. Sources: `docs/dev-notes/dev-notes.json` (the notes) and
 `docs/prototypes/leave-prototype.html` (the panel's look and behaviour). If a run stops, continue from the first step
