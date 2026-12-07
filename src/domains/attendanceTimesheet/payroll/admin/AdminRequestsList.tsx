@@ -42,7 +42,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 const SINGLE: Record<AdminRequestType, string> = {
-    attendance: 'attendance correction',
+    attendance: 'attendance dispute',
     leave: 'leave request',
     overtime: 'overtime request',
     reimbursement: 'reimbursement claim',

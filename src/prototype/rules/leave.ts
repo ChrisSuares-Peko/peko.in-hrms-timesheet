@@ -1147,7 +1147,7 @@ export const PAST_LEAVE_MESSAGES = {
         const list = dayList(days);
         const one = days.length === 1;
         if (evidence === 'attendance')
-            return `You didn’t check in on ${list}, so ${one ? 'it stays' : 'they stay'} as leave. If you worked ${one ? 'that day' : 'those days'}, request an attendance correction first, then try again.`;
+            return `You didn’t check in on ${list}, so ${one ? 'it stays' : 'they stay'} as leave. If you worked ${one ? 'that day' : 'those days'}, raise an attendance dispute first, then try again.`;
         if (evidence === 'timesheet')
             return `There are no timesheet entries on ${list}, so ${one ? 'it stays' : 'they stay'} as leave. If you worked ${one ? 'that day' : 'those days'}, log your hours first, then try again.`;
         return `${list} ${one ? 'is' : 'are'} already past and your company doesn’t track attendance, so ask HR to change it.`;

@@ -442,7 +442,7 @@ export const BREAK_MESSAGES = {
     notCheckedIn: 'You can take a break while you’re checked in.',
     onBreak: 'You’re already on a break.',
     noBreak: 'You’re not on a break.',
-    todayOnly: 'Only today’s breaks can be edited here. To change a past break, request a correction and mention it in the reason.',
+    todayOnly: 'Only today’s breaks can be edited here. To change a past break, raise a dispute and mention it in the reason.',
 } as const;
 
 /**

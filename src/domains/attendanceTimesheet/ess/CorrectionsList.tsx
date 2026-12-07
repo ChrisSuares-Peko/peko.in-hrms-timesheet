@@ -78,7 +78,7 @@ interface CorrectionsListProps {
     onUpdated: (items: CorrectionWithStatus[]) => void;
     /** Opens the request's day in the calendar's day detail. */
     onOpenDay?: (date: string) => void;
-    /** The empty state's "Request correction" link. */
+    /** The empty state's "Raise dispute" link. */
     onRequest?: () => void;
 }
 
@@ -95,13 +95,13 @@ const CorrectionsList = ({ items, filter = 'all', onUpdated, onOpenDay, onReques
         return (
             <div className="flex min-h-[220px] flex-1 flex-col items-center justify-center gap-1.5 px-5 py-5 text-center" data-corrections-empty>
                 <FileTextOutlined className="mb-1 text-[40px] text-[#c4c4c4]" />
-                <Text className="text-sm font-medium text-[var(--peko-text)]">{filter === 'pending' ? 'Nothing waiting' : 'No corrections yet'}</Text>
+                <Text className="text-sm font-medium text-[var(--peko-text)]">{filter === 'pending' ? 'Nothing waiting' : 'No disputes yet'}</Text>
                 <Text className="max-w-[240px] text-[13px] text-[var(--peko-muted)]">
-                    {filter === 'pending' ? 'Corrections you send show here until they’re approved.' : 'If a check-in or check-out is wrong, request a correction.'}
+                    {filter === 'pending' ? 'Disputes you raise show here until they’re approved.' : 'If a check-in or check-out is wrong, raise a dispute.'}
                 </Text>
                 {onRequest && (
                     <Button type="link" size="small" onClick={onRequest}>
-                        Request correction
+                        Raise dispute
                     </Button>
                 )}
             </div>
@@ -129,7 +129,7 @@ const CorrectionsList = ({ items, filter = 'all', onUpdated, onOpenDay, onReques
                             ) : (
                                 <Text className="shrink-0 font-semibold">{fmtDate(c.date)}</Text>
                             )}
-                            <Text className="min-w-0 flex-1 truncate text-xs text-[var(--peko-muted)]">Correction{c.fromTimesheet ? ' · from timesheet' : ''}</Text>
+                            <Text className="min-w-0 flex-1 truncate text-xs text-[var(--peko-muted)]">Dispute{c.fromTimesheet ? ' · from timesheet' : ''}</Text>
                             <StatusTag color={tag.color} className="!m-0 shrink-0">
                                 {tag.label}
                             </StatusTag>
@@ -140,7 +140,7 @@ const CorrectionsList = ({ items, filter = 'all', onUpdated, onOpenDay, onReques
                                 {statusLine(c)}
                             </Text>
                             {needsAction(c) && (
-                                <Popconfirm title="Cancel this correction request?" okText="Cancel request" cancelText="Keep" onConfirm={() => cancel(c.id)}>
+                                <Popconfirm title="Withdraw this dispute?" okText="Withdraw" cancelText="Keep" onConfirm={() => cancel(c.id)}>
                                     <Button size="small" type="link" danger className="!h-auto shrink-0 !p-0 text-xs" loading={cancelling === c.id}>
                                         Cancel
                                     </Button>
@@ -155,7 +155,7 @@ const CorrectionsList = ({ items, filter = 'all', onUpdated, onOpenDay, onReques
             })}
             <ResubmitModal
                 open={Boolean(resubmitting)}
-                title="Update your attendance correction"
+                title="Update your attendance dispute"
                 ask={resubmitting?.trail.updateRequest ?? null}
                 managerName={resubmitting?.trail.steps[0]?.skipped ? null : resubmitting?.trail.steps[0]?.approverName ?? null}
                 initial={

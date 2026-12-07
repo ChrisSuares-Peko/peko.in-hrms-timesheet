@@ -131,12 +131,12 @@ describe('past leave', () => {
         expect(l.days).toBe(2);
         expect(l.cancelFrom).toBe(l.start);
     });
-    it('cancelling a past day with no check-in is refused and points to an attendance correction', () => {
+    it('cancelling a past day with no check-in is refused and points to an attendance dispute', () => {
         const l = worked();
         const check = leaveCancelCheck(M, sneha, l.id);
         expect(check.problem).toContain('didn’t check in');
-        expect(check.problem).toContain('attendance correction');
-        expect(() => requestLeaveCancellation(M, sneha, l.id, { reason: 'x' })).toThrow('attendance correction');
+        expect(check.problem).toContain('attendance dispute');
+        expect(() => requestLeaveCancellation(M, sneha, l.id, { reason: 'x' })).toThrow('attendance dispute');
     });
     it('the day with a check-in can be cancelled; once approved, attendance shows the day worked', () => {
         const l = worked();
@@ -156,7 +156,7 @@ describe('past leave', () => {
     });
     it('changing past leave to drop an unworked day is refused too', () => {
         const l = worked();
-        expect(() => requestLeaveChange(M, sneha, l.id, { start: l.end, end: l.end, reason: 'x' })).toThrow('attendance correction');
+        expect(() => requestLeaveChange(M, sneha, l.id, { start: l.end, end: l.end, reason: 'x' })).toThrow('attendance dispute');
     });
     it('HR cancelling from Payroll is not limited by this', () => {
         const start = working(s.today, 30);

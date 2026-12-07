@@ -130,7 +130,7 @@ const DayDetailDrawer = ({
                 {day.correction && (
                     <div className="flex flex-col gap-2 rounded-lg border border-solid border-[var(--peko-border)] px-5 py-4">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <Text className="text-sm font-semibold">Correction request</Text>
+                            <Text className="text-sm font-semibold">Dispute</Text>
                             {correction ? (
                                 <RequestStatusTag trail={correction.trail} label={correction.statusLabel} />
                             ) : (
@@ -204,7 +204,7 @@ const DayDetailDrawer = ({
                 {canAct && (
                     <div className="flex flex-col sm:flex-row gap-2">
                         <Button type="primary" className="flex-1 font-medium" onClick={onRequest}>
-                            Request correction
+                            Raise dispute
                         </Button>
                     </div>
                 )}

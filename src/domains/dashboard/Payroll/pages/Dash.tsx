@@ -328,7 +328,7 @@ const Dash = () => {
             icon: timesheetIcon,
             title: 'Attendance',
             iconNode: <ClockCircleOutlined />,
-            description: 'Attendance corrections',
+            description: 'Attendance disputes',
             isActive: true,
             link: serviceLinks.attendance,
             ref: timesheetRef,

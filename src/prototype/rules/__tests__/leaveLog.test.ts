@@ -30,11 +30,11 @@ describe('removedPastDays', () => {
 
 describe('pastLeaveProblem', () => {
     const worked = (d: string) => d === '2026-11-10';
-    it('refuses days without a check-in and points to an attendance correction', () => {
+    it('refuses days without a check-in and points to an attendance dispute', () => {
         const p = pastLeaveProblem(['2026-11-09', '2026-11-10'], worked, 'attendance');
         expect(p).toBe(PAST_LEAVE_MESSAGES.notWorked(['2026-11-09'], 'attendance'));
         expect(p).toContain('Mon 9 Nov');
-        expect(p).toContain('attendance correction');
+        expect(p).toContain('attendance dispute');
     });
     it('timesheet-only mode asks for timesheet entries', () => {
         expect(pastLeaveProblem(['2026-11-09'], () => false, 'timesheet')).toContain('no timesheet entries');

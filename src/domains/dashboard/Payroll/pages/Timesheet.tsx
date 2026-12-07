@@ -66,7 +66,7 @@ const Timesheet = () => {
             <PayrollServiceBar active="attendance" />
             <PekoPageHeader
                 title="Attendance"
-                description="Everyone’s daily attendance, monthly summary, holidays, shifts and correction requests."
+                description="Everyone’s daily attendance, monthly summary, holidays, shifts and disputes."
                 actions={
                     <span className="inline-flex items-center">
                         <Button type="primary" onClick={() => setUploading(true)} data-bulk-attendance>

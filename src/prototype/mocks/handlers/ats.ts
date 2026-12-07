@@ -26,6 +26,7 @@ import {
     adminTimesheetOverview,
     adminWeekGrid,
 } from '../store/atsAdmin';
+import { attendanceExport } from '../store/atsAttendanceExport';
 import { importAttendanceUpload, reviewAttendanceUpload } from '../store/atsAttendanceImport';
 import { runAttendanceJobs } from '../store/atsAttendanceJobs';
 import {
@@ -224,6 +225,8 @@ export const atsRoutes: MockRoute[] = [
     route('GET', `${A}/overview`, ess((ctx, me) => overviewOf(ctx.mode, me))),
     // PROTOTYPE-SETUP (Overview, Slice 3): the Overview's table, notifications and shortcut summaries.
     route('GET', `${A}/home`, ess((ctx, me) => homeOf(ctx.mode, me))),
+    // PROTOTYPE-SETUP (Attendance module): "Download my attendance" (daily records or monthly summary, a range).
+    route('GET', `${A}/attendance/export`, ess((ctx, me) => attendanceExport(ctx.mode, [me], ctx.query.kind === 'summary' ? 'summary' : 'daily', String(ctx.query.from ?? ''), String(ctx.query.to ?? '')))),
     route('POST', `${A}/check-in`, ess((ctx, me) => checkIn(ctx.mode, me, ctx.body as Parameters<typeof checkIn>[2]))),
     route('POST', `${A}/check-out`, ess((ctx, me) => checkOut(ctx.mode, me, ctx.body as Parameters<typeof checkOut>[2]))),
     // PROTOTYPE-SETUP (HR rules, Slice 1): check out of an earlier day still open (now, with outDays), and breaks.

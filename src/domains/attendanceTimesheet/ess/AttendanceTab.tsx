@@ -1,3 +1,7 @@
+// PROTOTYPE-SETUP (Attendance module): ESS → Attendance & Timesheet → Attendance. Header: "Your shift: …" (tooltip:
+// the page and the late rule), Download my attendance, Raise dispute. Row 1: Today · {Month} totals · Notes. Row 2:
+// Attendance calendar (two columns) · My disputes. Row 3: My attendance (every day of the month). Tablet: two columns;
+// phone: one, in that order. Notes and My disputes scroll inside their boxes.
 // PROTOTYPE-SETUP: ESS Service 1, Slice 3 — the employee's Attendance tab: today (check-in / check-out with a
 // live timer), the month calendar back to the joining month, a day detail drawer with corrections, monthly
 // totals and "My correction requests".
@@ -8,13 +12,17 @@ import { Alert, Button, Segmented, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 
 import { EssCard, EssSectionHeading } from '@src/components/ess/EssUi';
+import InfoTip from '@src/components/peko/InfoTip';
 
 import {
     cancelCorrection,
     CorrectionWithStatus,
     getAttendanceMonth,
     getCorrections,
+    getMyAttendanceExport,
 } from '../api';
+import MyAttendanceTable from './MyAttendanceTable';
+import AttendanceDownloadModal from '../components/AttendanceDownloadModal';
 import CorrectionModal from '../components/CorrectionModal';
 import { formatDuration } from '../components/format';
 import './attendance.css';
@@ -60,6 +68,8 @@ interface ModalState {
     /** PROTOTYPE-SETUP (Attendance tab, Slice 2): null = the employee picks the day in the popup. */
     date: string | null;
     current?: CorrectionTimes & { open?: boolean };
+    /** PROTOTYPE-SETUP (Attendance module): editing an open dispute. */
+    editing?: { id: string; requested: CorrectionTimes; reason: string; levelOneApproved: boolean };
 }
 
 const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: AttendanceTabProps) => {
@@ -75,6 +85,7 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
     const [cancelling, setCancelling] = useState(false);
     // PROTOTYPE-SETUP (Leave module): the Notes panel reloads after a dispute is raised or cancelled.
     const [notesKey, setNotesKey] = useState(0);
+    const [downloading, setDownloading] = useState(false);
 
     const loadMonth = useCallback(
         async (m: string, quiet = false) => {
@@ -140,6 +151,17 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
     };
 
     const requestCorrection = () => setModal({ date: null });
+    /** Edit the day's open dispute (its requested times and reason come from My disputes). */
+    const editDispute = (day: AttendanceDay) => {
+        const c = corrections?.find(x => x.id === day.correction?.id);
+        if (!c) return;
+        setModal({
+            date: day.date,
+            current: { checkIn: day.checkIn, checkOut: day.checkOut, outDays: day.outDays, open: day.open },
+            editing: { id: c.id, requested: c.requested, reason: c.reason, levelOneApproved: c.trail.steps.some(s => s.level === 1 && !s.endorsement && s.decision === 'APPROVED') },
+        });
+    };
+    const locationName = (id: string) => overview.punch?.locations.find(l => l.id === id)?.name ?? ({ OFFICE: 'Office', HOME: 'WFH', CLIENT: 'Client site' } as Record<string, string>)[id] ?? id;
     const pendingCount = (corrections ?? []).filter(isPending).length;
     const allCount = corrections?.length ?? 0;
     const changeMonth = (m: string) => {
@@ -156,12 +178,12 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
         ? [
               { label: 'Present', value: totals.present, tone: 'bg-[var(--peko-success-bg)]' },
               { label: 'Late', value: totals.late, tone: 'bg-[var(--peko-warning-bg)]' },
+              { label: 'Left early', value: totals.leftEarly, tone: 'bg-[var(--peko-warning-bg)]' },
               { label: 'Half day', value: totals.halfDay, tone: 'bg-[var(--peko-warning-bg)]' },
               { label: 'Absent', value: totals.absent, tone: 'bg-[var(--peko-error-bg)]' },
+              { label: 'Missing check-out', value: totals.missingCheckOut, tone: 'bg-[var(--peko-error-bg)]' },
               { label: 'On leave', value: totals.onLeave, tone: 'bg-[var(--peko-leave-bg)]' },
               { label: 'Holidays', value: totals.holidays, tone: 'bg-[var(--peko-leave-bg)]' },
-              { label: 'Worked off-days', value: totals.workedOffDays, tone: 'bg-[var(--peko-warning-bg)]' },
-              { label: 'Break time', value: formatDuration(totals.breakMinutes), tone: 'bg-[#EFF1F4]' },
               {
                   label: `worked, ${totals.overtimeMinutes ? `${formatDuration(totals.overtimeMinutes)} overtime` : 'no overtime'}`,
                   value: formatDuration(totals.minutesAtWork),
@@ -173,18 +195,24 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
 
     return (
         <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
-            {/* PROTOTYPE-SETUP (Attendance final, Slice 1): a header row — a short line and the tab's one "Request
-                correction" (opens the popup with no date). Full-width button on phones. */}
+            {/* PROTOTYPE-SETUP (Attendance module): "Your shift: …", Download my attendance and Raise dispute (opens the
+                popup with no date). Full-width buttons on phones. */}
             <div className="flex flex-wrap items-center gap-3">
-                <span className="text-sm text-[var(--peko-muted)]">Check in and out, see your month, and fix anything that’s wrong.</span>
+                <span className="inline-flex items-center text-sm text-[var(--peko-text)]" data-your-shift>
+                    Your shift: {overview.today.shiftText ?? ''}
+                    <InfoTip
+                        label="About your attendance"
+                        title={`Check in and out each day, see your month, and raise a dispute if a record is wrong. A check-in after the shift start plus ${overview.graceMinutes} minutes is late.`}
+                    />
+                </span>
                 <span className="hidden flex-1 md:block" />
+                <Button className="w-full font-medium md:w-auto" onClick={() => setDownloading(true)} data-download-my-attendance>
+                    Download my attendance
+                </Button>
                 <Button type="primary" className="w-full font-medium md:w-auto" onClick={requestCorrection}>
-                    Request correction
+                    Raise dispute
                 </Button>
             </div>
-
-            {/* PROTOTYPE-SETUP (Leave module): late check-in deductions and their disputes (latest 5). */}
-            <LateNotesPanel reloadKey={notesKey} onDispute={date => setModal({ date })} />
 
             {/* PROTOTYPE-SETUP (Attendance final, Slice 1): the grid (attendance.css) — ≥1200px: [Today] [Totals] [Requests]
                 over [Calendar (columns 1–2)] [Requests, continued]; 768–1199px: Today | Totals, calendar, requests;
@@ -216,6 +244,8 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
                         </div>
                     )}
                 </Panel>
+                {/* PROTOTYPE-SETUP (Leave module; Attendance module): every deduction this leave year and its dispute. */}
+                <LateNotesPanel className="att-notes" reloadKey={notesKey} onDispute={date => setModal({ date })} />
                 <Panel
                     className="att-cal"
                     title="Attendance calendar"
@@ -240,11 +270,11 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
                         onMonth={changeMonth}
                         hideNav
                     />
-                    <span className="mt-2 block text-xs text-[var(--peko-muted)]">Tap a day for details or to request a correction.</span>
+                    <span className="mt-2 block text-xs text-[var(--peko-muted)]">Tap a day for its details or to raise a dispute.</span>
                 </Panel>
                 {/* Spans both rows; ≥1200px its content never makes the rows taller — the list scrolls inside. */}
                 <div className="att-req">
-                    <Panel className="att-req-in" title="My correction requests">
+                    <Panel className="att-req-in" title="My disputes">
                         {/* PROTOTYPE-SETUP (Attendance final, Slice 3): Pending / All with counts (default Pending). */}
                         <Segmented<CorrectionsFilter>
                             className="mb-3 self-start"
@@ -271,6 +301,16 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
                         </div>
                     </Panel>
                 </div>
+                <Panel className="att-table" title="My attendance" subtitle={view?.monthLabel}>
+                    <MyAttendanceTable
+                        days={view?.month === month ? view.days : []}
+                        today={today}
+                        locationName={locationName}
+                        onOpen={openDay}
+                        onDispute={d => setModal({ date: d.date, current: { checkIn: d.checkIn, checkOut: d.checkOut, outDays: d.outDays, open: d.open } })}
+                        onEditDispute={editDispute}
+                    />
+                </Panel>
             </div>
 
             <DayDetailDrawer
@@ -298,6 +338,7 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
                 open={Boolean(modal)}
                 date={modal?.date ?? null}
                 current={modal?.current}
+                editing={modal?.editing ?? null}
                 shiftEnd={overview.shift.end}
                 shiftStart={overview.shift.start}
                 onClose={() => setModal(null)}
@@ -305,6 +346,13 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
                     setSelected(null);
                     refreshAll();
                 }}
+            />
+            <AttendanceDownloadModal
+                open={downloading}
+                title="Download my attendance"
+                fileStem="my-attendance"
+                onClose={() => setDownloading(false)}
+                fetchExport={p => getMyAttendanceExport(scope, p)}
             />
         </div>
     );

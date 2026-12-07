@@ -32,6 +32,8 @@ import type {
     AtsOverview,
     AtsSettings,
     SettingsLogEntry,
+    AttendanceExport,
+    AttendanceExportKind,
     ShiftEntryInput,
     WorkScheduleView,
     AttendanceCorrection,
@@ -138,6 +140,8 @@ export const withdrawProfileUpdate = (s: AtsScope, id: string) =>
 // ---- ESS ------------------------------------------------------------------------------------------------
 
 export const getOverview = (s: AtsScope) => call<AtsOverview>(s, 'get', 'overview');
+/** PROTOTYPE-SETUP (Attendance module): "Download my attendance". */
+export const getMyAttendanceExport = (s: AtsScope, params: { kind: AttendanceExportKind; from: string; to: string }) => call<AttendanceExport>(s, 'get', 'attendance/export', { params });
 /** PROTOTYPE-SETUP (Attendance module): `at` = an edited time (when HR allows it), `location` / `client` = working from. */
 export const checkIn = (s: AtsScope, body?: { at?: string; location?: string; client?: string }) => call<AtsOverview>(s, 'post', 'check-in', { body: body ?? {} });
 /** `at` + `date` = the time and date they left (when HR allows editing the check-out). */

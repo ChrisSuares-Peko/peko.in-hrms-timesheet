@@ -93,7 +93,7 @@ const PayrollMonthPanel = () => {
         Modal.confirm({
             title: `Process payroll for ${m.monthLabel}?`,
             content:
-                'Attendance, timesheets, corrections and overtime for this month become read-only everywhere. This can’t be undone.',
+                'Attendance, timesheets, disputes and overtime for this month become read-only everywhere. This can’t be undone.',
             okText: 'Process payroll',
             okButtonProps: { danger: true },
             onOk: async () => {

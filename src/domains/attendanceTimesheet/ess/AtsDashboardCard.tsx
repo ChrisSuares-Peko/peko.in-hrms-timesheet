@@ -121,7 +121,7 @@ const AtsDashboardCard = () => {
                   {
                       key: 'corrections',
                       value: counts.pendingCorrections,
-                      label: 'Corrections pending',
+                      label: 'Disputes pending',
                       tab: 'attendance' as AtsTab,
                   },
               ]

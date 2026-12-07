@@ -184,6 +184,16 @@ export interface ExtraApproval {
     by: 'head' | number;
 }
 
+/** PROTOTYPE-SETUP (Attendance module): the attendance download (ESS, My team, Payroll). */
+export type AttendanceExportKind = 'daily' | 'summary';
+export interface AttendanceExport {
+    kind: AttendanceExportKind;
+    from: string;
+    to: string;
+    columns: string[];
+    rows: (string | number)[][];
+}
+
 /** PROTOTYPE-SETUP (Attendance module): a work schedule from a date (company, or one employee's own). */
 export interface ShiftEntryInput {
     from: string;
@@ -466,6 +476,11 @@ export interface AttendanceTotals {
     holidays: number;
     weeklyOff: number;
     workedOffDays: number;
+    /** PROTOTYPE-SETUP (Attendance module): left early (incl. late and left early), missing check-outs, automatic
+     *  check-outs. */
+    leftEarly: number;
+    missingCheckOut: number;
+    autoCheckOuts: number;
     /** PROTOTYPE-SETUP (HR rules, Slice 2): recorded break time in the month. */
     breakMinutes: number;
     /** Check-in to check-out, breaks included. Days still checked in aren't counted yet. */

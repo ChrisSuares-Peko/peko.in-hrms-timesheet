@@ -692,7 +692,8 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
         shiftText: shiftText(settings.shift),
         ...(d.halfLeave ? { halfLeave: d.halfLeave } : {}),
         // PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — where they worked from (default Office).
-        ...(settings.mode === 'attendance' && d.checkIn ? { locations: dayLocations(rec?.locations, d.checkIn) } : {}),
+        // PROTOTYPE-SETUP (Attendance module): and in every mode when the check-in recorded one (the check-in popup).
+        ...(d.checkIn && (settings.mode === 'attendance' || rec?.locations?.length) ? { locations: dayLocations(rec?.locations, d.checkIn) } : {}),
         // PROTOTYPE-SETUP (HR rules, Slice 1): overtime counts to the check-in day, once checked out.
         overtimeMinutes:
             date < t || (date === t && d.checkOut)

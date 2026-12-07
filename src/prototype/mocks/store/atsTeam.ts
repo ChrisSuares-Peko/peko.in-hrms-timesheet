@@ -468,7 +468,7 @@ const correctionItem = (mode: DataMode, c: AttendanceCorrection, viewer: Approve
         id: c.id,
         employee: personRef(e),
         manager: managerRef(e),
-        title: `Attendance correction · ${dayLabel(c.date)}`,
+        title: `Attendance dispute · ${dayLabel(c.date)}`,
         detail: changes.join(' · ') || 'No time change',
         notes: c.reason,
         at: c.createdAt,

@@ -1,3 +1,6 @@
+// PROTOTYPE-SETUP (Attendance module): every attendance deduction this leave year (late check-in, early check-out, half
+// day, absent) with its reason ("Late by 20m · 4th this month"), the amount and where it came from; the box scrolls
+// and says "No notes" when empty.
 // PROTOTYPE-SETUP (Leave module): Attendance → "Notes" — the latest 5 late check-in deductions and their dispute:
 //   no dispute yet .... "Late on Tue 13 Oct by 25m. Half a day of Annual leave was deducted. If you weren’t late, raise
 //                       a dispute." · Raise dispute
@@ -13,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { Button, Typography } from 'antd';
 
 import { formatDuration } from '@src/prototype/rules/attendance';
+import { deductionReason } from '@src/prototype/rules/attendanceEngine';
 import { fmtDays, lateAmountText } from '@src/prototype/rules/leave';
 
 import { getLeaveView } from '../api';
@@ -23,25 +27,32 @@ import type { LateDeduction } from '../types';
 
 const { Text } = Typography;
 
-const LateNotesPanel = ({ reloadKey, onDispute }: { reloadKey: number; onDispute: (date: string) => void }) => {
+const KIND: Record<string, string> = { late: 'Late check-in', early: 'Early check-out', half: 'Half day', absent: 'Absent' };
+
+const LateNotesPanel = ({ reloadKey, onDispute, className = '' }: { reloadKey: number; onDispute: (date: string) => void; className?: string }) => {
     const scope = useAtsScope();
     const [notes, setNotes] = useState<LateDeduction[] | null>(null);
     useEffect(() => {
         let live = true;
         getLeaveView(scope).then(res => {
-            if (live && res) setNotes(res.lateDeductions.slice(0, 5));
+            if (live && res) setNotes([...res.lateDeductions].reverse());
         });
         return () => {
             live = false;
         };
     }, [scope, reloadKey]);
-    if (!notes?.length) return null;
     return (
-        <Panel title="Notes" subtitle="Late check-ins and their leave deductions">
-            <ul className="m-0 flex list-none flex-col gap-2 p-0" data-late-notes>
-                {notes.map(d => {
+        <Panel title="Notes" subtitle="Attendance deductions and their disputes" className={`flex flex-col ${className}`}>
+            {notes && !notes.length && (
+                <Text type="secondary" className="text-sm" data-no-notes>
+                    No notes
+                </Text>
+            )}
+            <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-0" data-late-notes>
+                {(notes ?? []).map(d => {
                     const amount = lateAmountText(d);
-                    const late = formatDuration(d.lateMinutes);
+                    const kind = d.kind ?? 'late';
+                    const why = deductionReason({ kind, minutes: d.minutes ?? d.lateMinutes, nth: d.nth ?? 1, every: d.every ?? 1 }, formatDuration);
                     let tone = 'bg-[var(--peko-subtle)]';
                     let body: React.ReactNode;
                     let action: React.ReactNode = null;
@@ -59,7 +70,7 @@ const LateNotesPanel = ({ reloadKey, onDispute }: { reloadKey: number; onDispute
                                 <b className="font-medium">
                                     Dispute for {fmtDay(d.date)} is waiting for {d.dispute.with}.
                                 </b>{' '}
-                                {amount} was deducted for checking in {late} late. It’s given back automatically if the dispute is approved.
+                                {amount} was deducted ({why}). It’s given back automatically if the dispute is approved.
                             </>
                         );
                     } else if (d.dispute?.state === 'update_requested') {
@@ -67,7 +78,7 @@ const LateNotesPanel = ({ reloadKey, onDispute }: { reloadKey: number; onDispute
                         body = (
                             <>
                                 <b className="font-medium">Dispute for {fmtDay(d.date)} is waiting for your update.</b> {d.dispute.by ? `${d.dispute.by}: “${d.dispute.comment}”. ` : ''}
-                                Update it under My correction requests.
+                                Update it under My disputes.
                             </>
                         );
                     } else if (d.dispute?.state === 'rejected') {
@@ -89,9 +100,9 @@ const LateNotesPanel = ({ reloadKey, onDispute }: { reloadKey: number; onDispute
                         body = (
                             <>
                                 <b className="font-medium">
-                                    Late on {fmtDay(d.date)} by {late}.
+                                    {KIND[kind]} on {fmtDay(d.date)}: {why}.
                                 </b>{' '}
-                                {amount} was deducted. If you weren’t late, raise a dispute.
+                                {amount} was deducted{d.negative ? ' (negative balance)' : ''}. If the record is wrong, raise a dispute.
                             </>
                         );
                         action = (
@@ -101,7 +112,7 @@ const LateNotesPanel = ({ reloadKey, onDispute }: { reloadKey: number; onDispute
                         );
                     }
                     return (
-                        <li key={d.date} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-4 py-3 ${tone}`} data-late-note={d.dispute?.state ?? d.state}>
+                        <li key={`${d.date}-${kind}`} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-4 py-3 ${tone}`} data-late-note={d.dispute?.state ?? d.state}>
                             <Text className="min-w-0 flex-1 basis-[260px] text-sm">{body}</Text>
                             {action}
                         </li>

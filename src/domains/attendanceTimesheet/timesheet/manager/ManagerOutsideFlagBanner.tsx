@@ -30,7 +30,7 @@ const ManagerOutsideFlagBanner = ({ day, perspective = 'employee', onAction }: O
     const explain =
         perspective === 'employee'
             ? `This time is not overtime. If you worked these hours, ${
-                  'request an attendance correction'
+                  'raise an attendance dispute'
               } so your attendance matches.`
             : 'This time is not counted as overtime unless the attendance is corrected.';
 
@@ -44,7 +44,7 @@ const ManagerOutsideFlagBanner = ({ day, perspective = 'employee', onAction }: O
     } else if (onAction && !day.locked) {
         action = (
             <Button size="small" onClick={onAction}>
-                Request correction
+                Raise dispute
             </Button>
         );
     }

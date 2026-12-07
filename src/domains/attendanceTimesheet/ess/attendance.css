@@ -1,4 +1,6 @@
-/* PROTOTYPE-SETUP (Attendance final, Slice 1): the ESS - Employee Attendance tab grid (docs/prototypes/attendance-timesheet.html,
+/* PROTOTYPE-SETUP (Attendance module): ≥1200px today totals notes / cal cal req / table table table; 768–1199px
+   today totals / notes / cal / req / table; phones one column in that order.
+   PROTOTYPE-SETUP (Attendance final, Slice 1): the ESS - Employee Attendance tab grid (docs/prototypes/attendance-timesheet.html,
    "v7 attendance tab layout"). antd Row / Col can't span rows by area, so it's a CSS grid.
      ≥1200px     today totals req / cal cal req   (columns ~0.8fr / 1.2fr / 1fr). "req" spans both rows and is taken out of
                  the row sizing (its card is absolutely positioned inside the cell), so it always ends where the
@@ -8,7 +10,7 @@
 .att-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'today' 'totals' 'cal' 'req';
+    grid-template-areas: 'today' 'totals' 'notes' 'cal' 'req' 'table';
     gap: 24px;
 }
 
@@ -20,6 +22,16 @@
 }
 .att-cal {
     grid-area: cal;
+}
+/* PROTOTYPE-SETUP (Attendance module): Notes (scrolls inside, capped) and My attendance (full width). */
+.att-notes {
+    grid-area: notes;
+    max-height: 420px;
+    min-width: 0;
+}
+.att-table {
+    grid-area: table;
+    min-width: 0;
 }
 .att-req {
     grid-area: req;
@@ -39,14 +51,14 @@
 @media (min-width: 768px) {
     .att-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-areas: 'today totals' 'cal cal' 'req req';
+        grid-template-areas: 'today totals' 'notes notes' 'cal cal' 'req req' 'table table';
     }
 }
 
 @media (min-width: 1200px) {
     .att-grid {
         grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1fr);
-        grid-template-areas: 'today totals req' 'cal cal req';
+        grid-template-areas: 'today totals notes' 'cal cal req' 'table table table';
     }
     .att-req {
         position: relative;

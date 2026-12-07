@@ -551,6 +551,9 @@ const emptyTotals = (): AttendanceTotals => ({
     holidays: 0,
     weeklyOff: 0,
     workedOffDays: 0,
+    leftEarly: 0,
+    missingCheckOut: 0,
+    autoCheckOuts: 0,
     breakMinutes: 0,
     minutesAtWork: 0,
     overtimeMinutes: 0,
@@ -590,6 +593,10 @@ export const attendanceMonthOf = (
         if (d.status === 'holiday' && !isWeeklyOff(d.date, settings)) next.holidays += 1;
         if (d.status === 'weekly-off') next.weeklyOff += 1;
         if (d.status === 'worked-off-day') next.workedOffDays += 1;
+        // PROTOTYPE-SETUP (Attendance module): left early (Late · left early too), missing check-outs, automatic ones.
+        if (d.status === 'left-early' || (d.earlyMinutes ?? 0) > 0) next.leftEarly += 1;
+        if (d.status === 'missing-check-out') next.missingCheckOut += 1;
+        if (d.auto) next.autoCheckOuts += 1;
         return next;
     }, emptyTotals());
     const locked = isDayLocked(mode, monthBounds(month).first);
@@ -693,7 +700,7 @@ export const editCorrection = (mode: DataMode, e: MockEmployee, id: string, inpu
 
 export const cancelCorrection = (mode: DataMode, e: MockEmployee, id: string) => {
     const c = atsCorrections.get(mode).find(x => x.id === id && x.employeeId === e.id);
-    if (!c) throw new RuleError('Correction not found.', 404);
+    if (!c) throw new RuleError('Dispute not found.', 404);
     const trail = cancelTrail(c.trail);
     atsCorrections.update(mode, list => list.map(x => (x.id === id ? { ...x, trail, updatedAt: nowIso() } : x)));
     return correctionsView(mode, e);
@@ -705,7 +712,7 @@ export const cancelCorrection = (mode: DataMode, e: MockEmployee, id: string) =>
  */
 export const resubmitCorrection = (mode: DataMode, e: MockEmployee, id: string, input: Partial<CorrectionInput> | undefined) => {
     const c = atsCorrections.get(mode).find(x => x.id === id && x.employeeId === e.id);
-    if (!c) throw new RuleError('Correction not found.', 404);
+    if (!c) throw new RuleError('Dispute not found.', 404);
     const { day, reason, requested } = checkCorrection(mode, e, { ...(input ?? {}), date: c.date } as CorrectionInput);
     const at = nowIso();
     const current = { checkIn: day.checkIn, checkOut: day.checkOut, outDays: day.outDays };

@@ -52,7 +52,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 const SINGLE: Record<AtsRequestType, string> = {
-    attendance: 'attendance correction',
+    attendance: 'attendance dispute',
     overtime: 'overtime request',
     leave: 'leave request',
     reimbursement: 'reimbursement claim',
