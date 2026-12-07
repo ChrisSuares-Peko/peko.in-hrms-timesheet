@@ -223,10 +223,10 @@ export const atsRoutes: MockRoute[] = [
     route('GET', `${A}/overview`, ess((ctx, me) => overviewOf(ctx.mode, me))),
     // PROTOTYPE-SETUP (Overview, Slice 3): the Overview's table, notifications and shortcut summaries.
     route('GET', `${A}/home`, ess((ctx, me) => homeOf(ctx.mode, me))),
-    route('POST', `${A}/check-in`, ess((ctx, me) => checkIn(ctx.mode, me))),
-    route('POST', `${A}/check-out`, ess((ctx, me) => checkOut(ctx.mode, me))),
+    route('POST', `${A}/check-in`, ess((ctx, me) => checkIn(ctx.mode, me, ctx.body as Parameters<typeof checkIn>[2]))),
+    route('POST', `${A}/check-out`, ess((ctx, me) => checkOut(ctx.mode, me, ctx.body as Parameters<typeof checkOut>[2]))),
     // PROTOTYPE-SETUP (HR rules, Slice 1): check out of an earlier day still open (now, with outDays), and breaks.
-    route('POST', `${A}/check-out/previous`, ess((ctx, me) => checkOutPrevious(ctx.mode, me))),
+    route('POST', `${A}/check-out/previous`, ess((ctx, me) => checkOutPrevious(ctx.mode, me, ctx.body as Parameters<typeof checkOutPrevious>[2]))),
     // PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — where they're working from.
     route('PUT', `${A}/working-from`, ess((ctx, me) => setWorkingFrom(ctx.mode, me, ctx.body))),
     route('POST', `${A}/breaks/start`, ess((ctx, me) => startBreak(ctx.mode, me))),

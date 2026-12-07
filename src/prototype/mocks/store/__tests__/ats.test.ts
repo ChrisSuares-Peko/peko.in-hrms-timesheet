@@ -476,12 +476,13 @@ describe('breaks', () => {
         const on = startBreak(M, sneha);
         at('10:20');
         expect(on.today).toMatchObject({ onBreak: true, canStartBreak: false, canEndBreak: true });
-        expect(() => startBreak(M, sneha)).toThrow(/already on a break/);
+        // PROTOTYPE-SETUP (Attendance module): a second start while a break runs is ignored (double clicks count once).
+        expect(startBreak(M, sneha).today.breaks).toHaveLength(1);
         const off = endBreak(M, sneha);
         expect(off.today).toMatchObject({ onBreak: false, canStartBreak: true, canEndBreak: false });
         expect(off.today.breaks).toHaveLength(1);
         expect(off.today.breaks[0]).toMatchObject({ start: '10:05', end: '10:20' });
-        expect(() => endBreak(M, sneha)).toThrow(/not on a break/);
+        expect(endBreak(M, sneha).today.breaks).toHaveLength(1); // nothing running: nothing to end
         startBreak(M, sneha);
         at('10:40');
         const out = checkOut(M, sneha);

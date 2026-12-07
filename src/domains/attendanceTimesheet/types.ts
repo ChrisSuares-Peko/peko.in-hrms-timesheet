@@ -640,7 +640,9 @@ export interface OvertimeView {
 export type TimesheetStatus = 'DRAFT' | 'SUBMITTED' | 'WITH_PAYROLL' | 'APPROVED' | 'SENT_BACK';
 
 /** PROTOTYPE-SETUP (Final batch, Slice 1): where an entry was worked from (timesheet entries and the attendance day). */
-export type WorkLocation = 'OFFICE' | 'HOME' | 'CLIENT';
+/** PROTOTYPE-SETUP (Attendance module): the built-in locations, or one HR added (its id). */
+// eslint-disable-next-line @typescript-eslint/ban-types
+export type WorkLocation = 'OFFICE' | 'HOME' | 'CLIENT' | (string & {});
 
 /**
  * PROTOTYPE-SETUP (ESS Service 1, V2): a timed entry has start and end, and `mins` = end − start. An hours-only
@@ -976,6 +978,24 @@ export interface AtsOverview {
         loggedMinutes: number;
         /** PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — where they're working from now (or will be). */
         workingFrom?: { location: WorkLocation; client?: string };
+        /** PROTOTYPE-SETUP (Attendance module): the shift day the card works on (last night's night shift while it's
+         *  still open), and its shift. */
+        sessionDate: string;
+        /** "This counts toward your shift that started Fri 4 Dec at 10:00 PM." — a check-in now would count toward last
+         *  night's night shift. */
+        nightNote?: string;
+        /** An earlier shift never checked out: the check-out popup's banner, and the time it's pre-filled with. */
+        forgotten?: { date: string; checkIn: string; shiftText: string; prefill: { date: string; time: string } | null; note: string; inWindow: boolean };
+    };
+    /** PROTOTYPE-SETUP (Attendance module): what the check-in / check-out popup may do. */
+    punch: {
+        editIn: boolean;
+        editOut: boolean;
+        locations: { id: string; name: string; ask: boolean }[];
+        autoOut: { on: boolean; at: string };
+        windowDays: number;
+        /** The note under the buttons. */
+        note: string;
     };
     shift: { start: string; end: string };
     graceMinutes: number;

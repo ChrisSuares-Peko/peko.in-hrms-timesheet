@@ -1,6 +1,8 @@
 // PROTOTYPE-SETUP: ESS Service 1 — what an employee sees and does in Attendance & Timesheet (ESS - Employee and
 // ESS - Manager's own section). Rules: src/prototype/rules/attendance.ts. Rule breaks throw RuleError; the
 // handlers turn them into HTTP errors.
+import dayjs from 'dayjs';
+
 import type {
     AtsOverview,
     AttendanceDay,
@@ -23,6 +25,7 @@ import type {
     TimesheetWeekView,
     SubmittedAttendanceDay,
     WorkLocation,
+    AttendanceRecord,
 } from '@src/domains/attendanceTimesheet/types';
 import {
     RuleError,
@@ -63,7 +66,22 @@ import {
     validateBreaks,
     validateOvertimeInput,
     approvalLineFor,
+    MINUTES_PER_DAY,
+    REMEMBER_CHECK_OUT_NOTE,
+    approverPersonId,
+    shiftText,
 } from '@src/prototype/rules/attendance';
+import {
+    absToClock,
+    checkInShiftDay,
+    editedCheckInProblem,
+    editedCheckOutProblem,
+    editedTimeText,
+    forgottenCheckOut,
+    nightCheckInNote,
+    withinWindow,
+} from '@src/prototype/rules/attendanceEngine';
+import { attTrackedOn, attendanceWasOn } from '@src/prototype/rules/attendanceSettings';
 import { countsAgainstLimit } from '@src/prototype/rules/reimbursements';
 import {
     EDITED_AFTER_TEXT,
@@ -92,6 +110,7 @@ import {
     exportStatus,
 } from '@src/prototype/rules/timesheetImport';
 
+import { pushNote } from './atsInbox';
 import { leaveViewOf } from './atsLeave';
 import { atsReimbursements } from './atsRequests';
 import {
@@ -131,9 +150,13 @@ import {
     routeContext,
     timesheetRouteFor,
     newTrail,
+    activeDayOf,
+    scheduleOf,
+    publicHolidayOn,
+    leaveNameOn,
 } from './atsStore';
 import { SYSTEM_ACTOR, actorOf } from '../data/ats-seed';
-import { MockEmployee } from '../data/employees';
+import { MockEmployee, managerOf } from '../data/employees';
 import type { DataMode } from '../envelope';
 
 // PROTOTYPE-SETUP (Overview v4, Slice 5): 'none' mode — nothing is tracked.
@@ -180,11 +203,15 @@ const withLateDeduction =
 export const overviewOf = (mode: DataMode, e: MockEmployee): AtsOverview => {
     const settings = getSettings(mode);
     const t = today();
-    const day = withLateDeduction(lateDeductionsByDate(mode, e))(attendanceDay(mode, e, t));
-    const rec = recordOf(mode, e, t);
-    const punch = hasCheckIn(settings.mode);
+    // PROTOTYPE-SETUP (Attendance module): the card works on the current session — last night's night shift while it's
+    // still open — and an earlier shift never checked out blocks a new check-in.
+    const session = activeDayOf(mode, e);
+    const day = withLateDeduction(lateDeductionsByDate(mode, e))(attendanceDay(mode, e, session));
+    const rec = recordOf(mode, e, session);
+    const punch = hasCheckIn(settings.mode) && attTrackedOn(settings, t);
     // PROTOTYPE-SETUP (HR rules, Slice 1): an earlier day still checked in blocks today's check-in.
-    const open = punch ? openSessionBefore(mode, e, t) : undefined;
+    const openBefore = punch ? openSessionBefore(mode, e, session) : undefined;
+    const open = openBefore && openBefore.date !== session ? openBefore : undefined;
     const canCheckIn = punch && !rec?.checkIn && !open && day.status !== 'on-leave';
     const canCheckOut = punch && Boolean(rec?.checkIn) && !rec?.checkOut;
     const canEndBreak = canCheckOut && day.onBreak;
@@ -209,6 +236,19 @@ export const overviewOf = (mode: DataMode, e: MockEmployee): AtsOverview => {
             ...(hint ? { hint } : {}),
             loggedMinutes: loggedOn(mode, e, t),
             ...(settings.mode === 'attendance' ? { workingFrom: workingFromOf(mode, e) } : {}),
+            sessionDate: session,
+            ...(canCheckIn ? nightNoteOf(mode, e, clockNow()) : {}),
+            ...(open?.checkIn ? { forgotten: forgottenOf(mode, e, open) } : {}),
+        },
+        punch: {
+            editIn: settings.punchEdit.in,
+            editOut: settings.punchEdit.out,
+            locations: settings.locations.filter(l => l.on).map(l => ({ id: l.id, name: l.name, ask: l.ask })),
+            autoOut: settings.autoOut,
+            windowDays: settings.attWindowDays,
+            note: settings.autoOut.on
+                ? `Remember to check out. If you forget, you’re checked out automatically at ${displayTime(settings.autoOut.at)} after your shift ends.`
+                : REMEMBER_CHECK_OUT_NOTE,
         },
         shift: settings.shift,
         graceMinutes: settings.graceMinutes,
@@ -242,19 +282,117 @@ const endRunningBreak = (breaks: AttendanceBreak[] | undefined, at: string): Att
         return toMinutes(at) > toMinutes(b.start) ? [{ ...b, end: at }] : [];
     });
 
-export const checkIn = (mode: DataMode, e: MockEmployee) => {
+// ---- PROTOTYPE-SETUP (Attendance module): the shift day of a check-in, edits and notifications -------------------
+
+const dayDm = (d: string) => dayjs(d).format('ddd D MMM');
+
+/** Where a check-in at `time` today goes: today, or (night shift, after midnight) last night's shift. */
+const checkInDayOf = (mode: DataMode, e: MockEmployee, time: string) => {
+    const t = today();
+    const y = addDays(t, -1);
+    const ys = scheduleOf(mode, e, y);
+    return checkInShiftDay({
+        today: t,
+        time,
+        yesterday: {
+            shift: ys.shift,
+            off: isWeeklyOff(y, ys) || Boolean(publicHolidayOn(mode, y)),
+            onLeave: Boolean(leaveNameOn(mode, e, y)),
+            hasRecord: Boolean(recordOf(mode, e, y)?.checkIn),
+        },
+    });
+};
+
+/** The popup's note when a check-in now counts toward last night's shift. */
+const nightNoteOf = (mode: DataMode, e: MockEmployee, time: string) => {
+    const d = checkInDayOf(mode, e, time);
+    if (!d.inDays) return {};
+    return { nightNote: nightCheckInNote(dayDm(d.date), scheduleOf(mode, e, d.date).shift.start) };
+};
+
+/** The forgotten check-out banner: pre-filled with the shift end (editing on), else now; older than the window: now. */
+const forgottenOf = (mode: DataMode, e: MockEmployee, open: AttendanceRecord) => {
+    const settings = getSettings(mode);
+    const { shift } = scheduleOf(mode, e, open.date);
+    const inWindow = withinWindow(open.date, today(), settings.attWindowDays);
+    const f = forgottenCheckOut({ shiftDay: open.date, shift, editOut: settings.punchEdit.out, inWindow });
+    return { date: open.date, checkIn: open.checkIn!, shiftText: shiftText(shift), prefill: f.prefill, note: f.note, inWindow };
+};
+
+/** "{Name} marked their check-in for {date} as …" → level 1, level 2 (people) and Admin / HR, in-app only. */
+const notifyEdited = (mode: DataMode, e: MockEmployee, what: 'check-in' | 'check-out', date: string, set: string, recorded: string) => {
+    const s = getSettings(mode);
+    const text = editedTimeText(e.fullName, what, dayDm(date), set, recorded);
+    const targets = new Set<number | 'HR'>(['HR']);
+    [s.level1.attendance, s.level2.attendance].forEach(v => {
+        if (v === 'MANAGER') {
+            const m = managerOf(e);
+            if (m) targets.add(m.id);
+        } else if (v !== 'NONE') {
+            const id = approverPersonId(v);
+            targets.add(id ?? 'HR');
+        }
+    });
+    targets.forEach(to =>
+        pushNote(mode, { to, kind: 'edited', title: `Edited ${what} time`, text, link: { to: to === 'HR' ? 'payroll-attendance' : 'team-attendance', date } })
+    );
+};
+
+const audit = (field: string, before: string | null, after: string | null, why: string, by: string) => ({ at: nowIso(), by, field, before, after, why });
+
+const locationOf = (mode: DataMode, body: { location?: string | null; client?: string | null } | undefined) => {
+    const locs = getSettings(mode).locations.filter(l => l.on);
+    const pick = locs.find(l => l.id === body?.location) ?? locs[0];
+    if (!pick) return { location: 'OFFICE' as WorkLocation };
+    if (!pick.ask) return { location: pick.id as WorkLocation };
+    const client = (body?.client ?? '').trim().slice(0, 60);
+    if (!client) throw new RuleError(`Add the name for ${pick.name}.`, 400);
+    return { location: pick.id as WorkLocation, client };
+};
+
+/**
+ * Check in (PROTOTYPE-SETUP, Attendance module): the shift day is worked out (a night-shift check-in after midnight
+ * counts toward last night's shift); an edited time (`at`, when HR allows it) can only be earlier than now and keeps
+ * the recorded time (inEdited), the audit trail and a note to the approvers and Admin / HR.
+ */
+export const checkIn = (mode: DataMode, e: MockEmployee, body?: { at?: string | null; location?: string | null; client?: string | null }) => {
     const settings = getSettings(mode);
     if (!hasCheckIn(settings.mode)) throw new RuleError(checkInOffMessage(settings.mode));
     const t = today();
-    if (recordOf(mode, e, t)?.checkIn) throw new RuleError("You've already checked in today.");
+    if (!attTrackedOn(settings, t)) throw new RuleError('Attendance is switched off.');
+    const now = clockNow();
+    const edited = Boolean(body?.at && body.at !== now);
+    const at = edited ? body!.at! : now;
+    if (edited && !/^\d\d:\d\d$/.test(at)) throw new RuleError('Enter the check-in time.', 400);
+    const where = checkInDayOf(mode, e, at);
+    const { date } = where;
+    if (recordOf(mode, e, date)?.checkIn) throw new RuleError("You've already checked in today.");
     // PROTOTYPE-SETUP (HR rules, Slice 1): no automatic check-out — the earlier day has to be checked out first.
-    const open = openSessionBefore(mode, e, t);
+    const open = openSessionBefore(mode, e, date);
     if (open) throw new RuleError(`Check out from ${dayLabel(open.date)} first.`);
-    if (attendanceDay(mode, e, t).status === 'on-leave') throw new RuleError("You're on approved leave today.");
-    const at = clockNow();
-    // PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — the location picked before check-in starts the trail.
-    const locations = settings.mode === 'attendance' ? [{ at, ...(atsWorkingFrom.get(mode)[e.id] ?? { location: 'OFFICE' as const }) }] : undefined;
-    saveRecord(mode, { employeeId: e.id, date: t, checkIn: at, checkOut: null, outDays: 0, breaks: [], source: 'ess', ...(locations ? { locations } : {}) });
+    if (attendanceDay(mode, e, date).status === 'on-leave') throw new RuleError("You're on approved leave today.");
+    if (edited) {
+        const nowAbs = daysBetween(date, t) * MINUTES_PER_DAY + nowMinutes();
+        const problem = editedCheckInProblem({ allowed: settings.punchEdit.in, atAbs: toMinutes(at) + where.inDays * MINUTES_PER_DAY, nowAbs });
+        if (problem) throw new RuleError(problem, 400);
+    }
+    // PROTOTYPE-SETUP (Final batch, Slice 2): the location picked before check-in starts the trail. PROTOTYPE-SETUP
+    // (Attendance module): picked in the check-in popup from the company's work locations (Office by default).
+    const picked = body?.location ? locationOf(mode, body) : atsWorkingFrom.get(mode)[e.id] ?? locationOf(mode, {});
+    saveRecord(mode, {
+        employeeId: e.id,
+        date,
+        checkIn: at,
+        checkOut: null,
+        outDays: 0,
+        ...(where.inDays ? { inDays: where.inDays } : {}),
+        ...(edited ? { inEdited: now } : {}),
+        breaks: [],
+        source: 'ess',
+        locations: [{ at, ...picked }],
+        audit: [audit('Check-in', null, at, edited ? `Edited by the employee (checked in at ${displayTime(now)})` : 'Checked in', e.fullName)],
+    });
+    if (edited) notifyEdited(mode, e, 'check-in', date, at, now);
     return overviewOf(mode, e);
 };
 
@@ -283,55 +421,95 @@ export const setWorkingFrom = (mode: DataMode, e: MockEmployee, body: { location
     return overviewOf(mode, e);
 };
 
-export const checkOut = (mode: DataMode, e: MockEmployee) => {
+/**
+ * Closes a session at now, or (PROTOTYPE-SETUP, Attendance module) at an edited date and time when HR allows it: from
+ * the shift day to today, after the check-in and any break start, not later than now. The recorded time is kept
+ * (outEdited), with the audit trail and a note to the approvers and Admin / HR. A forgotten shift older than the "how
+ * far back" window always records now.
+ */
+const closeSession = (mode: DataMode, e: MockEmployee, rec: AttendanceRecord, body: { at?: string | null; date?: string | null } | undefined, why: string) => {
+    const settings = getSettings(mode);
     const t = today();
-    const rec = recordOf(mode, e, t);
-    if (!rec?.checkIn) throw new RuleError("You haven't checked in today.");
-    if (rec.checkOut) throw new RuleError("You've already checked out today.");
     const now = clockNow();
-    const out = toMinutes(now) > toMinutes(rec.checkIn) ? now : rec.checkIn;
-    // Checking out ends a running break.
-    saveRecord(mode, { ...rec, checkOut: out, outDays: 0, breaks: endRunningBreak(rec.breaks, out) });
+    const nowAbs = daysBetween(rec.date, t) * MINUTES_PER_DAY + nowMinutes();
+    const inAbs = toMinutes(rec.checkIn!) + (rec.inDays ?? 0) * MINUTES_PER_DAY;
+    const date = body?.date && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : t;
+    const asked = body?.at && /^\d\d:\d\d$/.test(body.at) ? daysBetween(rec.date, date) * MINUTES_PER_DAY + toMinutes(body.at) : null;
+    const edited = asked !== null && asked !== nowAbs && withinWindow(rec.date, t, settings.attWindowDays);
+    let outAbs = Math.max(nowAbs, inAbs);
+    if (edited) {
+        const problem = editedCheckOutProblem({
+            allowed: settings.punchEdit.out,
+            shiftDay: rec.date,
+            date,
+            today: t,
+            atAbs: asked!,
+            inAbs,
+            breakStarts: (rec.breaks ?? []).map(b => toMinutes(b.start) + (toMinutes(b.start) < toMinutes(rec.checkIn!) ? MINUTES_PER_DAY : 0)),
+            nowAbs,
+        });
+        if (problem) throw new RuleError(problem, 400);
+        outAbs = asked!;
+    }
+    const c = absToClock(outAbs);
+    // Checking out ends a running break (a break that would end where it started is dropped).
+    const breaks = c.days ? endRunningBreak(rec.breaks, '00:00') : endRunningBreak(rec.breaks, c.time);
+    saveRecord(mode, {
+        ...rec,
+        checkOut: c.time,
+        outDays: c.days,
+        ...(edited ? { outEdited: now } : {}),
+        breaks,
+        audit: [...(rec.audit ?? []), audit('Check-out', null, c.time, edited ? `Edited by the employee (checked out at ${displayTime(now)})` : why, e.fullName)],
+    });
+    if (edited) notifyEdited(mode, e, 'check-out', rec.date, c.time, now);
     return overviewOf(mode, e);
 };
 
+export const checkOut = (mode: DataMode, e: MockEmployee, body?: { at?: string | null; date?: string | null }) => {
+    const session = activeDayOf(mode, e);
+    const rec = recordOf(mode, e, session);
+    if (!rec?.checkIn) throw new RuleError("You haven't checked in today.");
+    if (rec.checkOut) throw new RuleError("You've already checked out today.");
+    return closeSession(mode, e, rec, body, 'Checked out');
+};
+
 /**
- * PROTOTYPE-SETUP (HR rules, Slice 1): checks out of the earlier day still open — today's current time becomes its
- * check-out, with outDays = the days between (Friday closed on Monday = 3). A break still running is dropped.
- * The employee can request a correction if that's not when they left.
+ * PROTOTYPE-SETUP (HR rules, Slice 1): checks out of the earlier day still open — now becomes its check-out, with
+ * outDays = the days between (Friday closed on Monday = 3); PROTOTYPE-SETUP (Attendance module): or the date and time
+ * they left, when HR allows editing the check-out.
  */
-export const checkOutPrevious = (mode: DataMode, e: MockEmployee) => {
+export const checkOutPrevious = (mode: DataMode, e: MockEmployee, body?: { at?: string | null; date?: string | null }) => {
     const settings = getSettings(mode);
-    if (!hasCheckIn(settings.mode)) throw new RuleError(checkInOffMessage(settings.mode));
-    const t = today();
-    const open = openSessionBefore(mode, e, t);
+    if (!hasCheckIn(settings.mode) && !attendanceWasOn(settings)) throw new RuleError(checkInOffMessage(settings.mode));
+    const session = activeDayOf(mode, e);
+    const found = openSessionBefore(mode, e, session);
+    const open = found && found.date !== session ? found : undefined;
     if (!open?.checkIn) throw new RuleError("You're not checked in from an earlier day.");
-    const out = clockNow();
-    const outDays = daysBetween(open.date, t);
-    saveRecord(mode, { ...open, checkOut: out, outDays, breaks: endRunningBreak(open.breaks, '00:00') });
-    return overviewOf(mode, e);
+    return closeSession(mode, e, open, body, 'Checked out (forgotten check-out)');
 };
 
 // ---- breaks (PROTOTYPE-SETUP: HR rules, Slice 1) ---------------------------------------------------------
 
 const todaysOpenRecord = (mode: DataMode, e: MockEmployee) => {
-    const rec = recordOf(mode, e, today());
+    // PROTOTYPE-SETUP (Attendance module): the current session (last night's night shift while it's open).
+    const rec = recordOf(mode, e, activeDayOf(mode, e));
     if (!rec?.checkIn || rec.checkOut) throw new RuleError(BREAK_MESSAGES.notCheckedIn);
     return rec;
 };
 
-/** Start break: only while checked in today, and not already on one. */
+/** Start break: only while checked in. PROTOTYPE-SETUP (Attendance module): a second start while one runs is ignored. */
 export const startBreak = (mode: DataMode, e: MockEmployee) => {
     const rec = todaysOpenRecord(mode, e);
-    if ((rec.breaks ?? []).some(b => !b.end)) throw new RuleError(BREAK_MESSAGES.onBreak);
+    if ((rec.breaks ?? []).some(b => !b.end)) return overviewOf(mode, e);
     saveRecord(mode, { ...rec, breaks: [...(rec.breaks ?? []), { start: clockNow(), end: null }] });
     return overviewOf(mode, e);
 };
 
-/** End break: ends the running break now. */
+/** End break: ends the running break now. PROTOTYPE-SETUP (Attendance module): with no break running, nothing to do. */
 export const endBreak = (mode: DataMode, e: MockEmployee) => {
     const rec = todaysOpenRecord(mode, e);
-    if (!(rec.breaks ?? []).some(b => !b.end)) throw new RuleError(BREAK_MESSAGES.noBreak);
+    if (!(rec.breaks ?? []).some(b => !b.end)) return overviewOf(mode, e);
     saveRecord(mode, { ...rec, breaks: endRunningBreak(rec.breaks, clockNow()) });
     return overviewOf(mode, e);
 };
