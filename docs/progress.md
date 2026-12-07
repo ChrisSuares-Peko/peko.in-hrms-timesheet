@@ -8,7 +8,7 @@ run stops, continue from the first step that isn't **done**. The Leave run's log
 
 1. Plan (`docs/attendance/plan.md`) — done
 2. Payroll settings → Attendance (switches, rules with history, deductions, locations, editing, auto check-out, how far
-   back, approvals + extra approval + email copies, change log) — in progress
+   back, approvals + extra approval + email copies, change log) — done (`d3f2acd`, tests `95b29d7`)
 3. Attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs)
 4. ESS Overview attendance card and popup
 5. ESS Attendance page and disputes
@@ -19,6 +19,30 @@ run stops, continue from the first step that isn't **done**. The Leave run's log
 ## Decisions
 
 D1–D5: see `docs/attendance/plan.md` §7.
+
+Step 2 (Payroll settings):
+- **D6 Save, not instant.** Each tab has Save settings / Discard changes like the other settings tabs (the prototype
+  saves on every click). The Attendance switch is part of the form: saving it off schedules the switch-off for
+  tomorrow ("Turns off from … once you save"); saving it on again before then cancels it.
+- **D7 Each tab sends only its own fields**, so tabs never undo each other; the server keeps every other value.
+- **D8 Older callers.** A body with only `mode` (old clients, older tests) still sets both switches straight away; a
+  body with `lateDeductionDays` still sets the late row. `mode` and `lateDeductionDays` are always written, derived.
+- **D9 Rule history.** Any change to grace, half-day limit, the deductions table or the deduct-from order snapshots
+  the old rules up to the day before the next company working day (company weekly offs + public holidays). A second
+  change the same day keeps the first snapshot.
+- **D10 Change log.** Server-side diff of named settings only (labels in `SETTING_LABEL`); one entry per setting per
+  person per minute; `by` = "Admin / HR" (the prototype has one HR persona) or "System" (attendance off on its date).
+  Stored in its own collection (`ats-settings-log`), last 300.
+- **D11 Company shift.** The old tab's shift / weekly off / break fields: break moves to Timesheet → Timesheet hours;
+  shift and weekly offs move to Payroll cycle → Work days and shifts in step 3 (until then they keep their saved
+  values).
+- **D12 Old tab code.** `AtsSettingsTab section="ato"` is no longer mounted; it stays until step 8 removes it with the
+  rest of the old settings code.
+- **D13 Date-dependent store tests** (failing before this run, 1–7 Dec): leave dates now skip public holidays, and
+  the month-start cases accept last week's pending weeks as blockers. Faking the clock was tried and broke more.
+
+VERIFY (step 2): type-check, lint (changed files), unit tests (`attendanceSettings.test.ts` 15) and the attendance /
+prototype suites (490) pass. Browser check of the three tabs is folded into the step 4 check.
 
 ---
 
