@@ -73,6 +73,17 @@ import {
     approverPersonId,
     isApproverTeam,
 } from '@src/prototype/rules/attendance';
+import {
+    applyAttendanceSwitch,
+    deductionsFrom,
+    extraApprovalFrom,
+    locationsFrom,
+    modeOf,
+    rulesOf,
+    sameRules,
+    snapshotRules,
+    switchesOf,
+} from '@src/prototype/rules/attendanceSettings';
 import { MATERNITY_CHILD_LABEL, daysText, eventDateLabel, eventInfoText, isMaternity, sandwichOf, shortDate, typeLabel } from '@src/prototype/rules/leave';
 import { isAutoSubmitDue, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
 
@@ -121,6 +132,8 @@ import {
     weekRoute,
     weekWaitingWith,
     emailCcOf,
+    logSettingsChange,
+    isCompanyOffDay,
 } from './atsStore';
 import { actorOf } from '../data/ats-seed';
 import { MockEmployee, findEmployee } from '../data/employees';
@@ -1236,8 +1249,43 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
         approverOk(b.level2?.[k], 2) ? (b.level2![k] as Level2Approver) : cur.level2[k];
     const l1 = (k: 'attendance' | 'overtime' | 'leave' | 'reimbursement' | 'timesheet') =>
         approverOk(b.level1?.[k], 1) ? (b.level1![k] as Level1Approver) : cur.level1[k];
+    // PROTOTYPE-SETUP (Attendance module: settings): the Attendance switch turns off from the next day (attOffFrom) and
+    // on from today; the Timesheet switch applies straight away; `mode` is derived from the two. A request that only
+    // sends `mode` (older callers) sets both switches straight away.
+    const t = today();
+    const legacyMode = MODES.includes(b.mode as (typeof MODES)[number]) && b.mode !== cur.mode && b.attendanceOn === undefined && b.timesheetOn === undefined;
+    let attSwitch: Pick<AtsSettings, 'attendanceOn' | 'attOffFrom' | 'attOffRanges'> = { attendanceOn: cur.attendanceOn, attOffFrom: cur.attOffFrom, attOffRanges: cur.attOffRanges };
+    if (legacyMode) attSwitch = { attendanceOn: switchesOf(b.mode!).attendanceOn, attOffFrom: null, attOffRanges: cur.attOffRanges };
+    else if (typeof b.attendanceOn === 'boolean') attSwitch = applyAttendanceSwitch(cur, b.attendanceOn, t);
+    const wantTimesheet = typeof b.timesheetOn === 'boolean' ? b.timesheetOn : cur.timesheetOn;
+    const timesheetOn = legacyMode ? switchesOf(b.mode!).timesheetOn : wantTimesheet;
+    // Deductions: the table, or (older callers) the late deduction in days.
+    let attDeductions = b.attDeductions ? deductionsFrom(b.attDeductions, cur.attDeductions) : cur.attDeductions;
+    if (!b.attDeductions && b.lateDeductionDays !== undefined && Number(b.lateDeductionDays) !== cur.lateDeductionDays) {
+        const days = Number(b.lateDeductionDays);
+        if (Number.isFinite(days) && days >= 0 && days <= 5)
+            attDeductions = { ...cur.attDeductions, late: days > 0 ? { ...cur.attDeductions.late, on: true, days: Math.round(days * 4) / 4 } : { ...cur.attDeductions.late, on: false } };
+    }
+    const isPerson = (id: number) => employeesFor(mode).some(e => e.id === id);
+    const xa = (k: 'attendance' | 'timesheet' | 'overtime') => extraApprovalFrom(k, b.extraApproval?.[k], cur.extraApproval[k], isPerson);
+    const cc = (k: 'attendance' | 'timesheet' | 'overtime') => (b.emailCc?.[k] === undefined ? cur.emailCc[k] : emailCcOf({ ...cur.emailCc[k], ...b.emailCc[k] }));
+    const autoAt = HHMM.test(b.autoOut?.at ?? '') ? b.autoOut!.at : cur.autoOut.at;
     const next: AtsSettings = {
-        mode: MODES.includes(b.mode as (typeof MODES)[number]) ? (b.mode as AtsSettings['mode']) : cur.mode,
+        ...attSwitch,
+        timesheetOn,
+        mode: modeOf(attSwitch.attendanceOn, timesheetOn),
+        overtimeOn: typeof b.overtimeOn === 'boolean' ? b.overtimeOn : cur.overtimeOn,
+        attDeductions,
+        ruleHist: cur.ruleHist,
+        punchEdit: {
+            in: typeof b.punchEdit?.in === 'boolean' ? b.punchEdit.in : cur.punchEdit.in,
+            out: typeof b.punchEdit?.out === 'boolean' ? b.punchEdit.out : cur.punchEdit.out,
+        },
+        autoOut: { on: typeof b.autoOut?.on === 'boolean' ? b.autoOut.on : cur.autoOut.on, at: autoAt },
+        attWindowDays: int(b.attWindowDays, 0, 3650, cur.attWindowDays),
+        locations: b.locations === undefined ? cur.locations : locationsFrom(b.locations, cur.locations),
+        extraApproval: { attendance: xa('attendance'), timesheet: xa('timesheet'), overtime: xa('overtime') },
+        emailCc: { attendance: cc('attendance'), timesheet: cc('timesheet'), overtime: cc('overtime') },
         shift: { start, end },
         breakMinutes: int(b.breakMinutes, 0, 180, cur.breakMinutes),
         graceMinutes: int(b.graceMinutes, 0, 120, cur.graceMinutes),
@@ -1257,9 +1305,8 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
         // PROTOTYPE-SETUP (Leave email copies): "Also email these people".
         leaveEmailCc: b.leaveEmailCc === undefined ? cur.leaveEmailCc : emailCcOf({ ...cur.leaveEmailCc, ...b.leaveEmailCc }),
         // PROTOTYPE-SETUP (Final batch, Slice 1): leave deducted per late check-in (0 = off), and the leave policy.
-        lateDeductionDays: Number.isFinite(Number(b.lateDeductionDays)) && Number(b.lateDeductionDays) >= 0 && Number(b.lateDeductionDays) <= 5
-            ? Math.round(Number(b.lateDeductionDays) * 4) / 4
-            : cur.lateDeductionDays,
+        // Kept in step with the late deduction for the readers that still use it.
+        lateDeductionDays: attDeductions.late.on ? attDeductions.late.days : 0,
         leavePolicy: leavePolicyFrom(b.leavePolicy, cur.leavePolicy),
         timesheetFiling: filingFrom(b.timesheetFiling, cur.timesheetFiling),
         // PROTOTYPE-SETUP (Payroll settings → ESS): Payslips and My pay in ESS.
@@ -1269,7 +1316,11 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
         },
         updatedAt: nowIso(),
     };
+    // PROTOTYPE-SETUP (Attendance module: settings): rule changes apply from the next working day; the rules before
+    // the change stay for every earlier day.
+    if (!sameRules(rulesOf(cur), rulesOf(next))) next.ruleHist = snapshotRules(cur.ruleHist, rulesOf(cur), t, d => isCompanyOffDay(mode, d));
     atsSettings.set(mode, next);
+    logSettingsChange(mode, cur, next, 'Admin / HR');
     // PROTOTYPE-SETUP (Timesheet filing): drafts move to the new periods; submitted ones keep their dates.
     if (next.timesheetFiling.frequency !== cur.timesheetFiling.frequency) regroupDrafts(mode);
     return next;

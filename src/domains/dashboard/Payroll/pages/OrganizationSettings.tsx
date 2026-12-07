@@ -8,10 +8,15 @@ import { PekoPageHeader } from '@src/components/peko/PageHeader';
 import LeavePoliciesTab from '@src/domains/attendanceTimesheet/leave/settings/LeavePoliciesTab';
 // PROTOTYPE-SETUP (Leave module, update): Payroll settings is opened from the dashboard's Quick actions too.
 import { PayrollServiceBar } from '@src/domains/attendanceTimesheet/payroll/admin/adminShared';
-// PROTOTYPE-SETUP: ESS Service 1 — the single Attendance & Timesheet settings tab (replaces the V1 one).
+// PROTOTYPE-SETUP: ESS Service 1 — Reimbursements settings (the Attendance, timesheet & overtime part moved to the
+// Attendance · Timesheet · Overtime tabs below).
 import AtsSettingsTab from '@src/domains/attendanceTimesheet/payroll/AtsSettingsTab';
-// PROTOTYPE-SETUP (Payroll settings → ESS): what employees see in ESS (Payslips, My pay).
+// PROTOTYPE-SETUP (Attendance module): Payroll settings → Attendance · Timesheet · Overtime (each sets its own notes key).
 import EssVisibilityTab from '@src/domains/attendanceTimesheet/payroll/EssVisibilityTab';
+import AttendanceSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/AttendanceSettingsTab';
+import OvertimeSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/OvertimeSettingsTab';
+import TimesheetSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/TimesheetSettingsTab';
+// PROTOTYPE-SETUP (Payroll settings → ESS): what employees see in ESS (Payslips, My pay).
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 
 import ComplianceSettings from './complianceSettings';
@@ -23,7 +28,7 @@ import SalaryComp from '../components/organizationSettings/SalaryComponents/Sala
 import SubscriptionSettings from '../components/organizationSettings/SubscriptionSettings';
 
 /** Settings tab → notes key (null: the tab sets its own). */
-const SETTINGS_KEY: Record<string, string | null> = { '5': null, '10': 'pay:settings:ato', '12': 'pay:settings:reimb', '13': 'pay:settings:ess' };
+const SETTINGS_KEY: Record<string, string | null> = { '5': null, '10': null, '14': null, '15': null, '12': 'pay:settings:reimb', '13': 'pay:settings:ess' };
 
 const OrganizationSettings = () => {
     const location = useLocation();
@@ -71,6 +76,23 @@ const OrganizationSettings = () => {
             label: 'Salary Components',
             children: <SalaryComp />,
         },
+        // PROTOTYPE-SETUP (Attendance module): Attendance · Timesheet · Overtime, then Leave, Reimbursements and ESS (only
+        // the open tab is mounted, so one tab's save never brings back another's old values).
+        {
+            key: '10',
+            label: 'Attendance',
+            children: activeTabKey === '10' ? <AttendanceSettingsTab /> : null,
+        },
+        {
+            key: '14',
+            label: 'Timesheet',
+            children: activeTabKey === '14' ? <TimesheetSettingsTab /> : null,
+        },
+        {
+            key: '15',
+            label: 'Overtime',
+            children: activeTabKey === '15' ? <OvertimeSettingsTab /> : null,
+        },
         {
             key: '5',
             label: 'Leave Policies',
@@ -96,13 +118,6 @@ const OrganizationSettings = () => {
             key: '9',
             label: 'ESS Settings',
             children: <EssSettings />,
-        },
-        // PROTOTYPE-SETUP (Settings, Slices 3–5): all ESS settings, in three tabs (only the open one is mounted, so one tab's
-        // save never brings back another's old values). Run payroll isn't here: it's in Process Salary.
-        {
-            key: '10',
-            label: 'Attendance, timesheet & overtime',
-            children: activeTabKey === '10' ? <AtsSettingsTab section="ato" /> : null,
         },
         {
             key: '12',

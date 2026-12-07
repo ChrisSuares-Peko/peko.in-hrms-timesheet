@@ -360,7 +360,7 @@ const ModeCards = ({
 );
 
 /** PROTOTYPE-SETUP (Settings): "Deduct from {type} then {type} then loss of pay" (active leave types only). */
-const LateOrderField = ({ value = [], onChange, types }: { value?: string[]; onChange?: (next: string[]) => void; types: LeaveTypeConfig[] }) => {
+export const LateOrderField = ({ value = [], onChange, types }: { value?: string[]; onChange?: (next: string[]) => void; types: LeaveTypeConfig[] }) => {
     // PROTOTYPE-SETUP (Leave policy settings): per-event types have no balance to deduct from.
     const active = types.filter(t => t.active && t.kind !== 'event');
     return (
@@ -389,7 +389,7 @@ const LateOrderField = ({ value = [], onChange, types }: { value?: string[]; onC
 };
 
 /** PROTOTYPE-SETUP (Final batch, Slice 2): the company's project codes — add (Enter or Add) and remove. */
-const ProjectCodeList = ({ value = [], onChange }: { value?: string[]; onChange?: (next: string[]) => void }) => {
+export const ProjectCodeList = ({ value = [], onChange }: { value?: string[]; onChange?: (next: string[]) => void }) => {
     const [draft, setDraft] = useState('');
     const code = draft.trim().toUpperCase();
     let problem = '';

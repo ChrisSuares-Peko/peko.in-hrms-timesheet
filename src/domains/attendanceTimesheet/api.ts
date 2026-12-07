@@ -31,6 +31,7 @@ import type {
     ApprovalCounts,
     AtsOverview,
     AtsSettings,
+    SettingsLogEntry,
     AttendanceCorrection,
     AttendanceBreak,
     AttendanceMonthView,
@@ -103,6 +104,8 @@ const call = async <T>(
 export const getAtsSettings = (s: AtsScope) => call<AtsSettings>(s, 'get', 'settings');
 export const updateAtsSettings = (s: AtsScope, body: Omit<Partial<AtsSettings>, 'leavePolicy'> & { leavePolicy?: Partial<LeavePolicy> }) =>
     call<AtsSettings>(s, 'put', 'settings', { body });
+/** PROTOTYPE-SETUP (Attendance module: settings): the settings change log for one tab, newest first. */
+export const getSettingsLog = (s: AtsScope, tab: SettingsLogEntry['tab']) => call<SettingsLogEntry[]>(s, 'get', 'settings/log', { params: { tab } });
 /** Demo control: every open week goes to the manager now, as if today were the submission day. */
 /** PROTOTYPE-SETUP (Final batch, Slice 1): "Run auto-submit now" (demo). */
 export const runAutoSubmitNow = (s: AtsScope) => call<SubmissionRunResult>(s, 'post', 'demo/run-auto-submit');

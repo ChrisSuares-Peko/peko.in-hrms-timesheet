@@ -304,6 +304,40 @@ export const DEFAULT_REIMBURSEMENT_CATEGORIES: ReimbursementCategory[] = [
 
 export const DEFAULT_SETTINGS: AtsSettings = {
     mode: 'both',
+    // PROTOTYPE-SETUP (Attendance module: settings): the switches that make the mode, attendance on/off history,
+    // deductions, rule history, editing, auto check-out, how far back, locations, extra approval and email copies.
+    attendanceOn: true,
+    timesheetOn: true,
+    overtimeOn: true,
+    attOffFrom: null,
+    attOffRanges: [],
+    attDeductions: {
+        late: { on: true, every: 1, days: 0.5, as: 'leave' },
+        early: { on: false, every: 1, days: 0.5, as: 'leave', grace: 15 },
+        half: { on: true, every: 1, days: 0.5, as: 'lop' },
+        absent: { on: true, every: 1, days: 1, as: 'lop' },
+        runOut: 'lop',
+        sameDay: 'larger',
+    },
+    ruleHist: [],
+    punchEdit: { in: false, out: true },
+    autoOut: { on: false, at: '23:59' },
+    attWindowDays: 30,
+    locations: [
+        { id: 'OFFICE', name: 'Office', on: true, ask: false, builtIn: true },
+        { id: 'HOME', name: 'WFH', on: true, ask: false, builtIn: true },
+        { id: 'CLIENT', name: 'Client site', on: true, ask: true, builtIn: true },
+    ],
+    extraApproval: {
+        attendance: { on: false, when: 'over', threshold: 60, by: 'head' },
+        timesheet: { on: false, when: 'over', threshold: 50, by: 'head' },
+        overtime: { on: false, when: 'over', threshold: 4, by: 'head' },
+    },
+    emailCc: {
+        attendance: { on: false, people: [null, null, null, null] },
+        timesheet: { on: false, people: [null, null, null, null] },
+        overtime: { on: false, people: [null, null, null, null] },
+    },
     shift: { start: '09:30', end: '18:30' },
     breakMinutes: 60,
     graceMinutes: 10,

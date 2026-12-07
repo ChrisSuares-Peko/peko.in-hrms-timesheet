@@ -103,7 +103,7 @@ import {
 } from '../store/atsLeave';
 import { leaveEmailLog } from '../store/atsLeaveEmail';
 import { createProfileRequest, myProfileOf, withdrawProfileRequest } from '../store/atsProfile';
-import { currentMonth, getSettings, overtimeContext, resetTodayCheckIn, today, weekView } from '../store/atsStore';
+import { currentMonth, getSettings, overtimeContext, resetTodayCheckIn, settingsLogOf, today, weekView } from '../store/atsStore';
 import {
     RequestType,
     approveWeek,
@@ -202,6 +202,8 @@ export const atsRoutes: MockRoute[] = [
     // ---- settings & demo ----------------------------------------------------------------------------------
     route('GET', `${A}/settings`, ctx => run(ctx.mode, () => getSettings(ctx.mode))),
     route('PUT', `${A}/settings`, ctx => run(ctx.mode, () => updateSettings(ctx.mode, ctx.body))),
+    // PROTOTYPE-SETUP (Attendance module: settings): the change log, per settings tab (att · ts · ot).
+    route('GET', `${A}/settings/log`, ctx => run(ctx.mode, () => settingsLogOf(ctx.mode, typeof ctx.query.tab === 'string' ? ctx.query.tab : undefined))),
     // PROTOTYPE-SETUP (Final batch, Slice 1): "Run auto-submit now".
     route('POST', `${A}/demo/simulate-submission-day`, ctx => run(ctx.mode, () => runSubmissionDay(ctx.mode))),
     route('POST', `${A}/demo/run-auto-submit`, ctx => run(ctx.mode, () => runSubmissionDay(ctx.mode))),

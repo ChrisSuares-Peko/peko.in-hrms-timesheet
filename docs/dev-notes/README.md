@@ -50,7 +50,7 @@ It is shown only in the prototype build (`VITE_PROTOTYPE`, see the root `README.
 | `pay:overtime:<view>` · `pay:reimbursement:<view>` | Payroll → Overtime / Reimbursements (→ the service key) | `payroll/admin/AdminServicePage.tsx` |
 | `pay:employees` | Payroll → Employees | `dashboard/Payroll/pages/Employees.tsx` |
 | `pay:settings:leave:types` · `…:holidays` · `…:config` · `…:approvals` | Payroll settings → Leave Policies sub-tabs | `leave/settings/LeavePoliciesTab.tsx` |
-| `pay:settings:ato` | Payroll settings → Attendance, timesheet & overtime | `dashboard/Payroll/pages/OrganizationSettings.tsx` |
+| `pay:settings:att` · `pay:settings:ts` · `pay:settings:ot` | Payroll settings → Attendance · Timesheet · Overtime | `payroll/settings/AttendanceSettingsTab.tsx` · `TimesheetSettingsTab.tsx` · `OvertimeSettingsTab.tsx` |
 | `pay:settings:reimb` | Payroll settings → Reimbursements | `dashboard/Payroll/pages/OrganizationSettings.tsx` |
 | `pay:settings:other` | Other Payroll settings tabs (no notes: empty state) | `dashboard/Payroll/pages/OrganizationSettings.tsx` |
 

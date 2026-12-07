@@ -21,6 +21,8 @@ import type {
     ApprovalStep,
     ApprovalType,
     LeaveEmailCc,
+    ApprovalSetupType,
+    SettingsLogEntry,
 } from '@src/domains/attendanceTimesheet/types';
 import {
     DEFAULT_FILING,
@@ -55,6 +57,18 @@ import {
     type RouteContext,
     stepName,
 } from '@src/prototype/rules/attendance';
+import {
+    DEFAULT_ATT_WINDOW_DAYS,
+    DEFAULT_AUTO_OUT,
+    applyAttendanceOffJob,
+    deductionsOf,
+    extraApprovalOf,
+    locationsOf,
+    mergeLog,
+    modeOf,
+    settingsChanges,
+    switchesOf,
+} from '@src/prototype/rules/attendanceSettings';
 import { COMP_OFF, COMP_OFF_NAME, LOP, LOP_NAME, migrateLeavePolicy, typeLabel } from '@src/prototype/rules/leave';
 import {
     autoSubmitDateFor,
@@ -121,6 +135,7 @@ export const lastMonth = () => monthOf(monthsAgo(1, 1));
  * PROTOTYPE-SETUP (Timesheet filing; Final batch, Slice 1): settings saved before a field existed get its default.
  */
 export const getSettings = (mode: DataMode): AtsSettings => {
+    runAttendanceOffJob(mode);
     const s = atsSettings.get(mode);
     return {
         ...DEFAULT_SETTINGS,
@@ -143,6 +158,79 @@ export const getSettings = (mode: DataMode): AtsSettings => {
         lateDeductionDays: s.lateDeductionDays ?? DEFAULT_SETTINGS.lateDeductionDays,
         // PROTOTYPE-SETUP (Payroll settings → ESS): off when never saved.
         essShow: essShowOf(s),
+        ...attendanceSettingsOf(s),
+    };
+};
+
+// ---- PROTOTYPE-SETUP (Attendance module: settings change log and the attendance-off job) -------------------------
+
+/** Every change to Payroll settings, newest first (shown at the bottom of each settings tab). */
+export const atsSettingsLog = createCollection<SettingsLogEntry[]>('ats-settings-log', () => []);
+
+/** The change log for one settings tab (all tabs when none is given). */
+export const settingsLogOf = (mode: DataMode, tab?: string) => {
+    getSettings(mode); // runs the attendance-off job first, so its entry is there
+    return atsSettingsLog.get(mode).filter(e => !tab || e.tab === tab);
+};
+
+/** A company day off for the rule-change date: the company's weekly offs and public holidays. */
+export const isCompanyOffDay = (mode: DataMode, date: string) => isWeeklyOff(date, getSettings(mode)) || Boolean(holidayNameOn(mode, date));
+
+/** Logs what changed between two settings objects (one entry per setting per minute). */
+export const logSettingsChange = (mode: DataMode, before: Partial<AtsSettings>, after: Partial<AtsSettings>, by: string) => {
+    const policy = (after.leavePolicy ?? before.leavePolicy)?.types ?? [];
+    const entries = settingsChanges(before, after, {
+        at: nowIso(),
+        by,
+        names: {
+            person: id => EMPLOYEES.find(e => e.id === id)?.fullName ?? `#${id}`,
+            leaveType: id => policy.find(t => t.id === id)?.name ?? id,
+        },
+    });
+    if (entries.length) atsSettingsLog.set(mode, mergeLog(atsSettingsLog.get(mode), entries));
+};
+
+/** The job: attendance switches off on its date (logged as System). Runs on every settings read. */
+const runAttendanceOffJob = (mode: DataMode) => {
+    const raw = atsSettings.get(mode);
+    if (!raw.attOffFrom) return;
+    const cur = { attendanceOn: raw.attendanceOn ?? switchesOf(raw.mode).attendanceOn, attOffFrom: raw.attOffFrom, attOffRanges: raw.attOffRanges ?? [] };
+    const next = applyAttendanceOffJob(cur, today());
+    if (!next) return;
+    const timesheetOn = raw.timesheetOn ?? switchesOf(raw.mode).timesheetOn;
+    const after = { ...raw, ...next, timesheetOn, mode: modeOf(next.attendanceOn, timesheetOn) };
+    atsSettings.set(mode, after);
+    logSettingsChange(mode, raw, after, 'System');
+};
+
+/**
+ * PROTOTYPE-SETUP (Attendance module: settings): the new attendance settings from any stored shape. Older settings
+ * only had `mode` (→ the two switches) and the late deduction in days (→ the deductions table).
+ */
+export const attendanceSettingsOf = (s: Partial<AtsSettings>) => {
+    const sw = switchesOf(s.mode ?? DEFAULT_SETTINGS.mode);
+    const attendanceOn = typeof s.attendanceOn === 'boolean' ? s.attendanceOn : sw.attendanceOn;
+    const timesheetOn = typeof s.timesheetOn === 'boolean' ? s.timesheetOn : sw.timesheetOn;
+    const cc = (t: ApprovalSetupType) => emailCcOf(s.emailCc?.[t]);
+    return {
+        attendanceOn,
+        timesheetOn,
+        mode: modeOf(attendanceOn, timesheetOn),
+        overtimeOn: s.overtimeOn !== false,
+        attOffFrom: typeof s.attOffFrom === 'string' ? s.attOffFrom : null,
+        attOffRanges: Array.isArray(s.attOffRanges) ? s.attOffRanges : [],
+        attDeductions: deductionsOf(s.attDeductions, s.lateDeductionDays),
+        ruleHist: Array.isArray(s.ruleHist) ? s.ruleHist : [],
+        punchEdit: { in: s.punchEdit?.in === true, out: s.punchEdit?.out !== false },
+        autoOut: { on: s.autoOut?.on === true, at: /^\d\d:\d\d$/.test(s.autoOut?.at ?? '') ? s.autoOut!.at : DEFAULT_AUTO_OUT.at },
+        attWindowDays: Number.isFinite(s.attWindowDays) ? Math.max(0, Math.round(s.attWindowDays as number)) : DEFAULT_ATT_WINDOW_DAYS,
+        locations: locationsOf(s.locations),
+        extraApproval: {
+            attendance: extraApprovalOf('attendance', s.extraApproval?.attendance),
+            timesheet: extraApprovalOf('timesheet', s.extraApproval?.timesheet),
+            overtime: extraApprovalOf('overtime', s.extraApproval?.overtime),
+        },
+        emailCc: { attendance: cc('attendance'), timesheet: cc('timesheet'), overtime: cc('overtime') },
     };
 };
 

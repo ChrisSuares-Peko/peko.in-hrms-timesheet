@@ -110,8 +110,121 @@ export interface LeaveEmailCc {
     people: (number | null)[];
 }
 
+// ---- PROTOTYPE-SETUP (Attendance module: settings) ----------------------------------------------------------
+
+/** Request types with their own approval set-up in Payroll settings (Attendance · Timesheet · Overtime tabs). */
+export type ApprovalSetupType = 'attendance' | 'timesheet' | 'overtime';
+
+/** Attendance deductions are taken from leave (in the set order) or as loss of pay. */
+export type DeductAs = 'leave' | 'lop';
+
+export interface AttDeductionRule {
+    on: boolean;
+    /** Late and early: every Nth one in a month deducts (1 = each one). Half day and absent: always 1. */
+    every: number;
+    /** Days deducted (0.25 steps). */
+    days: number;
+    as: DeductAs;
+}
+
+/** "Attendance deductions": four rows plus the shared rules. */
+export interface AttDeductions {
+    late: AttDeductionRule;
+    /** Early check-out, with its own grace period (minutes before the shift end that don't count). */
+    early: AttDeductionRule & { grace: number };
+    half: AttDeductionRule;
+    absent: AttDeductionRule;
+    /** When the leave runs out: loss of pay, or a negative balance on the first type. */
+    runOut: 'lop' | 'negative';
+    /** More than one on the same day: only the larger one, or all of them. */
+    sameDay: 'larger' | 'all';
+}
+
+/** The effective-dated attendance rules: a change applies from the next working day. */
+export interface AttRules {
+    graceMinutes: number;
+    halfDayThresholdMinutes: number;
+    attDeductions: AttDeductions;
+    /** Leave types the deductions come from, in order (stored on the leave policy as lateOrder). */
+    lateOrder: string[];
+}
+
+/** The rules that applied up to and including `to` (snapshot taken on `at` when HR changed them). */
+export interface RuleSnapshot {
+    to: string;
+    at: string;
+    rules: AttRules;
+}
+
+/** A period when attendance was off (`to` null = still off). Days in it are never absent or deducted. */
+export interface DateRange {
+    from: string;
+    to: string | null;
+}
+
+/** A work location tag (no geofencing). Office, WFH and Client site are built in; HR can add more. */
+export interface WorkLocationSetting {
+    id: string;
+    name: string;
+    on: boolean;
+    /** Ask for a name at check-in (e.g. the client). */
+    ask: boolean;
+    /** Built in (can be renamed or turned off, not removed). */
+    builtIn?: boolean;
+}
+
+/** "Extra approval": an endorsement step after level 1 and before level 2. */
+export interface ExtraApproval {
+    on: boolean;
+    /** Every request, or only bigger ones (over the threshold: minutes for attendance, hours for timesheets and
+     *  overtime). */
+    when: 'always' | 'over';
+    threshold: number;
+    /** The employee's department head, or a specific person (employee id). */
+    by: 'head' | number;
+}
+
+/** One line of the settings change log. */
+export interface SettingsLogEntry {
+    id: string;
+    /** ISO date-time. */
+    at: string;
+    /** Settings tab the change belongs to. */
+    tab: 'att' | 'ts' | 'ot' | 'other';
+    /** Setting path, e.g. "graceMinutes", "attDeductions.late.days". */
+    key: string;
+    label: string;
+    before: string;
+    after: string;
+    by: string;
+}
+
 export interface AtsSettings {
+    /** PROTOTYPE-SETUP (Attendance module): derived from the Attendance and Timesheet switches (kept for every reader). */
     mode: AtsMode;
+    /** PROTOTYPE-SETUP (Attendance module): the two switches that make the mode, and the overtime switch. */
+    attendanceOn: boolean;
+    timesheetOn: boolean;
+    overtimeOn: boolean;
+    /** Attendance switches off from this date (set when HR turns it off; applied by the job). */
+    attOffFrom: string | null;
+    /** Periods when attendance was off. */
+    attOffRanges: DateRange[];
+    /** Late check-in · Early check-out · Half day · Absent deductions. */
+    attDeductions: AttDeductions;
+    /** Earlier rule sets (grace, half day, deductions, deduct-from order), oldest first. */
+    ruleHist: RuleSnapshot[];
+    /** Employees can edit the check-in time (earlier only) / the check-out time and date. */
+    punchEdit: { in: boolean; out: boolean };
+    /** Auto check-out at a time, the first time it comes round after the shift ends. */
+    autoOut: { on: boolean; at: string };
+    /** How far back employees can change attendance, in days (0 = no limit). */
+    attWindowDays: number;
+    locations: WorkLocationSetting[];
+    /** Extra approval per request type (leave keeps leaveEndorsement). */
+    extraApproval: Record<ApprovalSetupType, ExtraApproval>;
+    /** "Also email these people" per request type (leave keeps leaveEmailCc). */
+    emailCc: Record<ApprovalSetupType, LeaveEmailCc>;
     /** Standard day. Shift length (end − start) includes the break. */
     shift: { start: string; end: string };
     breakMinutes: number;
