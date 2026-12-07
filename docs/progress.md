@@ -9,8 +9,8 @@ run stops, continue from the first step that isn't **done**. The Leave run's log
 1. Plan (`docs/attendance/plan.md`) — done
 2. Payroll settings → Attendance (switches, rules with history, deductions, locations, editing, auto check-out, how far
    back, approvals + extra approval + email copies, change log) — done (`d3f2acd`, tests `95b29d7`)
-3. Attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs)
-4. ESS Overview attendance card and popup
+3. Attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs) — done (`4d89fab`, `478c021`)
+4. ESS Overview attendance card and popup — in progress
 5. ESS Attendance page and disputes
 6. My team (Team today, member summary, Team attendance, approvals)
 7. Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads)
@@ -40,6 +40,30 @@ Step 2 (Payroll settings):
   rest of the old settings code.
 - **D13 Date-dependent store tests** (failing before this run, 1–7 Dec): leave dates now skip public holidays, and
   the month-start cases accept last week's pending weeks as blockers. Faking the clock was tried and broke more.
+
+Step 3 (engine):
+- **D14 Statuses in `deriveDay`.** The existing day function gained the new rules (night shifts, missing check-out,
+  left early, not on ESS, blank for not employed / attendance off, absent only after shift end + grace) instead of
+  a second status function, so every screen and test keeps one source. Late wins over left early ("Late · left
+  early"); half-day leave has no Half day status (as before).
+- **D15 Absent timing.** Today with no check-in is "Yet to check in" until the shift end + grace, then Absent (before:
+  Absent only from the next day). Past days with no check-in and attendance tracked are Absent as before.
+- **D16 Deductions = one list.** `LateDeduction` (the leave view's `lateDeductions`) now holds every attendance
+  deduction with its `kind`, minutes and count in the month; the leave year allocates them (leave in its day's
+  order; run out: loss of pay or a negative balance on the first type, without a limit). Absences only count from
+  the first check-in recorded in Peko (tracking start) and the joining date. The Overview notification and ledger
+  wording follow the kind ("Absent on Mon 7 Dec · −1 day").
+- **D17 Previous leave year.** A deduction is allocated in the leave year of its day (each year's balances are worked
+  out separately), so a day in last year comes off last year's balance.
+- **D18 Not on ESS.** The mock has no ESS-access flag per employee yet: everyone is on ESS. `deriveDay` supports it
+  (`essActive: false` → "Not on ESS", never absent) for when the Employees screen adds it.
+- **D19 Jobs run on requests** (the MSW handler wrapper), at most once a minute per data set; tests call
+  `runAttendanceJobs(mode, true)`. The first run takes the deductions that already exist as notified.
+- **D20 Notifications.** New in-app store (`ats-inbox`, to an employee id or 'HR') with an email log for the ones that
+  also email. Screens show them from step 4 on.
+- **D21 Work schedule.** Payroll settings → Payroll Cycle → "Work days and shifts" (company shift, employees' own
+  shifts, from a date ≥ today, upcoming changes removable). The seeded demo keeps the 9:30–6:30 company shift for
+  everyone (the timesheet scenarios depend on it); night shifts are set up from this card.
 
 VERIFY (step 2): type-check, lint (changed files), unit tests (`attendanceSettings.test.ts` 15) and the attendance /
 prototype suites (490) pass. Browser check of the three tabs is folded into the step 4 check.
