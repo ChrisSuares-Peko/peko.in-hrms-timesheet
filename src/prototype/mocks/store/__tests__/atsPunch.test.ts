@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays } from '@src/prototype/rules/attendance';
 
 import { findEmployee } from '../../data/employees';
+import { attendanceExport } from '../atsAttendanceExport';
 import { checkIn, checkOut, checkOutPrevious, overviewOf } from '../atsEss';
 import { notesFor } from '../atsInbox';
 import { atsAttendance, atsWorkSchedule, attendanceDay, publicHolidayOn, recordOf, saveRecord } from '../atsStore';
@@ -84,6 +85,10 @@ describe('check-out', () => {
         expect(() => checkOut(M, rahul, { location: 'CLIENT' })).toThrow('Add the name for Client site.');
         checkOut(M, rahul, { location: 'CLIENT', client: 'Acme Retail' });
         expect(attendanceDay(M, rahul, d)).toMatchObject({ inLocationText: 'Client site · Acme Retail', outLocationText: 'Client site · Acme Retail' });
+        const x = attendanceExport(M, [rahul], 'daily', d, d);
+        const row = x.rows[0];
+        expect(row[x.columns.indexOf('Check-in location')]).toBe('Client site · Acme Retail');
+        expect(row[x.columns.indexOf('Check-out location')]).toBe('Client site · Acme Retail');
         const old = { ...recordOf(M, rahul, d)! };
         delete old.outLocation;
         saveRecord(M, { ...old, locations: [...(old.locations ?? []), { at: '15:00', location: 'HOME' }] });

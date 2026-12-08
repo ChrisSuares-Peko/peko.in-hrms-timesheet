@@ -132,6 +132,23 @@ first."; My team tab order; Team attendance calendar / table with Legend and dow
 Absent" → chips and "2 of 21 employees"; settings order list. No page errors (console warnings are the existing antd
 deprecations and offline fonts).
 
+Locations on check-in and check-out (`3b5ec74` docs, `310a1e2`, `02062a1`):
+- Both popups already had "Working from" cards (round 2): check-in defaults to Office, check-out (also forgotten and
+  edited check-outs) to the current location with its client name; "Ask for a name" is required.
+- Check-out now saves `outLocation` on the record (the one picked, else the current one). Rules: `checkInLocationOf`
+  (first timeline entry), `checkOutLocationOf` (saved, else — old records — the last timeline entry), `placeText`
+  ("Client site · Acme Retail"). Days carry `inLocationText` / `outLocationText`.
+- Shown under the Check in / Check out tiles in the day panel (the Location row only when the day had more than one),
+  as "9:31 AM · Office" in HR's day record (Daily log → View, also My team → Team attendance) and the team member's
+  day, and as "Check-in location" / "Check-out location" columns in the daily download.
+- **D41 `client`, not `clientName`.** `outLocation` is `{ location, client? }`, the same shape as the timeline entries.
+- **D42 Imported and auto check-outs** have no saved check-out location; they read the last timeline entry.
+
+VERIFY (locations, Chrome 1440): forgotten check-out defaults to Office, WFH picked → panel "Office" / "WFH", HR
+record "9:31 AM · Office" / "6:30 PM · WFH", audit "Location at check-out · Office → WFH"; check-in at Client site
+without a name is blocked ("Add the name for Client site."); its check-out defaults to Client site with "Acme Retail".
+No page errors.
+
 ## Open items (for the Timesheet and Overtime modules)
 
 - **Timesheet extra approval** ("With endorser" week status between Level 1 and Level 2) and **email copies for
