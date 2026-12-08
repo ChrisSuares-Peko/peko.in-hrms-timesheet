@@ -13,6 +13,7 @@ import {
     autoCheckOutAbs,
     autoCheckOutDue,
     checkInShiftDay,
+    checkOutLocationChange,
     dayDisputeBlock,
     deductionIfDisputed,
     deductionMarks,
@@ -272,6 +273,21 @@ describe('disputes', () => {
         expect(deductionIfDisputed({ days: 0.5, from: 'ANNUAL', fromLabel: 'Annual leave', state: 'deducted' })).toBe('If a dispute fixes the record, 0.5 day goes back to Annual leave.');
         expect(deductionIfDisputed({ days: 1, from: 'LOP', fromLabel: 'Loss of pay', state: 'deducted' })).toMatch(/loss of pay is removed/);
         expect(deductionIfDisputed({ days: 1, from: 'LOP', fromLabel: 'Loss of pay', state: 'reversed', reversedOn: '2026-12-09' })).toMatch(/Given back on 2026-12-09/);
+    });
+});
+
+describe('location at check-out', () => {
+    const trail = [{ at: '09:30', location: 'OFFICE' }];
+    it('keeps the timeline when the current location is kept (or none is sent)', () => {
+        expect(checkOutLocationChange(trail, { location: 'OFFICE' }, '18:30')).toEqual({ trail, from: null, to: null });
+        expect(checkOutLocationChange(trail, null, '18:30').from).toBeNull();
+    });
+    it('adds a different location at the check-out time and reports the change', () => {
+        const r = checkOutLocationChange(trail, { location: 'HOME' }, '18:30');
+        expect(r.trail).toEqual([...trail, { location: 'HOME', at: '18:30' }]);
+        expect(r.from?.location).toBe('OFFICE');
+        expect(r.to?.location).toBe('HOME');
+        expect(checkOutLocationChange([{ at: '09:30', location: 'CLIENT', client: 'A' }], { location: 'CLIENT', client: 'B' }, '18:30').to).toEqual({ location: 'CLIENT', client: 'B' });
     });
 });
 

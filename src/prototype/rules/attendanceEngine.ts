@@ -229,6 +229,17 @@ export const deductionIfDisputed = (x: { days: number; from: string; fromLabel: 
     return `If a dispute fixes the record, ${back}.`;
 };
 
+/**
+ * PROTOTYPE-SETUP (Attendance module: check-out popup → Working from): the location picked at check-out. The current
+ * one (the last entry of the day's timeline) is the default; a different one is added to the timeline at the check-out
+ * time and reported as a change ("Location at check-out: changed from Office to WFH").
+ */
+export const checkOutLocationChange = <S extends { at: string; location: string; client?: string }>(trail: S[], picked: Omit<S, 'at'> | null | undefined, at: string) => {
+    const last = trail[trail.length - 1];
+    if (!picked || (last && last.location === picked.location && (last.client ?? '') === (picked.client ?? ''))) return { trail, from: null, to: null };
+    return { trail: [...trail, { ...picked, at } as S], from: last ?? null, to: picked };
+};
+
 /** How much a dispute moves the times, in minutes (a missing check-in or check-out on either side = Infinity). */
 export const disputeChangeMinutes = (from: Times, to: Times) => {
     if (!from.checkIn || !from.checkOut || !to.checkIn || !to.checkOut) return Infinity;

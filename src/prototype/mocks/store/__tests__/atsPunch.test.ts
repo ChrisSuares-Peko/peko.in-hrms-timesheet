@@ -57,6 +57,33 @@ describe('edited check-in', () => {
 });
 
 describe('check-out', () => {
+    it('defaults to the current location; a different one joins the timeline at the check-out time and the audit trail', () => {
+        const d = futureDay();
+        clock(d, '09:20');
+        clearRahul();
+        checkIn(M, rahul, { location: 'OFFICE' });
+        clock(d, '13:00');
+        expect(overviewOf(M, rahul).today.currentLocation).toEqual({ location: 'OFFICE' });
+        clock(d, '18:40');
+        checkOut(M, rahul, { location: 'HOME' });
+        const rec = recordOf(M, rahul, d)!;
+        expect(rec.locations).toEqual([
+            { at: '09:20', location: 'OFFICE' },
+            { at: '18:40', location: 'HOME' },
+        ]);
+        expect(rec.audit!.at(-1)).toMatchObject({ field: 'Location at check-out', before: 'Office', after: 'WFH', why: 'Changed from Office to WFH' });
+    });
+    it('keeping the current location changes nothing', () => {
+        const d = futureDay();
+        clock(d, '09:20');
+        clearRahul();
+        checkIn(M, rahul, { location: 'OFFICE' });
+        clock(d, '18:40');
+        checkOut(M, rahul, { location: 'OFFICE' });
+        const rec = recordOf(M, rahul, d)!;
+        expect(rec.locations).toHaveLength(1);
+        expect(rec.audit!.some(a => a.field === 'Location at check-out')).toBe(false);
+    });
     it('an edited check-out: after the check-in, not later than now; the recorded time is kept', () => {
         const d = futureDay();
         clock(d, '09:30');

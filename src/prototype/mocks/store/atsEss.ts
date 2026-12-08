@@ -71,10 +71,12 @@ import {
     REMEMBER_CHECK_OUT_NOTE,
     approverPersonId,
     shiftText,
+    locationText,
 } from '@src/prototype/rules/attendance';
 import {
     absToClock,
     checkInShiftDay,
+    checkOutLocationChange,
     disputeProblem,
     editedCheckInProblem,
     editedCheckOutProblem,
@@ -252,6 +254,7 @@ export const overviewOf = (mode: DataMode, e: MockEmployee): AtsOverview => {
             loggedMinutes: loggedOn(mode, e, t),
             ...(settings.mode === 'attendance' ? { workingFrom: workingFromOf(mode, e) } : {}),
             sessionDate: session,
+            ...(rec?.checkIn && !rec.checkOut ? { currentLocation: currentLocationOf(rec) } : {}),
             ...(canCheckIn ? nightNoteOf(mode, e, clockNow()) : {}),
             ...(open?.checkIn ? { forgotten: forgottenOf(mode, e, open) } : {}),
         },
@@ -326,12 +329,24 @@ const nightNoteOf = (mode: DataMode, e: MockEmployee, time: string) => {
 };
 
 /** The forgotten check-out banner: pre-filled with the shift end (editing on), else now; older than the window: now. */
+const currentLocationOf = (rec: AttendanceRecord) => {
+    const last = dayLocations(rec.locations, rec.checkIn).at(-1);
+    return last ? { location: last.location, ...(last.client ? { client: last.client } : {}) } : { location: 'OFFICE' };
+};
+
+/** A location's name from the company's work locations ("Client site (Brightline)"). */
+const locationName = (mode: DataMode, x: { location: string; client?: string }) => {
+    const name = getSettings(mode).locations.find(l => l.id === x.location)?.name ?? locationText(x.location as WorkLocation);
+    return x.client ? `${name} (${x.client})` : name;
+};
+
 const forgottenOf = (mode: DataMode, e: MockEmployee, open: AttendanceRecord) => {
     const settings = getSettings(mode);
     const { shift } = scheduleOf(mode, e, open.date);
     const inWindow = withinWindow(open.date, today(), settings.attWindowDays);
     const f = forgottenCheckOut({ shiftDay: open.date, shift, editOut: settings.punchEdit.out, inWindow });
-    return { date: open.date, checkIn: open.checkIn!, shiftText: shiftText(shift), prefill: f.prefill, note: f.note, inWindow };
+    const last = dayLocations(open.locations, open.checkIn).at(-1);
+    return { date: open.date, checkIn: open.checkIn!, shiftText: shiftText(shift), prefill: f.prefill, note: f.note, inWindow, ...(last ? { location: { location: last.location, ...(last.client ? { client: last.client } : {}) } } : {}) };
 };
 
 /** "{Name} marked their check-in for {date} as …" → level 1, level 2 (people) and Admin / HR, in-app only. */
@@ -442,7 +457,9 @@ export const setWorkingFrom = (mode: DataMode, e: MockEmployee, body: { location
  * (outEdited), with the audit trail and a note to the approvers and Admin / HR. A forgotten shift older than the "how
  * far back" window always records now.
  */
-const closeSession = (mode: DataMode, e: MockEmployee, rec: AttendanceRecord, body: { at?: string | null; date?: string | null } | undefined, why: string) => {
+type CheckOutBody = { at?: string | null; date?: string | null; location?: string | null; client?: string | null };
+
+const closeSession = (mode: DataMode, e: MockEmployee, rec: AttendanceRecord, body: CheckOutBody | undefined, why: string) => {
     const settings = getSettings(mode);
     const t = today();
     const now = clockNow();
@@ -469,19 +486,29 @@ const closeSession = (mode: DataMode, e: MockEmployee, rec: AttendanceRecord, bo
     const c = absToClock(outAbs);
     // Checking out ends a running break (a break that would end where it started is dropped).
     const breaks = c.days ? endRunningBreak(rec.breaks, '00:00') : endRunningBreak(rec.breaks, c.time);
+    // PROTOTYPE-SETUP (Attendance module): the location picked at check-out (default: the current one); a change is
+    // added to the day's timeline at the check-out time and to the audit trail.
+    const moved = checkOutLocationChange(dayLocations(rec.locations, rec.checkIn), body?.location ? locationOf(mode, body) : null, c.time);
+    const fromName = moved.from ? locationName(mode, moved.from) : '—';
+    const toName = moved.to ? locationName(mode, moved.to) : '';
     saveRecord(mode, {
         ...rec,
         checkOut: c.time,
         outDays: c.days,
         ...(edited ? { outEdited: now } : {}),
         breaks,
-        audit: [...(rec.audit ?? []), audit('Check-out', null, c.time, edited ? `Edited by the employee (checked out at ${displayTime(now)})` : why, e.fullName)],
+        ...(moved.to ? { locations: moved.trail } : {}),
+        audit: [
+            ...(rec.audit ?? []),
+            audit('Check-out', null, c.time, edited ? `Edited by the employee (checked out at ${displayTime(now)})` : why, e.fullName),
+            ...(moved.to ? [audit('Location at check-out', fromName, toName, `Changed from ${fromName} to ${toName}`, e.fullName)] : []),
+        ],
     });
     if (edited) notifyEdited(mode, e, 'check-out', rec.date, c.time, now);
     return overviewOf(mode, e);
 };
 
-export const checkOut = (mode: DataMode, e: MockEmployee, body?: { at?: string | null; date?: string | null }) => {
+export const checkOut = (mode: DataMode, e: MockEmployee, body?: CheckOutBody) => {
     const session = activeDayOf(mode, e);
     const rec = recordOf(mode, e, session);
     if (!rec?.checkIn) throw new RuleError("You haven't checked in today.");
@@ -494,7 +521,7 @@ export const checkOut = (mode: DataMode, e: MockEmployee, body?: { at?: string |
  * outDays = the days between (Friday closed on Monday = 3); PROTOTYPE-SETUP (Attendance module): or the date and time
  * they left, when HR allows editing the check-out.
  */
-export const checkOutPrevious = (mode: DataMode, e: MockEmployee, body?: { at?: string | null; date?: string | null }) => {
+export const checkOutPrevious = (mode: DataMode, e: MockEmployee, body?: CheckOutBody) => {
     const settings = getSettings(mode);
     if (!hasCheckIn(settings.mode) && !attendanceWasOn(settings)) throw new RuleError(checkInOffMessage(settings.mode));
     const session = activeDayOf(mode, e);

@@ -1090,7 +1090,10 @@ export interface AtsOverview {
          *  night's night shift. */
         nightNote?: string;
         /** An earlier shift never checked out: the check-out popup's banner, and the time it's pre-filled with. */
-        forgotten?: { date: string; checkIn: string; shiftText: string; prefill: { date: string; time: string } | null; note: string; inWindow: boolean };
+        forgotten?: { date: string; checkIn: string; shiftText: string; prefill: { date: string; time: string } | null; note: string; inWindow: boolean; location?: { location: string; client?: string } };
+        /** PROTOTYPE-SETUP (Attendance module): where the employee is now (the last entry of the session's location
+         *  timeline) — the check-out popup's default. */
+        currentLocation?: { location: string; client?: string };
     };
     /** PROTOTYPE-SETUP (Attendance module): what the check-in / check-out popup may do. */
     punch: {

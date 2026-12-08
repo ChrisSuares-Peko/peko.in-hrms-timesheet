@@ -162,7 +162,7 @@ export const getMyAttendanceExport = (s: AtsScope, params: { kind: AttendanceExp
 /** PROTOTYPE-SETUP (Attendance module): `at` = an edited time (when HR allows it), `location` / `client` = working from. */
 export const checkIn = (s: AtsScope, body?: { at?: string; location?: string; client?: string }) => call<AtsOverview>(s, 'post', 'check-in', { body: body ?? {} });
 /** `at` + `date` = the time and date they left (when HR allows editing the check-out). */
-export const checkOut = (s: AtsScope, body?: { at?: string; date?: string }) => call<AtsOverview>(s, 'post', 'check-out', { body: body ?? {} });
+export const checkOut = (s: AtsScope, body?: { at?: string; date?: string; location?: string; client?: string }) => call<AtsOverview>(s, 'post', 'check-out', { body: body ?? {} });
 
 export const getAttendanceMonth = (s: AtsScope, month: string) =>
     call<AttendanceMonthView>(s, 'get', 'attendance', { params: { month } });
@@ -178,7 +178,7 @@ export const editCorrection = (s: AtsScope, id: string, body: { checkIn: string 
 export const resubmitCorrection = (s: AtsScope, id: string, body: { checkIn: string | null; checkOut: string | null; outDays: number; reason: string }) =>
     call<CorrectionWithStatus[]>(s, 'post', `corrections/${id}/resubmit`, { body });
 // PROTOTYPE-SETUP (HR rules, Slice 1): no automatic check-out — check out of an earlier day still open; breaks.
-export const checkOutPrevious = (s: AtsScope, body?: { at?: string; date?: string }) => call<AtsOverview>(s, 'post', 'check-out/previous', { body: body ?? {} });
+export const checkOutPrevious = (s: AtsScope, body?: { at?: string; date?: string; location?: string; client?: string }) => call<AtsOverview>(s, 'post', 'check-out/previous', { body: body ?? {} });
 /** PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — "Working from". */
 export const setWorkingFrom = (s: AtsScope, body: { location: WorkLocation; client?: string }) => call<AtsOverview>(s, 'put', 'working-from', { body });
 export const startBreak = (s: AtsScope) => call<AtsOverview>(s, 'post', 'breaks/start');
