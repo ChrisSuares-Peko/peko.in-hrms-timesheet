@@ -478,6 +478,8 @@ export interface AttendanceRecord {
     source: 'ess' | 'manual' | 'correction' | 'upload';
     /** PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — where they worked from, as it changed. */
     locations?: LocationStamp[];
+    /** PROTOTYPE-SETUP (Attendance module): the location picked at check-out (older records: the last timeline entry). */
+    outLocation?: { location: WorkLocation; client?: string };
 }
 
 /** PROTOTYPE-SETUP (Attendance module): one line of a day's audit trail. */
@@ -537,6 +539,9 @@ export interface AttendanceDay {
     /** PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — the day's location timeline (default Office). */
     locations?: LocationStamp[];
     /** PROTOTYPE-SETUP (Final batch, Slice 5): leave deducted for a late check-in (see docs/api/leave-policy.md). */
+    /** PROTOTYPE-SETUP (Attendance module): "Office" / "Client site · Acme Retail" at check-in and at check-out. */
+    inLocationText?: string;
+    outLocationText?: string;
     lateDeduction?: Pick<LateDeduction, 'days' | 'from' | 'fromLabel' | 'state' | 'reversedOn'>;
     /** PROTOTYPE-SETUP (Attendance module): every attendance deduction on the day (the side panel lists each). */
     deductions?: DayDeduction[];

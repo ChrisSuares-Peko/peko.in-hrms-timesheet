@@ -12,7 +12,10 @@ import {
     allocateAttDeductions,
     autoCheckOutAbs,
     autoCheckOutDue,
+    checkInLocationOf,
     checkInShiftDay,
+    checkOutLocationOf,
+    placeText,
     checkOutLocationChange,
     dayDisputeBlock,
     deductionIfDisputed,
@@ -273,6 +276,29 @@ describe('disputes', () => {
         expect(deductionIfDisputed({ days: 0.5, from: 'ANNUAL', fromLabel: 'Annual leave', state: 'deducted' })).toBe('If a dispute fixes the record, 0.5 day goes back to Annual leave.');
         expect(deductionIfDisputed({ days: 1, from: 'LOP', fromLabel: 'Loss of pay', state: 'deducted' })).toMatch(/loss of pay is removed/);
         expect(deductionIfDisputed({ days: 1, from: 'LOP', fromLabel: 'Loss of pay', state: 'reversed', reversedOn: '2026-12-09' })).toMatch(/Given back on 2026-12-09/);
+    });
+});
+
+describe('check-in and check-out locations', () => {
+    const name = (id: string) => ({ OFFICE: 'Office', HOME: 'WFH', CLIENT: 'Client site' })[id] ?? id;
+    const trail = [
+        { at: '09:30', location: 'OFFICE' },
+        { at: '14:00', location: 'CLIENT', client: 'Acme Retail' },
+    ];
+    it('check-in = the first timeline entry (Office when nothing was recorded); none before check-in', () => {
+        expect(checkInLocationOf({ checkIn: '09:30', locations: trail })).toEqual({ location: 'OFFICE' });
+        expect(checkInLocationOf({ checkIn: '09:30' })).toEqual({ location: 'OFFICE' });
+        expect(checkInLocationOf({ checkIn: null, locations: trail })).toBeNull();
+    });
+    it('check-out = the saved one, else (old records) the last timeline entry; none while checked in', () => {
+        expect(checkOutLocationOf({ checkIn: '09:30', checkOut: '18:30', outLocation: { location: 'HOME' }, locations: trail })).toEqual({ location: 'HOME' });
+        expect(checkOutLocationOf({ checkIn: '09:30', checkOut: '18:30', locations: trail })).toEqual({ location: 'CLIENT', client: 'Acme Retail' });
+        expect(checkOutLocationOf({ checkIn: '09:30', checkOut: null, locations: trail })).toBeNull();
+    });
+    it('reads "Office" / "Client site · Acme Retail"', () => {
+        expect(placeText({ location: 'OFFICE' }, name)).toBe('Office');
+        expect(placeText({ location: 'CLIENT', client: 'Acme Retail' }, name)).toBe('Client site · Acme Retail');
+        expect(placeText(null, name)).toBe('');
     });
 });
 

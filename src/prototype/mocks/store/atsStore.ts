@@ -59,7 +59,7 @@ import {
     type RouteContext,
     stepName,
 } from '@src/prototype/rules/attendance';
-import { type ShiftEntry, activeSessionDay, disputeProblem, isMissingCheckOut, scheduleOn } from '@src/prototype/rules/attendanceEngine';
+import { type ShiftEntry, activeSessionDay, checkInLocationOf, checkOutLocationOf, disputeProblem, isMissingCheckOut, placeText, scheduleOn } from '@src/prototype/rules/attendanceEngine';
 import {
     DEFAULT_ATT_WINDOW_DAYS,
     DEFAULT_AUTO_OUT,
@@ -97,6 +97,10 @@ import { todayIso } from '../data/time-calendar';
 import type { DataMode } from '../envelope';
 
 // ---- collections --------------------------------------------------------------------------------------
+
+/** PROTOTYPE-SETUP (Attendance module): a work location's name from settings (Office, WFH, Client site, HR's own). */
+const placeName = (settings: { locations: { id: string; name: string }[] }) => (id: string) =>
+    settings.locations.find(l => l.id === id)?.name ?? ({ OFFICE: 'Office', HOME: 'WFH', CLIENT: 'Client site' } as Record<string, string>)[id] ?? id;
 
 export const atsSettings = createCollection<AtsSettings>('ats-settings', () => ({
     ...DEFAULT_SETTINGS,
@@ -695,6 +699,9 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
         // PROTOTYPE-SETUP (Final batch, Slice 2): Attendance only mode — where they worked from (default Office).
         // PROTOTYPE-SETUP (Attendance module): and in every mode when the check-in recorded one (the check-in popup).
         ...(d.checkIn && (settings.mode === 'attendance' || rec?.locations?.length) ? { locations: dayLocations(rec?.locations, d.checkIn) } : {}),
+        // PROTOTYPE-SETUP (Attendance module): the check-in and check-out locations (older records: the timeline).
+        ...(rec?.checkIn ? { inLocationText: placeText(checkInLocationOf(rec), placeName(settings)) } : {}),
+        ...(rec?.checkIn && rec.checkOut ? { outLocationText: placeText(checkOutLocationOf(rec), placeName(settings)) } : {}),
         // PROTOTYPE-SETUP (HR rules, Slice 1): overtime counts to the check-in day, once checked out.
         overtimeMinutes:
             date < t || (date === t && d.checkOut)

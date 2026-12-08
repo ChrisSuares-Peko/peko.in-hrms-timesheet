@@ -7,7 +7,7 @@ import { addDays } from '@src/prototype/rules/attendance';
 import { findEmployee } from '../../data/employees';
 import { checkIn, checkOut, checkOutPrevious, overviewOf } from '../atsEss';
 import { notesFor } from '../atsInbox';
-import { atsAttendance, atsWorkSchedule, publicHolidayOn, recordOf, saveRecord } from '../atsStore';
+import { atsAttendance, atsWorkSchedule, attendanceDay, publicHolidayOn, recordOf, saveRecord } from '../atsStore';
 import { updateSettings } from '../atsTeam';
 import { resetAllCollections } from '../persistentStore';
 
@@ -72,6 +72,22 @@ describe('check-out', () => {
             { at: '18:40', location: 'HOME' },
         ]);
         expect(rec.audit!.at(-1)).toMatchObject({ field: 'Location at check-out', before: 'Office', after: 'WFH', why: 'Changed from Office to WFH' });
+        expect(rec.outLocation).toEqual({ location: 'HOME' });
+        expect(attendanceDay(M, rahul, d)).toMatchObject({ inLocationText: 'Office', outLocationText: 'WFH' });
+    });
+    it('a client site keeps its name; an old record without a check-out location reads the last timeline entry', () => {
+        const d = futureDay();
+        clock(d, '09:20');
+        clearRahul();
+        checkIn(M, rahul, { location: 'CLIENT', client: 'Acme Retail' });
+        clock(d, '18:40');
+        expect(() => checkOut(M, rahul, { location: 'CLIENT' })).toThrow('Add the name for Client site.');
+        checkOut(M, rahul, { location: 'CLIENT', client: 'Acme Retail' });
+        expect(attendanceDay(M, rahul, d)).toMatchObject({ inLocationText: 'Client site · Acme Retail', outLocationText: 'Client site · Acme Retail' });
+        const old = { ...recordOf(M, rahul, d)! };
+        delete old.outLocation;
+        saveRecord(M, { ...old, locations: [...(old.locations ?? []), { at: '15:00', location: 'HOME' }] });
+        expect(attendanceDay(M, rahul, d).outLocationText).toBe('WFH');
     });
     it('keeping the current location changes nothing', () => {
         const d = futureDay();

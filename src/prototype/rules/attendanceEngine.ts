@@ -240,6 +240,30 @@ export const checkOutLocationChange = <S extends { at: string; location: string;
     return { trail: [...trail, { ...picked, at } as S], from: last ?? null, to: picked };
 };
 
+type Place = { location: string; client?: string };
+
+/** The check-in location: the first entry of the day's timeline (null before check-in). */
+export const checkInLocationOf = (rec: { checkIn: string | null; locations?: (Place & { at: string })[] }): Place | null => {
+    if (!rec.checkIn) return null;
+    const first = rec.locations?.[0];
+    return first ? { location: first.location, ...(first.client ? { client: first.client } : {}) } : { location: 'OFFICE' };
+};
+
+/**
+ * The check-out location: the one saved at check-out (outLocation), or — for records from before it was saved — the
+ * last entry of the day's timeline. Null until checked out.
+ */
+export const checkOutLocationOf = (rec: { checkIn: string | null; checkOut: string | null; outLocation?: Place | null; locations?: (Place & { at: string })[] }): Place | null => {
+    if (!rec.checkOut) return null;
+    if (rec.outLocation) return { location: rec.outLocation.location, ...(rec.outLocation.client ? { client: rec.outLocation.client } : {}) };
+    const last = rec.locations?.[rec.locations.length - 1];
+    if (last) return { location: last.location, ...(last.client ? { client: last.client } : {}) };
+    return rec.checkIn ? { location: 'OFFICE' } : null;
+};
+
+/** "Office" / "Client site · Acme Retail" (names from the company's work locations). */
+export const placeText = (p: Place | null | undefined, nameOf: (id: string) => string) => (p ? `${nameOf(p.location)}${p.client ? ` · ${p.client}` : ''}` : '');
+
 /** How much a dispute moves the times, in minutes (a missing check-in or check-out on either side = Infinity). */
 export const disputeChangeMinutes = (from: Times, to: Times) => {
     if (!from.checkIn || !from.checkOut || !to.checkIn || !to.checkOut) return Infinity;

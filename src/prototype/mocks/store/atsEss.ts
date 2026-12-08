@@ -498,6 +498,8 @@ const closeSession = (mode: DataMode, e: MockEmployee, rec: AttendanceRecord, bo
         ...(edited ? { outEdited: now } : {}),
         breaks,
         ...(moved.to ? { locations: moved.trail } : {}),
+        // The check-out location: the one picked, else where they were.
+        outLocation: (body?.location ? locationOf(mode, body) : currentLocationOf(rec)) as NonNullable<AttendanceRecord['outLocation']>,
         audit: [
             ...(rec.audit ?? []),
             audit('Check-out', null, c.time, edited ? `Edited by the employee (checked out at ${displayTime(now)})` : why, e.fullName),
