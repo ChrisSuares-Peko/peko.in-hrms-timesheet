@@ -22,14 +22,19 @@ The employee’s home page: profile, today’s attendance, today’s timesheet, 
 - Check in / Check out open a confirmation popup (see “Check-in / check-out popup” below). Breaks don’t have a popup.
 - Previous shift still open (forgot to check out): the card shows a warning and row 3 becomes “Check out from {date}”, which opens the check-out popup for that shift. Check in is disabled until it’s closed. A night shift that started last night is not “previous”: it’s the current session (see the Attendance engine).
 
-**Check-in / check-out popup**
+**Check-in / check-out popup (design)**
 
-- Shows the current time large, the date, and (check-out) the shift line “{Day, date} shift · {shift}” plus “Checked in at {time}”.
-- Buttons: Edit time (left) · Cancel · Check in / Check out (primary). Edit time is shown only when HR allows editing for that action (separate settings for check-in and check-out, see Payroll settings → Attendance).
-- Check-in popup also has “Working from”: the work locations from settings (default Office, WFH, Client site); Office is selected by default. A location marked “Ask for a name” (Client site) needs the name before check-in.
+- One popup for both, in this order: (1) a banner only for a forgotten check-out; (2) a hero card: label “Checking in at” / “Checking out at”, the current time large (36px, tabular numbers), the date under it, and an “Edit time” text link under that (only when HR allows editing for that action). Check-in hero is light green; check-out hero is neutral grey. (3) A facts strip: Shift ({Day, date} · {shift}) and, for check-out, Checked in ({time}, {date if not today}) and Time at work (updates with the chosen time). (4) “Working from” option cards.
+- Working from: one card per active work location from settings (Office, WFH, Client site, plus any HR added), each with an icon, in a grid (3 across on desktop, wraps on phone, min 44px tall). Selected = red border, red-soft fill. A location marked “Ask for a name” shows a name field under the cards and is required.
+- Check-in: Office is selected by default. Check-out: the location the employee is currently on (last entry of the day’s location timeline) is selected by default. If they pick a different one at check-out it’s added to the day’s location timeline at the check-out time and written to the audit trail (“Location at check-out: changed from Office to WFH”).
+- Edit time: the hero swaps to Date (check-out only, from the shift day to today, when more than one date is possible) and Time fields, with “Recorded time: {now}. Your approvers and Admin / HR see both times.” and a “Use the current time” link to go back. The primary button then reads “Check in at {time}” / “Check out at {time}”.
+- Footer: Cancel · Check in / Check out (primary). Validation messages sit above the footer.
+
+**Check-in / check-out rules**
+
 - Edit time (check-in): the time can’t be later than now, so only an earlier time is possible. Edit time (check-out): pick the check-out date (from the shift day to today) and time; must be after the check-in, after any break start, and not later than now.
-- A night-shift check-in between midnight and the shift end counts toward the shift that started the night before; the popup says “This counts toward your shift that started {date} at {time}.” before confirming.
-- Forgotten check-out (an earlier shift): the popup opens with a banner. With check-out editing on, Edit time is pre-filled with the shift end on the day it ends; with editing off it records now and tells the employee to raise a dispute; if the shift is older than the “how far back” window, it records now and says the day can’t be disputed (contact HR).
+- A night-shift check-in between midnight and the shift end counts toward the shift that started the night before; a blue note says “This counts toward your shift that started {date} at {time}.”.
+- Forgotten check-out (an earlier shift): the banner explains. With check-out editing on, Edit time is pre-filled with the shift end on the day it ends; with editing off it records now and tells the employee to raise a dispute; if the shift is older than the “how far back” window, it records now and says the day can’t be disputed (contact HR).
 - An edited time is saved with the recorded time next to it (inEdited / outEdited), written to the audit trail, and an in-app notification goes to the attendance approvers (Level 1 and 2) and Admin / HR: “{Name} marked their check-in for {date} as 9:00 AM, but checked in at 10:00 AM.” No approval is needed.
 
 **Last 10 working days table**
@@ -56,7 +61,9 @@ The employee’s attendance: today, the month, notes, disputes and the full list
 **Calendar and table**
 
 - Calendar cells show the day status chip: Present, Late, Left early, Half day, Absent, On leave, Holiday, Weekly off, Worked on weekly off / holiday, Missing (check-out), Yet to check in. Click a day for its details.
-- My attendance table: every day of the month with shift, check-in, check-out (“(auto)” after an automatic check-out, “Missing” when not checked out), breaks, hours, location, status, and a Dispute action. Edited times show “Edited · checked in at …” under the time.
+- My attendance table: every day of the month with shift, check-in, check-out (“(auto)” after an automatic check-out, “Missing” when not checked out), breaks, hours, location, status, and an Action column with a “Raise a dispute” button (disabled with a tooltip outside the “how far back” window; not shown on full-day leave). Edited times show “Edited · checked in at …” under the time.
+- Day details side panel: clicking a day in the calendar and clicking a row in My attendance open the same right-side panel (440px, full height, scrim behind; Escape or the scrim closes it). Header: “Attendance” and the date. Body: status chip + shift (or holiday / weekly off name); three tiles Check in · Check out · Time at work (amber when late / left early / missing, with “Checked out automatically” and the edited note under the time); then Breaks, Location timeline, Overtime and Leave rows; each deduction for the day as an amber note with the reason and what happens if disputed; an open dispute shows its status.
+- Side panel footer: Cancel · Raise a dispute (primary). When a dispute can’t be raised, the button is disabled and a line above the footer says why (on leave, future day, still checked in, today, outside the window, payroll processed). When a dispute is already open, only Cancel shows (edit it from My disputes). Raise a dispute opens the dispute popup with the date filled in.
 - No Dispute on full-day leave days (day details say “On leave. No dispute needed.”). Weekly offs and holidays can be disputed (people can work on them).
 
 **Disputes**
@@ -92,14 +99,19 @@ Who is in today, at a glance, for the manager’s team.
 
 ### ESS → My team → Team attendance
 
-The team’s month at a glance and the manager’s attendance download.
+The team’s month at a glance and the manager’s attendance download. Same component and views as Payroll → Attendance → Monthly summary, limited to the manager’s team.
 
-**Month grid**
+**Views**
+
+- Bar: month navigation (“Month to date” chip for the current month), Legend tooltip (calendar view), Calendar / Table switch (remembered per browser, default Calendar), and “Download attendance report”. No department filter (it’s the manager’s team).
+- Table view: the same columns as HR’s monthly summary (Working days · Present · Late · Left early · Missing check-out · Auto check-outs · Half days · Absent · On leave · Holidays · Worked on off days · Leave deducted · LOP days · Payable days). A row opens that person’s month.
+
+**Calendar (month grid)**
 
 - One row per team member, one cell per day, with month navigation. Codes: P present · L late · E left early · M missing check-out · ½ half day · A absent · Lv leave · H holiday · W worked on an off day · “·” not on ESS. A dot under the code = checked out automatically; the hover text also says when a time was edited. Totals at the end of each row: Late · Early · Missing.
 - Click a cell for that day (record, breaks, disputes).
 
-**Download report**
+**Download attendance report**
 
 - Popup: Daily records or Monthly summary; This month / Last month / Custom range; Employees: Whole team / One employee (pick one) / Choose employees (tick several, search, select all). Excel, CSV fallback. The daily file includes “Edited by employee”; the summary file includes Left early, Missing check-out, Auto check-outs, Leave deducted and loss-of-pay columns.
 
@@ -150,7 +162,7 @@ HR’s attendance service: daily log, monthly summary, holidays, shift schedule,
 
 **Page**
 
-- Tabs: Daily log · Monthly summary · Holidays · Shift schedule · Requests (n). Top right: Download and Bulk attendance upload.
+- Tabs: Daily log · Monthly summary · Holidays · Shift schedule · Requests (n). Top right: Download attendance report and Bulk attendance upload.
 - HR can’t mark or edit attendance directly. They approve / reject / ask for an update on disputes. The only exception is the bulk upload, and every row it adds or replaces is logged in the audit trail with the file name.
 - When attendance is switched off, the Payroll dashboard tile stays (“Off · earlier records and disputes”) so HR can still review, approve and download earlier days.
 
@@ -166,7 +178,7 @@ Everyone’s attendance for one day.
 
 **Page**
 
-- Date navigation, department filter, search, and status filters with counts: All · Present · Late · Half day · Absent · On leave · Yet to check in · Left early · Missing check-out · Auto checked out.
+- Date navigation, department filter, search, and a Status dropdown with multiple select: a button “Status: All (n)” / “Status: Late, Absent” / “Status: 3 selected” opens a list of checkboxes with counts: All · Present · Late · Half day · Absent · On leave · Yet to check in · Left early · Missing check-out · Auto checked out, with Clear and Done. Nothing ticked = everyone. Picked statuses also show as removable chips next to the dropdown, with “{n} of {total} employees”. A person matches if they match any ticked status.
 - Table: Employee · Shift · Check-in · Check-out · Breaks · Hours · Location · Status · View. Edited times show “Edited · checked in at …” under the time; an open earlier session shows “Missing”. Only people employed on that date are listed.
 - View opens the day record: times, breaks, locations, disputes and the full audit trail (edits, approvals, uploads, location changes, automatic check-outs).
 
@@ -228,10 +240,6 @@ Every attendance setting, in one tab.
 - Switching off takes effect from the next day (stored as attOffFrom; “Turns off from {date}. Until then everything works as normal. Switch it back on to cancel.”). From that day employees can’t check in, and nobody is marked absent or deducted for days while it’s off. Earlier days keep working: HR can review, approve and download them; pending disputes stay approvable.
 - Switching on starts tracking from that day; periods when it was off (attOffRanges) are never marked absent.
 
-**Work days and shifts**
-
-- Information only: work days, weekly offs and shift timings come from the payroll cycle settings; shift changes apply from their date; public holidays come from Leave → Public holidays.
-
 **Working day rules**
 
 - Grace period after shift start (default 15 min) and Half day if time at work is under (default 4.5 h). Hours worked = check-out − check-in (breaks are not taken out). The half-day limit and overtime use hours worked.
@@ -240,7 +248,9 @@ Every attendance setting, in one tab.
 **Attendance deductions**
 
 - Rows: Late check-in · Early check-out · Half day · Absent. Each: On/off, When (late and early: “Every N … in a month”; half day and absent: each one), Deduct (days), Take as (Leave / Loss of pay). Defaults: late on, every 1, 0.5, leave · early off, every 1, 0.5, leave, early grace 15 min · half day on, 0.5, loss of pay · absent on, 1, loss of pay.
-- Shared: Leave is deducted from {first} then {second}; When that leave runs out: Loss of pay / Negative balance (on the first type); More than one on the same day: Only the larger one (default) / All of them.
+- Order of leave deductions: a numbered list of leave types (default 1 Annual, 2 Casual). Each row has ↑ / ↓ to reorder and Remove (at least one stays); “+ Add a leave type” adds any leave type not in the list. A deduction taken as leave comes from the first type in the list with enough balance, then the next.
+- When that leave runs out: Loss of pay / Negative balance (on the first type in the list). More than one on the same day: Only the larger one (default) / All of them.
+- There is no “Work days and shifts” card: work days, weekly offs and shift timings come from the payroll cycle settings (mentioned in the Working day rules tooltip).
 
 **Work locations**
 
@@ -298,7 +308,7 @@ Overtime on/off, rules and approvers.
 - Night shifts: an end time at or before the start time ends the next day. The shift belongs to the date it starts (a 6 PM Friday shift is Friday; the weekly off runs from the end of the last shift to the start of the next). Times after midnight belong to the same session. A check-in between midnight and the shift end, with no session last night (and last night not off / on leave), counts toward last night’s shift and is late from its start.
 - Sessions: one per day. Auto check-out off: a session stays open until check-out and blocks the next check-in. Auto check-out on: closed at the set time after the shift ends (auto flag, no overtime suggestion). A past day still open shows “Missing check-out” and counts 0 hours until fixed.
 - Effective dating: rule changes (grace, half-day, deductions, deduct-from order) apply from the next working day; shift changes from their date; attendance on/off as dated periods. Never recalculate days before a change.
-- Deductions: events per day (late, early, half, absent) → counted per month (“every N”) → same-day rule (larger only / all) → taken as leave (in the set order; when it runs out: loss of pay or negative balance on the first type) or loss of pay. A day in the previous leave year comes off (and is given back to) that year’s balance. Reversal is automatic: when a dispute or leave changes the day, the deduction disappears. Days before tracking started / before joining / while attendance was off never deduct.
+- Deductions: events per day (late, early, half, absent) → counted per month (“every N”) → same-day rule (larger only / all) → taken as leave (from the first leave type in the HR-set order with enough balance, any number of types; when it runs out: loss of pay or negative balance on the first type) or loss of pay. A day in the previous leave year comes off (and is given back to) that year’s balance. Reversal is automatic: when a dispute or leave changes the day, the deduction disappears. Days before tracking started / before joining / while attendance was off never deduct.
 - Edits and disputes: edited times keep the recorded time (inEdited / outEdited) and notify approvers + HR in-app. Disputes: one open per day, editable until final approval (old request deleted, approvals restart at Level 1), limited to the “how far back” window, not on full-day leave days; weekly offs and holidays allowed.
 - Audit trail per day: every change with who, when, before / after and why: check-in/out edits, disputes and approvals, bulk upload rows (file name), location changes, automatic check-outs. Settings have their own change log.
 - Background jobs (server, every few minutes): auto check-out; missing check-out reminder 1 hour after the shift ends (email + in-app, once per shift); deduction notification (in-app only, once per deduction); switch attendance off on its scheduled date.
