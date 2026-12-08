@@ -1,7 +1,8 @@
 // PROTOTYPE-SETUP (Attendance module): Payroll → Attendance tabs (HR / Admin), read-only — HR changes attendance only
 // through disputes (Requests) and the bulk upload.
-//   DailyLog ......... date navigation, department, search, status filters with counts (All · Present · Late · Half day ·
-//                      Absent · On leave · Yet to check in · Left early · Missing check-out · Auto checked out); Employee ·
+//   DailyLog ......... date navigation, department, search, a multi-select Status dropdown with counts (Present · Late ·
+//                      Half day · Absent · On leave · Yet to check in · Left early · Missing check-out · Auto checked out;
+//                      nothing ticked = everyone; a person matches any ticked status) and chips; Employee ·
 //                      Shift · Check-in · Check-out · Breaks · Hours · Location · Status · View
 //   MonthlySummary ... Calendar / Table (remembered), month navigation ("Month to date"), department. Calendar: the month
 //                      grid (codes, auto dot, edited hover, Late · Early · Missing). Table: Employee · Shift · Working days
@@ -15,9 +16,11 @@ import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Button, DatePicker, Empty, Flex, Input, Modal, Segmented, Select, Skeleton, Table, Tooltip, Typography } from 'antd';
 import dayjs from 'dayjs';
 
+import MultiSelect from '@src/components/peko/MultiSelect';
 import StatusTag from '@src/components/peko/StatusTag';
 import { DAY_STATUS_LABEL, addMonths } from '@src/prototype/rules/attendance';
 import { editedNote } from '@src/prototype/rules/attendanceEngine';
+import { matchesAny } from '@src/prototype/rules/multiSelect';
 
 import { getAdminAttendanceDay, getAdminAttendanceMonth, getAdminDayRecord, getWorkSchedule } from '../../api';
 import { DAY_STATUS_COLOR, displayTime, displayTimeOn, formatDuration } from '../../components/format';
@@ -26,8 +29,7 @@ import { usePayrollScope } from '../usePayrollAts';
 
 const { Text } = Typography;
 
-const FILTER_LABEL: Record<AdminDayFilter, string> = {
-    all: 'All',
+const FILTER_LABEL: Record<Exclude<AdminDayFilter, 'all'>, string> = {
     present: 'Present',
     late: 'Late',
     half: 'Half day',
@@ -132,7 +134,7 @@ export const DailyLog = ({ reloadKey }: { reloadKey: number }) => {
     const scope = usePayrollScope();
     const [date, setDate] = useState(dayjs().format('YYYY-MM-DD'));
     const [dept, setDept] = useState<string>('');
-    const [filter, setFilter] = useState<AdminDayFilter>('all');
+    const [picked, setPicked] = useState<string[]>([]);
     const [search, setSearch] = useState('');
     const [view, setView] = useState<AdminAttendanceDay | null>(null);
     const [open, setOpen] = useState<{ employeeId: number; date: string } | null>(null);
@@ -141,7 +143,7 @@ export const DailyLog = ({ reloadKey }: { reloadKey: number }) => {
         getAdminAttendanceDay(scope, date, dept || undefined).then(res => res && setView(res));
     }, [scope, date, dept, reloadKey]);
     const q = search.trim().toLowerCase();
-    const rows = (view?.rows ?? []).filter(r => (filter === 'all' || r.filters.includes(filter)) && (!q || `${r.employee.name} ${r.employee.employeeId}`.toLowerCase().includes(q)));
+    const rows = (view?.rows ?? []).filter(r => matchesAny(picked, r.filters) && (!q || `${r.employee.name} ${r.employee.employeeId}`.toLowerCase().includes(q)));
     return (
         <Flex vertical gap={12} data-daily-log>
             <Flex gap={8} align="center" wrap="wrap">
@@ -151,13 +153,22 @@ export const DailyLog = ({ reloadKey }: { reloadKey: number }) => {
                 <Select value={dept} onChange={setDept} options={[{ value: '', label: 'All departments' }, ...(view?.departments ?? []).map(x => ({ value: x, label: x }))]} className="!w-[180px]" aria-label="Department" />
                 <Input.Search value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name or ID" allowClear className="!w-[220px]" aria-label="Search" />
             </Flex>
-            <Flex gap={6} wrap="wrap" data-day-filters>
-                {(Object.keys(FILTER_LABEL) as AdminDayFilter[]).map(f => (
-                    <Button key={f} size="small" type={filter === f ? 'primary' : 'default'} onClick={() => setFilter(f)}>
-                        {FILTER_LABEL[f]} ({view?.counts[f] ?? 0})
-                    </Button>
-                ))}
-            </Flex>
+            <div data-day-filters>
+                <MultiSelect
+                    label="Status"
+                    total={view?.counts.all ?? 0}
+                    value={picked}
+                    onChange={setPicked}
+                    options={(Object.keys(FILTER_LABEL) as (keyof typeof FILTER_LABEL)[]).map(f => ({ key: f, label: FILTER_LABEL[f], count: view?.counts[f] ?? 0 }))}
+                    extra={
+                        picked.length > 0 && view ? (
+                            <Text type="secondary" className="text-xs">
+                                {rows.length} of {view.rows.length} employees
+                            </Text>
+                        ) : null
+                    }
+                />
+            </div>
             <Table
                 rowKey={r => r.employee.id}
                 size="small"
