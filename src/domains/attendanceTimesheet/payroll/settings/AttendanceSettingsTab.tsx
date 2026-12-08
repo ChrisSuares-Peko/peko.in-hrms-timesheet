@@ -1,6 +1,6 @@
 // PROTOTYPE-SETUP (Attendance module): Payroll settings → Attendance. Every attendance setting, in one tab:
-//   Attendance on / off (off from the next day; on from today) · Work days and shifts (information) · Working day
-//   rules (from the next working day, with the "Rule changes apply from" banner) · Attendance deductions · Work
+//   Attendance on / off (off from the next day; on from today) · Working day rules (work days and shifts come from the
+//   payroll cycle settings, in the tooltip) (from the next working day, with the "Rule changes apply from" banner) · Attendance deductions · Work
 //   locations · Editing check-in and check-out times · Auto check-out · How far back · Approvals (+ extra approval,
 //   email copies) · Settings change log. Saved with PUT settings (only this tab's fields).
 import { Alert, Button, Card, Checkbox, Flex, Input, InputNumber, Radio, Select, Switch, Table, TimePicker, Typography } from 'antd';
@@ -10,9 +10,9 @@ import { useDevPage } from '@src/prototype/devNotes/devPage';
 import { addDays, displayTime } from '@src/prototype/rules/attendance';
 import { attendanceSwitchOn, attendanceWasOn, pendingRuleChange } from '@src/prototype/rules/attendanceSettings';
 
+import { LeaveOrderList } from './LeaveOrderList';
 import { type ApprovalDraft, ApprovalSetup, CardTitle, ModeLine, SettingsHeader, SettingsLoading, SettingsLogCard, SwitchCard, approvalBody, approvalDraftOf, useSettingsDraft } from './settingsUi';
 import type { AtsSettings, AttDeductionRule, AttDeductions, WorkLocationSetting } from '../../types';
-import { LateOrderField } from '../AtsSettingsTab';
 
 const { Text } = Typography;
 
@@ -109,14 +109,7 @@ const AttendanceSettingsTab = () => {
 
             {draft.attendanceOn && (
                 <>
-                    <Card size="small" title="Work days and shifts" data-work-days-info>
-                        <Text type="secondary" className="text-xs">
-                            Work days, weekly offs and shift timings come from the payroll cycle settings. A shift change applies from its date, so earlier days keep the shift they had.
-                            Public holidays come from Leave → Public holidays.
-                        </Text>
-                    </Card>
-
-                    <Card size="small" title={<CardTitle title="Working day rules" tip="Used for late marks, half days and overtime suggestions." />} data-working-day-rules>
+                    <Card size="small" title={<CardTitle title="Working day rules" tip="Used for late marks, half days and overtime suggestions. Work days, weekly offs and shift timings come from the payroll cycle settings (a shift change applies from its date); public holidays come from Leave → Public holidays." />} data-working-day-rules>
                         <Flex vertical gap={12}>
                             <Flex gap={24} wrap="wrap">
                                 <Flex vertical gap={4}>
@@ -242,10 +235,7 @@ const AttendanceSettingsTab = () => {
                                     <Text className="text-sm">min before the shift end</Text>
                                 </Flex>
                             )}
-                            <div>
-                                <Text className="text-[13px] font-medium">Leave is deducted from</Text>
-                                <LateOrderField value={draft.lateOrder} onChange={lateOrder => set({ lateOrder })} types={settings.leavePolicy.types} />
-                            </div>
+                            <LeaveOrderList value={draft.lateOrder} onChange={lateOrder => set({ lateOrder })} types={settings.leavePolicy.types} />
                             <Flex align="center" gap={8} wrap="wrap">
                                 <Text className="text-[13px] font-medium">When that leave runs out</Text>
                                 <Radio.Group
@@ -254,7 +244,7 @@ const AttendanceSettingsTab = () => {
                                     onChange={e => set(d => ({ ...d, attDeductions: { ...d.attDeductions, runOut: e.target.value } }))}
                                     options={[
                                         { value: 'lop', label: 'Loss of pay' },
-                                        { value: 'negative', label: 'Negative balance (on the first type)' },
+                                        { value: 'negative', label: 'Negative balance (on the first type in the list)' },
                                     ]}
                                     aria-label="When that leave runs out"
                                 />

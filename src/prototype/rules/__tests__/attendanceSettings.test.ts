@@ -6,6 +6,8 @@ import type { AtsSettings, RuleSnapshot, SettingsLogEntry } from '@src/domains/a
 import { DEFAULT_SETTINGS } from '../attendance';
 import {
     DEFAULT_ATT_DEDUCTIONS,
+    addToOrder,
+    addableToOrder,
     applyAttendanceOffJob,
     applyAttendanceSwitch,
     attTrackedOn,
@@ -14,8 +16,10 @@ import {
     locationsFrom,
     mergeLog,
     modeOf,
+    moveInOrder,
     nextWorkingDay,
     pendingRuleChange,
+    removeFromOrder,
     ruleSetOn,
     rulesOf,
     settingTab,
@@ -150,5 +154,24 @@ describe('settings change log', () => {
         expect(log).toHaveLength(0);
         log = mergeLog(mergeLog([], [e('1', '2026-12-07T10:00:05Z')]), [e('2', '2026-12-07T10:01:05Z')]);
         expect(log).toHaveLength(2);
+    });
+});
+
+describe('order of leave deductions', () => {
+    it('moves, removes (one always stays) and adds leave types', () => {
+        expect(moveInOrder(['A', 'B', 'C'], 2, -1)).toEqual(['A', 'C', 'B']);
+        expect(moveInOrder(['A', 'B'], 0, -1)).toEqual(['A', 'B']);
+        expect(moveInOrder(['A', 'B'], 1, 1)).toEqual(['A', 'B']);
+        expect(removeFromOrder(['A', 'B'], 0)).toEqual(['B']);
+        expect(removeFromOrder(['A'], 0)).toEqual(['A']);
+        expect(addToOrder(['A'], 'B')).toEqual(['A', 'B']);
+        expect(addToOrder(['A'], 'A')).toEqual(['A']);
+        const types = [
+            { id: 'A', active: true },
+            { id: 'B', active: true },
+            { id: 'C', active: false },
+            { id: 'M', active: true, kind: 'event' },
+        ];
+        expect(addableToOrder(['A'], types).map(t => t.id)).toEqual(['B']);
     });
 });

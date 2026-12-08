@@ -259,7 +259,7 @@ export const SETTING_LABEL: Record<string, string> = {
     'attDeductions.absent.as': 'Absent: taken as',
     'attDeductions.runOut': 'When the leave runs out',
     'attDeductions.sameDay': 'More than one on the same day',
-    'leavePolicy.lateOrder': 'Leave is deducted from',
+    'leavePolicy.lateOrder': 'Order of leave deductions',
     'punchEdit.in': 'Employees can edit the check-in time',
     'punchEdit.out': 'Employees can edit the check-out time',
     'autoOut.on': 'Auto check-out',
@@ -397,3 +397,22 @@ export const mergeLog = (log: SettingsLogEntry[], entries: SettingsLogEntry[], m
     });
     return out.slice(0, max);
 };
+
+// ---- order of leave deductions ----------------------------------------------------------------------------------
+
+/**
+ * PROTOTYPE-SETUP (Attendance module: Payroll settings → Attendance → Order of leave deductions): a numbered list of
+ * leave types. Move one up / down, remove one (at least one stays), add a type not in the list.
+ */
+export const moveInOrder = (order: string[], i: number, by: -1 | 1) => {
+    const j = i + by;
+    if (i < 0 || i >= order.length || j < 0 || j >= order.length) return order;
+    const next = [...order];
+    [next[i], next[j]] = [next[j], next[i]];
+    return next;
+};
+export const removeFromOrder = (order: string[], i: number) => (order.length <= 1 ? order : order.filter((_, k) => k !== i));
+export const addToOrder = (order: string[], id: string) => (!id || order.includes(id) ? order : [...order, id]);
+/** Leave types that can still be added (active, with a balance, not in the list). */
+export const addableToOrder = <T extends { id: string; active: boolean; kind?: string }>(order: string[], types: T[]) =>
+    types.filter(t => t.active && t.kind !== 'event' && !order.includes(t.id));
