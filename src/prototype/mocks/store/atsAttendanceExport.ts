@@ -17,7 +17,7 @@ import type { DataMode } from '../envelope';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 370;
 
-export const DAILY_COLUMNS = ['Employee ID', 'Employee', 'Date', 'Shift', 'Check-in', 'Edited by employee', 'Check-out', 'Breaks', 'Hours', 'Location', 'Status'];
+export const DAILY_COLUMNS = ['Employee ID', 'Employee', 'Date', 'Shift', 'Check-in', 'Check-in location', 'Edited by employee', 'Check-out', 'Check-out location', 'Breaks', 'Hours', 'Location', 'Status'];
 export const SUMMARY_COLUMNS = [
     'Employee ID',
     'Employee',
@@ -112,8 +112,10 @@ export const attendanceExport = (mode: DataMode, people: MockEmployee[], kind: A
                     d,
                     a.shiftText ?? '',
                     a.checkIn ? displayTime(a.checkIn) : '',
+                    a.inLocationText ?? '',
                     edited,
                     outText(a),
+                    a.outLocationText ?? '',
                     brk ? formatDuration(brk) : '',
                     a.checkOut ? formatDuration(a.minutesAtWork) : '',
                     (a.locations ?? []).map(l => `${locName(l.location)}${l.client ? ` (${l.client})` : ''}`).join(' → '),

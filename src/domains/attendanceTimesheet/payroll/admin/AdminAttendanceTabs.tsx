@@ -80,18 +80,20 @@ export const DayRecordModal = ({ target, onClose, load }: { target: { employeeId
                         </Text>
                     </Flex>
                     <div className="grid grid-cols-2 gap-2 text-sm">
-                        <span>
+                        <span data-record-in>
                             Check-in: {d.checkIn ? displayTime(d.checkIn) : '—'}
+                            {d.inLocationText ? ` · ${d.inLocationText}` : ''}
                             <Edited text={editedNote('in', d.inEdited)} />
                         </span>
-                        <span>
+                        <span data-record-out>
                             Check-out: {outText(d)}
+                            {d.outLocationText ? ` · ${d.outLocationText}` : ''}
                             <Edited text={editedNote('out', d.outEdited)} />
                         </span>
                         <span>Hours: {d.checkOut ? formatDuration(d.minutesAtWork) : '—'}</span>
                         <span>Breaks: {d.breaks.length ? d.breaks.map(b => `${displayTime(b.start)}–${b.end ? displayTime(b.end) : 'now'}`).join(', ') : '—'}</span>
                     </div>
-                    {rec.locations.length > 0 && <Text className="text-sm">Locations: {rec.locations.map(l => `${l.name}${l.client ? ` (${l.client})` : ''} from ${displayTime(l.at)}`).join(' → ')}</Text>}
+                    {rec.locations.length > 1 && <Text className="text-sm">Locations: {rec.locations.map(l => `${l.name}${l.client ? ` (${l.client})` : ''} from ${displayTime(l.at)}`).join(' → ')}</Text>}
                     {rec.disputes.length > 0 && (
                         <Flex vertical gap={4}>
                             <Text strong>Disputes</Text>

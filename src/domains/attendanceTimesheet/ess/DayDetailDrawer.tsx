@@ -2,8 +2,8 @@
 // row in My attendance open the same right-side panel (440px, full height, scrim; Escape or the scrim closes it).
 //   Header: "Attendance" and the date.
 //   Body: status chip + shift (or the holiday / weekly off name); three tiles Check in · Check out · Time at work (amber
-//   when late / left early / missing, with "Checked out automatically" and the edited note under the time); Breaks,
-//   Location timeline, Overtime and Leave rows; each deduction for the day as an amber note with the reason and what a
+//   when late / left early / missing, with "Checked out automatically" and the edited note under the time; the check-in
+//   and check-out locations under their tiles); Breaks, Location timeline (when there was more than one), Overtime and Leave rows; each deduction for the day as an amber note with the reason and what a
 //   dispute gives back; an open dispute shows its status.
 //   Footer: Cancel · Raise a dispute (primary). When a dispute can't be raised the button is disabled and a line above
 //   the footer says why (rules: dayDisputeBlock). With a dispute already open only Cancel shows (edit it from My
@@ -34,10 +34,15 @@ const STATE_COLOR: Record<string, string> = {
     cancelled: 'default',
 };
 
-const Tile = ({ label, value, warn, note }: { label: string; value: ReactNode; warn?: boolean; note?: ReactNode }) => (
+const Tile = ({ label, value, warn, note, place }: { label: string; value: ReactNode; warn?: boolean; note?: ReactNode; place?: string }) => (
     <div className={`flex min-w-0 flex-col gap-0.5 rounded-lg border border-solid px-3 py-2 ${warn ? 'border-[#FEDF89] bg-[#FFFAEB]' : 'border-[var(--peko-border)] bg-white'}`} data-tile={label}>
         <Text className="text-[11px] text-[var(--peko-muted)]">{label}</Text>
         <Text className={`text-[15px] font-semibold tabular-nums ${warn ? '!text-[var(--peko-warning-ink)]' : ''}`}>{value}</Text>
+        {place && (
+            <Text className="text-[11px] leading-tight text-[var(--peko-text-2)]" data-place>
+                {place}
+            </Text>
+        )}
         {note && <Text className="text-[11px] leading-tight text-[var(--peko-muted)]">{note}</Text>}
     </div>
 );
@@ -99,9 +104,10 @@ const DayDetailDrawer = ({ day, today, correction, onClose, onRequest }: DayDeta
 
                 {!future && !beforeJoining && (
                     <div className="grid grid-cols-3 gap-2" data-day-tiles>
-                        <Tile label="Check in" value={day.checkIn ? displayTime(day.checkIn) : '—'} warn={day.lateMinutes > 0} note={editedNote('in', day.inEdited) || (day.lateMinutes > 0 ? `Late by ${formatDuration(day.lateMinutes)}` : undefined)} />
+                        <Tile label="Check in" place={day.inLocationText} value={day.checkIn ? displayTime(day.checkIn) : '—'} warn={day.lateMinutes > 0} note={editedNote('in', day.inEdited) || (day.lateMinutes > 0 ? `Late by ${formatDuration(day.lateMinutes)}` : undefined)} />
                         <Tile
                             label="Check out"
+                            place={day.outLocationText}
                             value={outValue}
                             warn={missing || early}
                             note={[day.auto ? 'Checked out automatically' : '', editedNote('out', day.outEdited), early ? `Left ${formatDuration(day.earlyMinutes ?? 0)} early` : ''].filter(Boolean).join(' · ') || undefined}
@@ -122,7 +128,7 @@ const DayDetailDrawer = ({ day, today, correction, onClose, onRequest }: DayDeta
                                   ))
                                 : 'None'}
                         </Row>
-                        <Row label="Location">{day.locations?.length ? locationDetailText(day.locations) : '—'}</Row>
+                        {(day.locations?.length ?? 0) > 1 && <Row label="Location">{locationDetailText(day.locations!)}</Row>}
                         <Row label="Overtime">{day.overtimeMinutes > 0 ? formatDuration(day.overtimeMinutes) : '—'}</Row>
                         <Row label="Leave">{day.status === 'on-leave' || day.halfLeave ? day.label || 'On leave' : '—'}</Row>
                     </div>

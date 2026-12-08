@@ -133,10 +133,13 @@ const AttendanceSummary = ({ employeeId, initialMonth }: { employeeId: number; i
                         <span>Shift: {openDay.shiftText ?? '—'}</span>
                         <span>
                             Check-in: {openDay.checkIn ? displayTime(openDay.checkIn) : '—'}
+                            {/* PROTOTYPE-SETUP (Attendance module): "{time} · {location}". */}
+                            {openDay.inLocationText ? ` · ${openDay.inLocationText}` : ''}
                             {openDay.inEdited ? ` · ${editedNote('in', openDay.inEdited)}` : ''}
                         </span>
                         <span>
                             Check-out: {openDay.checkOut ? `${displayTime(openDay.checkOut)}${openDay.outDays ? ' (next day)' : ''}${openDay.auto ? ' (auto)' : ''}` : '—'}
+                            {openDay.outLocationText ? ` · ${openDay.outLocationText}` : ''}
                             {openDay.outEdited ? ` · ${editedNote('out', openDay.outEdited)}` : ''}
                         </span>
                         <span>Hours: {openDay.checkOut ? formatDuration(openDay.minutesAtWork) : '—'}</span>
