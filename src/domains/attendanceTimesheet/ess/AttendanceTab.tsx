@@ -15,7 +15,6 @@ import { EssCard, EssSectionHeading } from '@src/components/ess/EssUi';
 import InfoTip from '@src/components/peko/InfoTip';
 
 import {
-    cancelCorrection,
     CorrectionWithStatus,
     getAttendanceMonth,
     getCorrections,
@@ -82,7 +81,6 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
     const [reqFilter, setReqFilter] = useState<CorrectionsFilter>('pending');
     const [selected, setSelected] = useState<string | null>(initialDate ?? null);
     const [modal, setModal] = useState<ModalState | null>(null);
-    const [cancelling, setCancelling] = useState(false);
     // PROTOTYPE-SETUP (Leave module): the Notes panel reloads after a dispute is raised or cancelled.
     const [notesKey, setNotesKey] = useState(0);
     const [downloading, setDownloading] = useState(false);
@@ -137,17 +135,6 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
     const onPunch = (next: AtsOverview) => {
         onOverview(next);
         if (month === today.slice(0, 7)) loadMonth(month, true);
-    };
-
-    const onCancelCorrection = async (id: string) => {
-        setCancelling(true);
-        const res = await cancelCorrection(scope, id);
-        setCancelling(false);
-        if (res) {
-            setCorrections(res);
-            loadMonth(month, true);
-            onChanged?.();
-        }
     };
 
     const requestCorrection = () => setModal({ date: null });
@@ -317,9 +304,7 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
                 day={selectedDay}
                 today={today}
                 correction={selectedCorrection}
-                cancelling={cancelling}
                 onClose={() => setSelected(null)}
-                onCancelCorrection={onCancelCorrection}
                 onRequest={() =>
                     selectedDay &&
                     setModal({

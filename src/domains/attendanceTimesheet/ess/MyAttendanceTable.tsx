@@ -1,13 +1,14 @@
 // PROTOTYPE-SETUP (Attendance module): ESS → Attendance → "My attendance" — every day of the month: shift, check-in
 // ("Edited · checked in at …" under an edited time), check-out ("(auto)" after an automatic check-out, "Missing" when
-// an earlier day was never checked out), breaks, hours, location, status and Dispute ("Edit dispute" while one is open;
-// none on full-day leave days; disabled outside the "how far back" window).
+// an earlier day was never checked out), breaks, hours, location, status and an Action column with "Raise a dispute"
+// (disabled with a tooltip saying why — outside the "how far back" window, today, still checked in, payroll processed;
+// not shown on full-day leave days; "Edit dispute" while one is open). A row opens the day details panel.
 import { Button, Table, Tooltip, Typography } from 'antd';
 import dayjs from 'dayjs';
 
 import StatusTag from '@src/components/peko/StatusTag';
 import { DAY_STATUS_LABEL } from '@src/prototype/rules/attendance';
-import { editedNote } from '@src/prototype/rules/attendanceEngine';
+import { dayDisputeBlock, editedNote } from '@src/prototype/rules/attendanceEngine';
 
 import { DAY_STATUS_COLOR, displayTime, formatDuration } from '../components/format';
 import type { AttendanceDay } from '../types';
@@ -99,12 +100,12 @@ const MyAttendanceTable = ({
                     ),
                 },
                 {
-                    title: 'Dispute',
+                    title: 'Action',
                     key: 'dispute',
                     fixed: 'right',
-                    width: 130,
+                    width: 150,
                     render: (_, d) => {
-                        if (fullLeave(d)) return <Text type="secondary" className="text-xs">On leave</Text>;
+                        if (fullLeave(d)) return null;
                         const open = d.correction && (d.correction.state === 'pending' || d.correction.state === 'update_requested');
                         if (open)
                             return (
@@ -120,19 +121,19 @@ const MyAttendanceTable = ({
                                     Edit dispute
                                 </Button>
                             );
+                        const block = dayDisputeBlock(d, today);
                         return (
-                            <Tooltip title={d.disputeBlock}>
+                            <Tooltip title={block}>
                                 <Button
                                     size="small"
-                                    type="link"
-                                    className="!px-0"
-                                    disabled={Boolean(d.disputeBlock) || d.locked}
+                                    disabled={Boolean(block)}
                                     onClick={e => {
                                         e.stopPropagation();
                                         onDispute(d);
                                     }}
+                                    data-raise-dispute
                                 >
-                                    Dispute
+                                    Raise a dispute
                                 </Button>
                             </Tooltip>
                         );

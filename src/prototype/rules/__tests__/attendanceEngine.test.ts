@@ -13,6 +13,8 @@ import {
     autoCheckOutAbs,
     autoCheckOutDue,
     checkInShiftDay,
+    dayDisputeBlock,
+    deductionIfDisputed,
     deductionMarks,
     deductionReason,
     disputeChangeMinutes,
@@ -253,6 +255,23 @@ describe('disputes', () => {
         expect(extraApplies({ on: true, when: 'over', threshold: 60 }, 30)).toBe(false);
         expect(extraApplies({ on: true, when: 'over', threshold: 60 }, Infinity)).toBe(true);
         expect(extraApplies({ on: true, when: 'always', threshold: 60 }, 0)).toBe(true);
+    });
+    it('the day details panel says why a dispute can’t be raised, in order', () => {
+        const T = '2026-12-10';
+        const d = { date: '2026-12-08', status: 'late', open: false, locked: false };
+        expect(dayDisputeBlock(d, T)).toBeNull();
+        expect(dayDisputeBlock({ ...d, status: 'on-leave' }, T)).toBe('On leave. No dispute needed.');
+        expect(dayDisputeBlock({ ...d, status: 'on-leave', halfLeave: 'FIRST' }, T)).toBeNull();
+        expect(dayDisputeBlock({ ...d, date: '2026-12-11' }, T)).toMatch(/hasn’t happened/);
+        expect(dayDisputeBlock({ ...d, open: true }, T)).toMatch(/still checked in/);
+        expect(dayDisputeBlock({ ...d, date: T }, T)).toMatch(/Today isn’t over/);
+        expect(dayDisputeBlock({ ...d, disputeBlock: 'You can only dispute the last 30 days.' }, T)).toMatch(/last 30 days/);
+        expect(dayDisputeBlock({ ...d, locked: true }, T)).toMatch(/processed/);
+    });
+    it('a deduction note says what a dispute gives back', () => {
+        expect(deductionIfDisputed({ days: 0.5, from: 'ANNUAL', fromLabel: 'Annual leave', state: 'deducted' })).toBe('If a dispute fixes the record, 0.5 day goes back to Annual leave.');
+        expect(deductionIfDisputed({ days: 1, from: 'LOP', fromLabel: 'Loss of pay', state: 'deducted' })).toMatch(/loss of pay is removed/);
+        expect(deductionIfDisputed({ days: 1, from: 'LOP', fromLabel: 'Loss of pay', state: 'reversed', reversedOn: '2026-12-09' })).toMatch(/Given back on 2026-12-09/);
     });
 });
 

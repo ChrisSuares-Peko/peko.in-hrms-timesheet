@@ -538,6 +538,8 @@ export interface AttendanceDay {
     locations?: LocationStamp[];
     /** PROTOTYPE-SETUP (Final batch, Slice 5): leave deducted for a late check-in (see docs/api/leave-policy.md). */
     lateDeduction?: Pick<LateDeduction, 'days' | 'from' | 'fromLabel' | 'state' | 'reversedOn'>;
+    /** PROTOTYPE-SETUP (Attendance module): every attendance deduction on the day (the side panel lists each). */
+    deductions?: DayDeduction[];
     /** Extra time per the overtime rule for the current mode (0 if none). */
     overtimeMinutes: number;
     /** Holiday name, leave type, "Weekly off", … */
@@ -1811,6 +1813,9 @@ export interface LeaveBalance {
     /** Credits and deductions this year, newest first. */
     ledger: LedgerEntry[];
 }
+
+/** PROTOTYPE-SETUP (Attendance module): one attendance deduction on a day, as the day details panel shows it. */
+export type DayDeduction = Pick<LateDeduction, 'kind' | 'minutes' | 'nth' | 'every' | 'days' | 'from' | 'fromLabel' | 'state' | 'reversedOn'>;
 
 export interface LateDeduction {
     date: string;

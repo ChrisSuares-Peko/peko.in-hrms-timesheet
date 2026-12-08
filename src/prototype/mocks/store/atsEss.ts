@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import type {
     AtsOverview,
     AttendanceDay,
+    DayDeduction,
     LateDeduction,
     AttendanceCorrection,
     AttendanceBreak,
@@ -195,11 +196,23 @@ export const lateDeductionsByDate = (mode: DataMode, e: MockEmployee) => {
     return out;
 };
 
+/** PROTOTYPE-SETUP (Attendance module): every deduction on each date (the day details panel lists them all). */
+const allDeductionsByDate = (mode: DataMode, e: MockEmployee) => {
+    const out = new Map<string, DayDeduction[]>();
+    leaveViewOf(mode, e).lateDeductions.forEach(x => {
+        const one: DayDeduction = { kind: x.kind ?? 'late', minutes: x.minutes ?? x.lateMinutes, nth: x.nth, every: x.every, days: x.days, from: x.from, fromLabel: x.fromLabel, state: x.state, ...(x.reversedOn ? { reversedOn: x.reversedOn } : {}) };
+        out.set(x.date, [...(out.get(x.date) ?? []), one]);
+    });
+    return out;
+};
+
 const withLateDeduction =
-    (late: Map<string, LateDeduction>) =>
+    (late: Map<string, LateDeduction>, all?: Map<string, DayDeduction[]>) =>
     <D extends AttendanceDay>(d: D): D => {
         const x = late.get(d.date);
-        return x ? { ...d, lateDeduction: { days: x.days, from: x.from, fromLabel: x.fromLabel, state: x.state, ...(x.reversedOn ? { reversedOn: x.reversedOn } : {}) } } : d;
+        const list = all?.get(d.date);
+        const withList = list?.length ? { ...d, deductions: list } : d;
+        return x ? { ...withList, lateDeduction: { days: x.days, from: x.from, fromLabel: x.fromLabel, state: x.state, ...(x.reversedOn ? { reversedOn: x.reversedOn } : {}) } } : withList;
     };
 
 export const overviewOf = (mode: DataMode, e: MockEmployee): AtsOverview => {
@@ -570,7 +583,7 @@ export const attendanceMonthOf = (
 ): AttendanceMonthView => {
     const settings = getSettings(mode);
     const minimum = settings.overtimeMinimumMinutes;
-    const late = withLateDeduction(lateDeductionsByDate(mode, e));
+    const late = withLateDeduction(lateDeductionsByDate(mode, e), allDeductionsByDate(mode, e));
     const days = monthDates(month)
         .map(d => late(attendanceDay(mode, e, d)))
         .map(d => (opts.overtimeAtMinimum ? { ...d, overtimeMinutes: qualifyingOvertime(d.overtimeMinutes, minimum) } : d));

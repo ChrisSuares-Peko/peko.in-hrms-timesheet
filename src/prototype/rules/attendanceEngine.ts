@@ -197,6 +197,38 @@ export const disputeProblem = (input: { date: string; today: string; windowDays:
 
 type Times = { checkIn: string | null; checkOut: string | null; outDays: number };
 
+/**
+ * PROTOTYPE-SETUP (Attendance module: ESS → Attendance → day details panel and My attendance's "Raise a dispute"): why
+ * a dispute can't be raised for the day, in this order — on leave, future day, still checked in, today, outside the
+ * "how far back" window (the server's disputeBlock), payroll processed. Null = it can.
+ */
+export const DAY_DISPUTE_BLOCK = {
+    leave: DISPUTE_MESSAGES.leave,
+    future: DISPUTE_MESSAGES.future,
+    open: 'You’re still checked in for this day. Check out first.',
+    today: 'Today isn’t over yet. You can raise a dispute for it from tomorrow.',
+    locked: 'Payroll for this month is processed.',
+};
+export const dayDisputeBlock = (
+    d: { date: string; status: string; halfLeave?: unknown; open: boolean; locked: boolean; lockReason?: string; disputeBlock?: string },
+    today: string
+) => {
+    if (d.status === 'on-leave' && !d.halfLeave) return DAY_DISPUTE_BLOCK.leave;
+    if (d.date > today) return DAY_DISPUTE_BLOCK.future;
+    if (d.open) return DAY_DISPUTE_BLOCK.open;
+    if (d.date === today) return DAY_DISPUTE_BLOCK.today;
+    if (d.disputeBlock) return d.disputeBlock;
+    if (d.locked) return d.lockReason || DAY_DISPUTE_BLOCK.locked;
+    return null;
+};
+
+/** The amber note's second line: what happens to a deduction if a dispute fixes the day. */
+export const deductionIfDisputed = (x: { days: number; from: string; fromLabel: string; state: 'deducted' | 'pending' | 'reversed'; reversedOn?: string }) => {
+    if (x.state === 'reversed') return `Given back${x.reversedOn ? ` on ${x.reversedOn}` : ''} after the dispute was approved.`;
+    const back = x.from === 'LOP' ? `the ${x.days} day loss of pay is removed` : `${x.days} day goes back to ${x.fromLabel}`;
+    return `If a dispute fixes the record, ${back}.`;
+};
+
 /** How much a dispute moves the times, in minutes (a missing check-in or check-out on either side = Infinity). */
 export const disputeChangeMinutes = (from: Times, to: Times) => {
     if (!from.checkIn || !from.checkOut || !to.checkIn || !to.checkOut) return Infinity;
