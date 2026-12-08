@@ -235,6 +235,12 @@ export const atsRoutes: MockRoute[] = [
         const team = teamOf(ctx.mode, me).filter(x => !ids.length || ids.includes(x.id));
         return attendanceExport(ctx.mode, team, ctx.query.kind === 'summary' ? 'summary' : 'daily', String(ctx.query.from ?? ''), String(ctx.query.to ?? ''));
     })),
+    // PROTOTYPE-SETUP (Attendance module): My team → Team attendance is Payroll's Monthly summary limited to the team.
+    route('GET', `${A}/team/attendance/month`, ess((ctx, me) => adminAttendanceMonth(ctx.mode, monthParam(ctx.query), undefined, teamOf(ctx.mode, me).map(x => x.id)))),
+    route('GET', `${A}/team/attendance/record/:employeeId/:date`, ess((ctx, me) => {
+        if (!teamOf(ctx.mode, me).some(x => String(x.id) === ctx.params.employeeId)) throw new RuleError('Not in your team.', 403);
+        return adminDayRecord(ctx.mode, ctx.params.employeeId!, ctx.params.date!);
+    })),
     // PROTOTYPE-SETUP (Attendance module): Payroll → Attendance (daily log, monthly summary, a day's record, download).
     route('GET', `${A}/payroll/admin/attendance/day`, ctx => run(ctx.mode, () => adminAttendanceDay(ctx.mode, dateParam(ctx.query), ctx.query.dept ? String(ctx.query.dept) : undefined))),
     route('GET', `${A}/payroll/admin/attendance/month`, ctx => run(ctx.mode, () => adminAttendanceMonth(ctx.mode, monthParam(ctx.query), ctx.query.dept ? String(ctx.query.dept) : undefined))),

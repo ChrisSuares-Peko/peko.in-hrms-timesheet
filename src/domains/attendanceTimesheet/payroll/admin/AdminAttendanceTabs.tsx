@@ -10,7 +10,7 @@
 //                      Holidays · Worked on off days · Leave deducted · LOP days · Payable days
 //   ShiftSchedule .... Employee · Department · Shift · Weekly off · Since (read-only; offboarded people left out)
 //   DayRecordModal ... the day's times, breaks, locations, disputes and audit trail
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Button, DatePicker, Empty, Flex, Input, Modal, Segmented, Select, Skeleton, Table, Tooltip, Typography } from 'antd';
@@ -53,12 +53,15 @@ const Edited = ({ text }: { text: string }) => (text ? <span className="block te
 
 // ---- day record ---------------------------------------------------------------------------------------------------
 
-export const DayRecordModal = ({ target, onClose }: { target: { employeeId: number; date: string } | null; onClose: () => void }) => {
+export type RecordLoader = (employeeId: number, date: string) => Promise<AdminDayRecord | null | undefined | false>;
+
+export const DayRecordModal = ({ target, onClose, load }: { target: { employeeId: number; date: string } | null; onClose: () => void; load?: RecordLoader }) => {
     const scope = usePayrollScope();
     const [rec, setRec] = useState<AdminDayRecord | null>(null);
     useEffect(() => {
         setRec(null);
-        if (target) getAdminDayRecord(scope, target.employeeId, target.date).then(res => res && setRec(res));
+        if (target) (load ? load(target.employeeId, target.date) : getAdminDayRecord(scope, target.employeeId, target.date)).then(res => res && setRec(res));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- the loader is fixed for the page
     }, [scope, target]);
     if (!target) return null;
     const d = rec?.day;
@@ -280,7 +283,26 @@ const readSummaryView = (): SummaryView => {
     }
 };
 
-export const MonthlySummary = ({ reloadKey }: { reloadKey: number }) => {
+export const SUMMARY_LEGEND = 'P present · L late · E left early · M missing check-out · ½ half day · A absent · Lv leave · H holiday · W worked on an off day · “·” not on ESS · a dot = checked out automatically';
+
+interface MonthlySummaryProps {
+    reloadKey?: number;
+    /** Defaults to Payroll's month (every employee, with the department filter). */
+    loadMonth?: (month: string, dept?: string) => Promise<AdminAttendanceMonth | null | undefined | false>;
+    loadRecord?: RecordLoader;
+    /** Department filter (Payroll only; My team has none). */
+    showDept?: boolean;
+    /** Buttons at the end of the bar (My team's "Download attendance report"). */
+    actions?: ReactNode;
+    onLoaded?: (view: AdminAttendanceMonth) => void;
+    emptyText?: string;
+}
+
+/**
+ * PROTOTYPE-SETUP (Attendance module): the Monthly summary — Payroll → Attendance, and My team → Team attendance for
+ * the manager's team (same component and views, no department filter).
+ */
+export const MonthlySummary = ({ reloadKey = 0, loadMonth, loadRecord, showDept = true, actions, onLoaded, emptyText = 'No one was employed this month.' }: MonthlySummaryProps) => {
     const scope = usePayrollScope();
     const [month, setMonth] = useState(dayjs().format('YYYY-MM'));
     const [dept, setDept] = useState('');
@@ -289,7 +311,12 @@ export const MonthlySummary = ({ reloadKey }: { reloadKey: number }) => {
     const [open, setOpen] = useState<{ employeeId: number; date: string } | null>(null);
     const load = useCallback(() => {
         setView(null);
-        getAdminAttendanceMonth(scope, month, dept || undefined).then(res => res && setView(res));
+        (loadMonth ? loadMonth(month, dept || undefined) : getAdminAttendanceMonth(scope, month, dept || undefined)).then(res => {
+            if (!res) return;
+            setView(res);
+            onLoaded?.(res);
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- loaders are fixed for the page
     }, [scope, month, dept]);
     useEffect(() => {
         load();
@@ -319,7 +346,22 @@ export const MonthlySummary = ({ reloadKey }: { reloadKey: number }) => {
                 <Text className="min-w-[120px] text-center font-medium">{dayjs(`${month}-01`).format('MMMM YYYY')}</Text>
                 <Button icon={<RightOutlined />} aria-label="Next month" disabled={month >= thisMonth} onClick={() => setMonth(m => addMonths(m, 1))} />
                 {view?.monthToDate && <StatusTag color="processing">Month to date</StatusTag>}
-                <Select value={dept} onChange={setDept} options={[{ value: '', label: 'All departments' }, ...(view?.departments ?? []).map(x => ({ value: x, label: x }))]} className="!w-[180px]" aria-label="Department" />
+                {kind === 'calendar' && (
+                    <Tooltip title={SUMMARY_LEGEND}>
+                        <Button type="link" size="small" className="!px-1" data-summary-legend>
+                            Legend
+                        </Button>
+                    </Tooltip>
+                )}
+                {showDept && (
+                    <Select value={dept} onChange={setDept} options={[{ value: '', label: 'All departments' }, ...(view?.departments ?? []).map(x => ({ value: x, label: x }))]} className="!w-[180px]" aria-label="Department" />
+                )}
+                {actions && (
+                    <>
+                        <span className="flex-1" />
+                        {actions}
+                    </>
+                )}
             </Flex>
             {!view && <Skeleton active paragraph={{ rows: 6 }} />}
             {view && kind === 'calendar' && (
@@ -371,7 +413,7 @@ export const MonthlySummary = ({ reloadKey }: { reloadKey: number }) => {
                             ))}
                         </tbody>
                     </table>
-                    {!view.rows.length && <Text className="block p-4 text-sm text-[var(--peko-muted)]">No one was employed this month.</Text>}
+                    {!view.rows.length && <Text className="block p-4 text-sm text-[var(--peko-muted)]">{emptyText}</Text>}
                 </div>
             )}
             {view && kind === 'table' && (
@@ -402,7 +444,7 @@ export const MonthlySummary = ({ reloadKey }: { reloadKey: number }) => {
                     ]}
                 />
             )}
-            <DayRecordModal target={open} onClose={() => setOpen(null)} />
+            <DayRecordModal target={open} onClose={() => setOpen(null)} load={loadRecord} />
         </Flex>
     );
 };

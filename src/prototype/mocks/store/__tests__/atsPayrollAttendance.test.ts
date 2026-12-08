@@ -40,6 +40,12 @@ describe('monthly summary', () => {
         expect(r.summary.payableDays).toBe(Math.max(0, employed - r.summary.lopDays));
         expect(v.monthToDate).toBe(true);
     });
+
+    it('limited to some people (My team) lists only them, with no department filter', () => {
+        const v = adminAttendanceMonth(M, today().slice(0, 7), undefined, [rahul.id]);
+        expect(v.rows.map(r => r.employee.id)).toEqual([rahul.id]);
+        expect(v.departments).toEqual([]);
+    });
 });
 
 describe('day record', () => {

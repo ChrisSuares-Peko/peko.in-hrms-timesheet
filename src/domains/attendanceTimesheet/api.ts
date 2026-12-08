@@ -151,7 +151,10 @@ export const getAdminDayRecord = (s: AtsScope, employeeId: number, date: string)
 export const getAdminAttendancePeople = (s: AtsScope) => call<PersonRef[]>(s, 'get', 'payroll/admin/attendance/people');
 export const getAdminAttendanceExport = (s: AtsScope, params: { kind: AttendanceExportKind; from: string; to: string; employees?: number[] }) =>
     call<AttendanceExport>(s, 'get', 'payroll/admin/attendance/export', { params: { kind: params.kind, from: params.from, to: params.to, emp: (params.employees ?? []).join(',') } });
-/** PROTOTYPE-SETUP (Attendance module): My team → Team attendance → Download report. */
+/** PROTOTYPE-SETUP (Attendance module): My team → Team attendance — Payroll's Monthly summary for the team. */
+export const getTeamAttendanceMonth = (s: AtsScope, month: string) => call<AdminAttendanceMonth>(s, 'get', 'team/attendance/month', { params: { month } });
+export const getTeamDayRecord = (s: AtsScope, employeeId: number, date: string) => call<AdminDayRecord>(s, 'get', `team/attendance/record/${employeeId}/${date}`);
+/** PROTOTYPE-SETUP (Attendance module): My team → Team attendance → Download attendance report. */
 export const getTeamAttendanceExport = (s: AtsScope, params: { kind: AttendanceExportKind; from: string; to: string; employees?: number[] }) =>
     call<AttendanceExport>(s, 'get', 'team/attendance/export', { params: { kind: params.kind, from: params.from, to: params.to, emp: (params.employees ?? []).join(',') } });
 /** PROTOTYPE-SETUP (Attendance module): "Download my attendance". */

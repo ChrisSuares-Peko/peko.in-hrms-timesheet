@@ -67,17 +67,21 @@ export const adminAttendanceDay = (mode: DataMode, date: string, dept?: string):
     return { date, today: today(), rows, counts: { all: rows.length, ...counts }, departments: [...new Set(employeesFor(mode).map(e => e.department as string))].sort() };
 };
 
-export const adminAttendanceMonth = (mode: DataMode, month: string, dept?: string): AdminAttendanceMonth => {
+/**
+ * The month for payroll. `only` limits it to some people (My team → Team attendance reuses this view for the manager's
+ * team, with no department filter).
+ */
+export const adminAttendanceMonth = (mode: DataMode, month: string, dept?: string, only?: number[]): AdminAttendanceMonth => {
     const dates = monthDates(month);
     const t = today();
-    const people = employeesFor(mode).filter(e => inDept(e, dept) && dates.some(d => employedOn(mode, e, d)));
+    const people = employeesFor(mode).filter(e => (!only || only.includes(e.id)) && inDept(e, dept) && dates.some(d => employedOn(mode, e, d)));
     const to = dates[dates.length - 1] < t ? dates[dates.length - 1] : t;
     return {
         month,
         today: t,
         dates,
         monthToDate: month === t.slice(0, 7),
-        departments: [...new Set(employeesFor(mode).map(e => e.department as string))].sort(),
+        departments: only ? [] : [...new Set(employeesFor(mode).map(e => e.department as string))].sort(),
         rows: people.map(e => {
             const days = dates.map(d => {
                 const a = attendanceDay(mode, e, d);
