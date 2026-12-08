@@ -557,7 +557,7 @@
      [
       "One popup for both, in this order: (1) a banner only for a forgotten check-out; (2) a hero card: label “Checking in at” / “Checking out at”, the current time large (36px, tabular numbers), the date under it, and an “Edit time” text link under that (only when HR allows editing for that action). Check-in hero is light green; check-out hero is neutral grey. (3) A facts strip: Shift ({Day, date} · {shift}) and, for check-out, Checked in ({time}, {date if not today}) and Time at work (updates with the chosen time). (4) “Working from” option cards.",
       "Working from: one card per active work location from settings (Office, WFH, Client site, plus any HR added), each with an icon, in a grid (3 across on desktop, wraps on phone, min 44px tall). Selected = red border, red-soft fill. A location marked “Ask for a name” shows a name field under the cards and is required.",
-      "Check-in: Office is selected by default. Check-out: the location the employee is currently on (last entry of the day’s location timeline) is selected by default. If they pick a different one at check-out it’s added to the day’s location timeline at the check-out time and written to the audit trail (“Location at check-out: changed from Office to WFH”).",
+      "Check-in: Office is selected by default. Check-out: the location the employee is currently on (last entry of the day’s location timeline, with the client name) is selected by default. Both popups always ask for the location; a forgotten or edited check-out works the same way. If they pick a different one at check-out it’s added to the day’s location timeline at the check-out time and written to the audit trail (“Location at check-out: changed from Office to WFH”). Check-in location = first timeline entry; check-out location = last timeline entry once checked out (store it on the record too, e.g. outLocation, for display and export).",
       "Edit time: the hero swaps to Date (check-out only, from the shift day to today, when more than one date is possible) and Time fields, with “Recorded time: {now}. Your approvers and Admin / HR see both times.” and a “Use the current time” link to go back. The primary button then reads “Check in at {time}” / “Check out at {time}”.",
       "Footer: Cancel · Check in / Check out (primary). Validation messages sit above the footer."
      ]
@@ -607,7 +607,7 @@
      [
       "Calendar cells show the day status chip: Present, Late, Left early, Half day, Absent, On leave, Holiday, Weekly off, Worked on weekly off / holiday, Missing (check-out), Yet to check in. Click a day for its details.",
       "My attendance table: every day of the month with shift, check-in, check-out (“(auto)” after an automatic check-out, “Missing” when not checked out), breaks, hours, location, status, and an Action column with a “Raise a dispute” button (disabled with a tooltip outside the “how far back” window; not shown on full-day leave). Edited times show “Edited · checked in at …” under the time.",
-      "Day details side panel: clicking a day in the calendar and clicking a row in My attendance open the same right-side panel (440px, full height, scrim behind; Escape or the scrim closes it). Header: “Attendance” and the date. Body: status chip + shift (or holiday / weekly off name); three tiles Check in · Check out · Time at work (amber when late / left early / missing, with “Checked out automatically” and the edited note under the time); then Breaks, Location timeline, Overtime and Leave rows; each deduction for the day as an amber note with the reason and what happens if disputed; an open dispute shows its status.",
+      "Day details side panel: clicking a day in the calendar and clicking a row in My attendance open the same right-side panel (440px, full height, scrim behind; Escape or the scrim closes it). Header: “Attendance” and the date. Body: status chip + shift (or holiday / weekly off name); three tiles Check in · Check out · Time at work (amber when late / left early / missing). Under the Check in time: the check-in location; under the Check out time: the check-out location (e.g. “Office”, “Client site (Acme Retail)”), then “Checked out automatically” and the edited note. Then Breaks, Location timeline (only when the day had more than one location), Overtime and Leave rows; each deduction for the day as an amber note with the reason and what happens if disputed; an open dispute shows its status.",
       "Side panel footer: Cancel · Raise a dispute (primary). When a dispute can’t be raised, the button is disabled and a line above the footer says why (on leave, future day, still checked in, today, outside the window, payroll processed). When a dispute is already open, only Cancel shows (edit it from My disputes). Raise a dispute opens the dispute popup with the date filled in.",
       "No Dispute on full-day leave days (day details say “On leave. No dispute needed.”). Weekly offs and holidays can be disputed (people can work on them)."
      ]
@@ -959,7 +959,13 @@
     [
      "Download attendance report",
      [
-      "Popup: Daily records or Monthly summary; This month / Last month / Custom range; Employees: Whole team / One employee (pick one) / Choose employees (tick several, search, select all). Excel, CSV fallback. The daily file includes “Edited by employee”; the summary file includes Left early, Missing check-out, Auto check-outs, Leave deducted and loss-of-pay columns."
+      "Popup: Daily records or Monthly summary; This month / Last month / Custom range; Employees: Whole team / One employee (pick one) / Choose employees (tick several, search, select all). Excel, CSV fallback. The daily file includes Check-in location, Check-out location and “Edited by employee”; the summary file includes Left early, Missing check-out, Auto check-outs, Leave deducted and loss-of-pay columns."
+     ]
+    ],
+    [
+     "Day view",
+     [
+      "A cell opens the day: Check in “{time} · {location}”, Check out “{time} · {location}”, time at work, breaks, timesheet and disputes."
      ]
     ]
    ],
@@ -992,7 +998,7 @@
      [
       "Date navigation, department filter, search, and a Status dropdown with multiple select: a button “Status: All (n)” / “Status: Late, Absent” / “Status: 3 selected” opens a list of checkboxes with counts: All · Present · Late · Half day · Absent · On leave · Yet to check in · Left early · Missing check-out · Auto checked out, with Clear and Done. Nothing ticked = everyone. Picked statuses also show as removable chips next to the dropdown, with “{n} of {total} employees”. A person matches if they match any ticked status.",
       "Table: Employee · Shift · Check-in · Check-out · Breaks · Hours · Location · Status · View. Edited times show “Edited · checked in at …” under the time; an open earlier session shows “Missing”. Only people employed on that date are listed.",
-      "View opens the day record: times, breaks, locations, disputes and the full audit trail (edits, approvals, uploads, location changes, automatic check-outs)."
+      "View opens the day record: check-in and check-out with their locations (“9:40 AM · Office”), breaks, the location timeline, disputes and the full audit trail (edits, approvals, uploads, location changes, automatic check-outs)."
      ]
     ]
    ],
