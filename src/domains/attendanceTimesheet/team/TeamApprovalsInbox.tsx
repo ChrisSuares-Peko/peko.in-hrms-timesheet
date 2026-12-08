@@ -45,7 +45,7 @@ interface InboxItem {
 const FILTERS: { key: Filter; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'timesheet', label: 'Timesheets' },
-    { key: 'attendance', label: 'Attendance' },
+    { key: 'attendance', label: 'Attendance disputes' },
     { key: 'overtime', label: 'Overtime' },
     { key: 'leave', label: 'Leave' },
     { key: 'reimbursement', label: 'Reimbursements' },

@@ -47,7 +47,9 @@ export const useTeamSettings = (scope: AtsScope): TeamSettings => {
 // PROTOTYPE-SETUP (Leave & team, Slice 4): Team reimbursements after the Leave calendar (always shown).
 // PROTOTYPE-SETUP (Attendance module): Team today · Team attendance · Team timesheets · Leave calendar · Team
 // reimbursements · Approvals.
-export const ALL_TEAM_TABS: MyTeamTab[] = ['today', 'attendance', 'timesheets', 'leave-calendar', 'reimbursements', 'approvals'];
+// PROTOTYPE-SETUP (Attendance module): Team today · Approvals · Team attendance · Team timesheets · Leave calendar ·
+// Team reimbursements.
+export const ALL_TEAM_TABS: MyTeamTab[] = ['today', 'approvals', 'attendance', 'timesheets', 'leave-calendar', 'reimbursements'];
 
 /**
  * PROTOTYPE-SETUP (My team, Slices 3–4): Approvals and the Leave calendar always show; Team today and Team attendance

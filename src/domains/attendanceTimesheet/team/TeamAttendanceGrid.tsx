@@ -146,7 +146,7 @@ const TeamAttendanceGrid = () => {
                 <Button size="small" icon={<RightOutlined />} aria-label="Next month" onClick={() => setMonth(m => addMonths(m, 1))} />
                 <span className="flex-1" />
                 <Button onClick={() => setDownloading(true)} disabled={!view?.rows.length} data-download-report>
-                    Download report
+                    Download attendance report
                 </Button>
             </div>
             <Text type="secondary" className="text-xs">

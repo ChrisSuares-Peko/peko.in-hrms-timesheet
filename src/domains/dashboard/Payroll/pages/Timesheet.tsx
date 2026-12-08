@@ -21,7 +21,7 @@ import { useDevPage } from '@src/prototype/devNotes/devPage';
 import { showToast } from '@src/slices/apiSlice';
 
 // PROTOTYPE-SETUP (Attendance module): Daily log · Monthly summary · Holidays (the Leave list) · Shift schedule ·
-// Requests. Top right: Download and Bulk attendance upload. HR can't mark or edit attendance here: disputes (Requests)
+// Requests. Top right: Download attendance report and Bulk attendance upload. HR can't mark or edit attendance here: disputes (Requests)
 // and the bulk upload are the only changes (the old Mark Attendance and Add Holiday actions are gone; holidays are
 // edited in the shared list). The old tabs' components under ../components/timesheet/ are no longer used.
 
@@ -62,7 +62,7 @@ const Timesheet = () => {
                 actions={
                     <span className="inline-flex items-center gap-2">
                         <Button onClick={() => setDownloading(true)} data-attendance-download-open>
-                            Download
+                            Download attendance report
                         </Button>
                         <Button type="primary" onClick={() => setUploading(true)} data-bulk-attendance>
                             Bulk attendance upload
@@ -85,7 +85,7 @@ const Timesheet = () => {
             />
             <AttendanceDownloadModal
                 open={downloading}
-                title="Download attendance"
+                title="Download attendance report"
                 fileStem="attendance"
                 people={people}
                 onClose={() => setDownloading(false)}
