@@ -261,7 +261,7 @@ const AttendanceCalendar = ({
                 ))}
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--peko-muted)]">
                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" />
-                    Correction pending
+                    Dispute pending
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--peko-muted)]">
                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-500" />

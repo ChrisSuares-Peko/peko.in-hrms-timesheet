@@ -27,7 +27,7 @@ early (+ `grace`) / half / absent: `{ on, every, days, as: 'leave'|'lop' }`, `ru
 |---|---|
 | `GET overview` | Today's card: the current session (`today.sessionDate` — last night's night shift while it's open), `shiftText`, `nightNote` (a check-in now counts toward last night's shift), `forgotten` (an earlier shift never checked out: `prefill` with the shift end when editing is on, `note`, `inWindow`), and `punch { editIn, editOut, locations, autoOut, windowDays, note }`. |
 | `POST check-in` | `{ at?, location?, client? }` — `at` only when HR allows editing the check-in, only earlier than now (`inEdited` keeps the recorded time; audit line; in-app note to the attendance approvers and Admin / HR). A night-shift check-in after midnight is stored on last night's date with `inDays: 1`. |
-| `POST check-out` · `POST check-out/previous` | `{ at?, date? }` — `at` + `date` only when HR allows editing the check-out: from the shift day to today, after the check-in and any break start, not later than now (`outEdited`). A forgotten shift older than the window records now. |
+| `POST check-out` · `POST check-out/previous` | `{ at?, date?, location?, client? }` — `at` + `date` only when HR allows editing the check-out: from the shift day to today, after the check-in and any break start, not later than now (`outEdited`). A forgotten shift older than the window records now. A `location` different from the current one is added to the day's timeline at the check-out time, with the audit line "Location at check-out". The overview's `today.currentLocation` / `forgotten.location` is the popup's default. |
 | `POST breaks/start` · `POST breaks/end` | Idempotent (a repeat is ignored). |
 | `GET attendance?month=` | The month: each day's `status` (adds `left-early`, `missing-check-out`, `not-on-ess`, `none`), `earlyMinutes`, `inDays`, `inEdited`, `outEdited`, `auto`, `shiftText`, `disputeBlock`, `locations`; totals add `leftEarly`, `missingCheckOut`, `autoCheckOuts`. |
 | `GET attendance/export?kind=daily\|summary&from=&to=` | "Download my attendance": `{ columns, rows }`. |
@@ -40,6 +40,8 @@ early (+ `grace`) / half / absent: `{ on, every, days, as: 'leave'|'lop' }`, `ru
 |---|---|
 | `GET team/today` | Rows add `email`, `shiftText`, `sessionDate` (night shift), `lateMinutes`, `auto`, `inEdited`, `outEdited`. |
 | `GET team/attendance?month=` | Rows add `earlyCount`, `missingCount`. |
+| `GET team/attendance/month?month=` | Payroll's monthly summary (`AdminAttendanceMonth`) for the manager's team, no departments. |
+| `GET team/attendance/record/:employeeId/:date` | The day record as HR sees it, for team members only (403 otherwise). |
 | `GET team/attendance/export?kind=&from=&to=&emp=1,2` | Team download (all, or the chosen ids). |
 | `GET team/members/:id/summary` | Email, shift, this year's holidays (`worked`), overtime and reimbursements with this month's approved totals and `waitingForYou`. |
 

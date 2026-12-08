@@ -101,6 +101,37 @@ Step 8 (Timesheet / Overtime approval set-up):
 - The Timesheet and Overtime tabs (switches, approvals, extra approval, email copies, change log) were built in step 2.
 - The overtime extra approval now adds the endorser after Level 1 for longer overtime.
 
+Round 2 (updated prototype, spec and developer notes — `0bed227`):
+- Settings (`dfe0135`): "Order of leave deductions" is a numbered list (↑ / ↓, Remove — one always stays, "+ Add a
+  leave type"); rules `moveInOrder` / `removeFromOrder` / `addToOrder` / `addableToOrder`. The engine already took
+  any number of types. No "Work days and shifts" card: it's in the Working day rules tooltip.
+- Labels (`50ca49c`): My team tabs Team today · Approvals · Team attendance · Team timesheets · Leave calendar · Team
+  reimbursements; "Download attendance report" (Payroll and My team); the inbox filter reads "Attendance disputes".
+- Daily log (`684940f`): the Status filter is the new reusable `components/peko/MultiSelect` (rules in
+  `rules/multiSelect.ts`: button text, match any ticked status, toggle order) with chips and "{n} of {total} employees".
+- Team attendance (`f5df776`): Payroll's `MonthlySummary` with loaders for the team (`GET team/attendance/month`,
+  `GET team/attendance/record/:id/:date`, team members only), no department filter, Legend tooltip on the calendar.
+- ESS Attendance (`ec93143`): the day details panel rebuilt (440px; tiles, Breaks / Location / Overtime / Leave rows,
+  each deduction as an amber note, Cancel · Raise a dispute with the reason above the footer); the table's Action
+  column has "Raise a dispute". Rules `dayDisputeBlock`, `deductionIfDisputed`; days carry every deduction
+  (`deductions`).
+- Popup (`f365dad`): hero time with Edit time, facts strip, Working from cards on check-in and check-out; check-out
+  defaults to the current location (`today.currentLocation`, `forgotten.location`) and a change is added to the
+  timeline and the audit trail ("Location at check-out", rule `checkOutLocationChange`).
+- **D37 Team day record.** A cell in Team attendance opens the same day record as HR's (times, breaks, locations,
+  disputes, audit trail), served only for the manager's own team.
+- **D38 A table row opens the last day.** The prototype says a Table row "opens that person's month"; both pages open
+  that person's latest day record (the calendar view is one click away). Revisit if a per-person month page is wanted.
+- **D39 Today can't be disputed** from the panel or the table (the spec's list of reasons); the Overview's Last 10
+  working days keeps its own rule (outside the window only).
+- **D40 Disputes are cancelled / edited from My disputes**: the panel no longer has "Cancel request".
+
+VERIFY (round 2, Chrome 1440): forgotten check-out popup (banner, Edit time pre-filled, facts, location cards,
+"Check out at 6:30 PM"); day panel for a missing check-out says "You're still checked in for this day. Check out
+first."; My team tab order; Team attendance calendar / table with Legend and download; Daily log "Status: Late,
+Absent" → chips and "2 of 21 employees"; settings order list. No page errors (console warnings are the existing antd
+deprecations and offline fonts).
+
 ## Open items (for the Timesheet and Overtime modules)
 
 - **Timesheet extra approval** ("With endorser" week status between Level 1 and Level 2) and **email copies for
