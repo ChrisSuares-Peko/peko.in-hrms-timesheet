@@ -43,7 +43,7 @@ import { homeOf } from '../atsHome';
 import { createLeaveRequest, leaveViewOf, resubmitLeaveRequest, setEmployeeLife, updateLeaveConfig, updateLeaveType, withdrawLeaveRequest } from '../atsLeave';
 import { createProfileRequest, myProfileOf, withdrawProfileRequest } from '../atsProfile';
 import { atsLeaveRequests, atsReimbursements, resubmitClaim } from '../atsRequests';
-import { atsAttendance, attendanceDay, correctionsOf, currentMonth, getSettings, lastMonth, publicHolidayOn, recordOf, resetTodayCheckIn, weekView } from '../atsStore';
+import { atsAttendance, atsSettings, attendanceDay, correctionsOf, currentMonth, getSettings, lastMonth, publicHolidayOn, recordOf, resetTodayCheckIn, weekView } from '../atsStore';
 import {
     approveWeek,
     bulkApprove,
@@ -78,7 +78,12 @@ const arjun = findEmployee('ACME-001')!;
 const s = atsScenario();
 const M = 'dummy' as const;
 
-beforeEach(() => resetAllCollections());
+beforeEach(() => {
+    resetAllCollections();
+    // PROTOTYPE-SETUP (Timesheet module): these tests predate "Overlapping times" (off by default) and add tasks over
+    // the seed's; they run with overlaps on. Overlaps off: atsTimesheetEntries.test.ts.
+    atsSettings.update(M, s => ({ ...s, tsOverlap: true }));
+});
 
 describe('seed scenarios', () => {
     it('Sneha has a sent-back week, a week edited after approval (back with the manager) and the scripted days', () => {
@@ -341,7 +346,7 @@ describe('timesheet filing: settings drive the fields and periods', () => {
         const date = s.thisWeek < s.today ? s.thisWeek : s.today;
         expect(() => updateSettings(M, { timesheetFiling: { ...DEFAULT_FILING, fields: { ...DEFAULT_FILING.fields, endTime: false } } })).toThrow(/work as a pair/);
         updateSettings(M, { timesheetFiling: { ...DEFAULT_FILING, fields: { ...DEFAULT_FILING.fields, projectCode: true } } });
-        expect(() => addEntry(M, sneha, { date, start: '20:00', end: '20:30', description: 'x' })).toThrow('Pick a project code.');
+        expect(() => addEntry(M, sneha, { date, start: '20:00', end: '20:30', description: 'x' })).toThrow('Pick a project, or a non-project code such as Break.');
         const v = addEntry(M, sneha, { date, start: '20:00', end: '20:30', description: 'x', projectCode: ' pay-101 ' });
         expect(v.days.find(d => d.date === date)!.entries.find(x => x.start === '20:00')).toMatchObject({ projectCode: 'PAY-101' });
         updateSettings(M, { timesheetFiling: DEFAULT_FILING });
@@ -402,7 +407,7 @@ describe('timesheet filing: settings drive the fields and periods', () => {
     it('edits after sending validate against the fields like any edit', () => {
         updateSettings(M, { timesheetFiling: { ...DEFAULT_FILING, fields: { ...DEFAULT_FILING.fields, projectCode: true } } });
         const {date} = weekView(M, sneha, s.crWeek).days[0];
-        expect(() => addEntry(M, sneha, { date, start: '20:00', end: '20:30', description: 'Call' })).toThrow('Pick a project code.');
+        expect(() => addEntry(M, sneha, { date, start: '20:00', end: '20:30', description: 'Call' })).toThrow('Pick a project, or a non-project code such as Break.');
         const ok = addEntry(M, sneha, { date, start: '20:00', end: '20:30', description: 'Call', projectCode: 'INV-220' });
         expect(periodEndOf(ok.week)).toBe(addDays(s.crWeek, 6));
     });

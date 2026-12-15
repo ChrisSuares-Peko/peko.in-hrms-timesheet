@@ -213,8 +213,11 @@ const OvTimesheetCard = ({
                     <EntryForm
                         date={today}
                         others={day.entries}
-                        fields={fields}
+                        fields={day.fields ?? fields}
                         projectCodes={week.filing.projectCodes}
+                        overlapAllowed={day.rules?.tsOverlap ?? true}
+                        projectSettings={week.filing.projects}
+                        defaultPlace={week.mode === 'both' ? day.attendance.inPlace ?? null : null}
                         quick
                         compact
                         hideHint

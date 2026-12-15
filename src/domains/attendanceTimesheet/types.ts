@@ -621,6 +621,8 @@ export interface AttendanceDay {
     /** PROTOTYPE-SETUP (Attendance module): "Office" / "Client site · Acme Retail" at check-in and at check-out. */
     inLocationText?: string;
     outLocationText?: string;
+    /** PROTOTYPE-SETUP (Timesheet module): where the employee checked in (a new timesheet entry starts there). */
+    inPlace?: { location: WorkLocation; client?: string };
     lateDeduction?: Pick<LateDeduction, 'days' | 'from' | 'fromLabel' | 'state' | 'reversedOn'>;
     /** PROTOTYPE-SETUP (Attendance module): every attendance deduction on the day (the side panel lists each). */
     deductions?: DayDeduction[];
@@ -1053,6 +1055,8 @@ export interface TimesheetDay {
     unloggedMinutes: number;
     /** PROTOTYPE-SETUP (Timesheet module): the rules of the day's week (they apply from the week after a change). */
     rules: TsRules;
+    /** The entry fields for this day (start and end or hours only, from its week's rules; project code when required). */
+    fields: TimesheetFields;
     /** Attendance + start and end times, once checked out: the parts of check-in → check-out no row covers. */
     gaps: TsGap[];
     /** Has to be fully logged before its week can be submitted (past days; today once checked out, or timesheet only). */
@@ -1095,6 +1099,8 @@ export interface PeriodFiling {
     frequency: FilingFrequency;
     fields: TimesheetFields;
     projectCodes: string[];
+    /** PROTOTYPE-SETUP (Timesheet module): the project settings (as they are now) for the entry form's dropdowns. */
+    projects: Pick<AtsSettings, 'projectsOn' | 'projReq' | 'subOn' | 'projects' | 'nonProj'>;
     /** The period's first and last day, and "12–18 Oct 2026" / "Thu, 15 Oct 2026" / "October 2026". */
     period: { start: string; end: string; label: string };
     /** A draft's automatic submission date (null when approval is off or it isn't a draft). */

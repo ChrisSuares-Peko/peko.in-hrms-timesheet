@@ -8,6 +8,10 @@
 // PROTOTYPE-SETUP (Timesheet filing): the entry form follows the company's fields; entries show their project code
 // (when codes are on) and an amber "Overlaps …" tag when they share time with another entry; a day whose timeline
 // has a gap over 5 minutes shows "Not covered: …". Entries named by "Review entries" are outlined and scrolled to.
+// PROTOTYPE-SETUP (Timesheet module): the day's own fields and "Overlapping times" (its week's rules); the project
+// dropdowns from the project settings; codes read "12301 · 00005" with the names on hover; the gaps come from the
+// engine (attendance + start and end times, once checked out) as amber "Not logged: …" chips; a new entry starts
+// where the employee checked in.
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { LockOutlined } from '@ant-design/icons';
@@ -28,9 +32,10 @@ import {
     leaveRowsAsEntries,
 } from '@src/prototype/rules/attendance';
 import { EntryOverlap, dayGapCheck, findOverlaps, rangeText } from '@src/prototype/rules/timesheetFiling';
+import { codeNames, codeText } from '@src/prototype/rules/timesheetProjects';
 
 import { RequestStatusTag } from '../components/StatusTags';
-import type { AtsMode, OvertimeRequest, TimesheetBreakRow, TimesheetDay, TimesheetEntry, TimesheetFields, TimesheetLeaveRow } from '../types';
+import type { AtsMode, OvertimeRequest, PeriodFiling, TimesheetBreakRow, TimesheetDay, TimesheetEntry, TimesheetFields, TimesheetLeaveRow } from '../types';
 import { entryOutsideMinutes, outsideChipText, outsideMinutes } from './dayModel';
 import { BREAK_HATCH } from './DayRows';
 import EntryForm, { EntryFormValue, EntrySession } from './EntryForm';
@@ -54,6 +59,8 @@ export interface EntriesPanelProps {
     /** PROTOTYPE-SETUP (Timesheet filing): the company's fields and suggested project codes. */
     fields?: TimesheetFields;
     projectCodes?: string[];
+    /** PROTOTYPE-SETUP (Timesheet module): the project settings (grouped dropdowns, names on hover). */
+    projects?: PeriodFiling['projects'];
     /** Entries to outline ("Review entries"); the first is scrolled into view. */
     highlight?: Set<string>;
 }
@@ -159,6 +166,7 @@ const EntryLine = ({
     mode,
     editable,
     fields,
+    projects,
     overlaps,
     highlighted,
     onEdit,
@@ -169,6 +177,7 @@ const EntryLine = ({
     mode: AtsMode;
     editable: boolean;
     fields: TimesheetFields;
+    projects?: PeriodFiling['projects'];
     overlaps: EntryOverlap[];
     highlighted: boolean;
     onEdit: () => void;
@@ -202,10 +211,12 @@ const EntryLine = ({
                 <StatusTag className="!mr-1.5 align-middle !text-[11px]" data-location-chip>
                     {locationChip(entry.location, entry.client)}
                 </StatusTag>
-                {fields.projectCode && entry.projectCode && (
-                    <StatusTag color="blue" className="!mr-1.5 align-middle font-mono !text-[11px]" data-project-code>
-                        {entry.projectCode}
-                    </StatusTag>
+                {(projects ? projects.projectsOn : fields.projectCode) && entry.projectCode && (
+                    <span title={projects ? codeNames(projects, entry.projectCode, entry.subCode) : undefined}>
+                        <StatusTag color="blue" className="!mr-1.5 align-middle font-mono !text-[11px]" data-project-code>
+                            {codeText(entry.projectCode, entry.subCode)}
+                        </StatusTag>
+                    </span>
                 )}
                 {entry.description}
                 {outside && (
@@ -258,16 +269,21 @@ const EntriesPanel = ({
     onRequestOvertime,
     onFix,
     onBreakDescription,
-    fields = DEFAULT_FILING.fields,
+    fields: periodFields = DEFAULT_FILING.fields,
     projectCodes = [],
+    projects,
     highlight,
 }: EntriesPanelProps) => {
+    const fields = day.fields ?? periodFields;
+    const overlapAllowed = day.rules?.tsOverlap ?? true;
+    const defaultPlace = mode === 'both' ? day.attendance.inPlace ?? null : null;
     const [editing, setEditing] = useState<string | null>(null);
     useEffect(() => setEditing(null), [day.date]);
     const overlaps = useMemo(() => (usesTimes(fields) ? findOverlaps(day.entries) : []), [day.entries, fields]);
     const gaps = useMemo(() => {
+        if (day.gaps) return day.gaps.map(g => ({ from: g.from, to: g.to, minutes: g.minutes, text: g.text }));
         const check = dayGapCheck(day, { fields, mode, today });
-        return check.checked ? check.gaps : [];
+        return check.checked ? check.gaps.map(g => ({ ...g, text: `${rangeText(g.from, g.to)} (${formatDuration(g.minutes)})` })) : [];
     }, [day, fields, mode, today]);
     const entries = sortEntries(day.entries);
     const session = sessionOf(day);
@@ -322,7 +338,7 @@ const EntriesPanel = ({
                     {overtimeRequest && <RequestStatusTag trail={overtimeRequest.trail} label={`Overtime: ${overtimeRequest.statusLabel}`} />}
                     {gaps.map(g => (
                         <StatusTag key={g.from} color="warning" className="!m-0" data-gap-chip>
-                            Not covered: {rangeText(g.from, g.to)} ({formatDuration(g.minutes)})
+                            Not logged: {g.text}
                         </StatusTag>
                     ))}
                 </div>
@@ -343,6 +359,8 @@ const EntriesPanel = ({
                         session={session}
                         fields={fields}
                         projectCodes={projectCodes}
+                        overlapAllowed={overlapAllowed}
+                        projectSettings={projects}
                         busy={busy}
                         onCancel={() => setEditing(null)}
                         onSave={async v => {
@@ -359,6 +377,7 @@ const EntriesPanel = ({
                         mode={mode}
                         editable={editable}
                         fields={fields}
+                        projects={projects}
                         overlaps={overlaps.filter(o => o.a === e.id || o.b === e.id)}
                         highlighted={Boolean(highlight?.has(e.id))}
                         onEdit={() => setEditing(e.id)}
@@ -374,6 +393,9 @@ const EntriesPanel = ({
                     session={session}
                     fields={fields}
                     projectCodes={projectCodes}
+                    overlapAllowed={overlapAllowed}
+                    projectSettings={projects}
+                    defaultPlace={defaultPlace}
                     busy={busy}
                     onSave={v => onSave(day, v)}
                 />

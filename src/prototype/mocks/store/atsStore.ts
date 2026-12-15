@@ -722,7 +722,7 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
         // PROTOTYPE-SETUP (Attendance module): and in every mode when the check-in recorded one (the check-in popup).
         ...(d.checkIn && (settings.mode === 'attendance' || rec?.locations?.length) ? { locations: dayLocations(rec?.locations, d.checkIn) } : {}),
         // PROTOTYPE-SETUP (Attendance module): the check-in and check-out locations (older records: the timeline).
-        ...(rec?.checkIn ? { inLocationText: placeText(checkInLocationOf(rec), placeName(settings)) } : {}),
+        ...(rec?.checkIn ? { inLocationText: placeText(checkInLocationOf(rec), placeName(settings)), inPlace: checkInLocationOf(rec)! } : {}),
         ...(rec?.checkIn && rec.checkOut ? { outLocationText: placeText(checkOutLocationOf(rec), placeName(settings)) } : {}),
         // PROTOTYPE-SETUP (HR rules, Slice 1): overtime counts to the check-in day, once checked out.
         // PROTOTYPE-SETUP (Timesheet module): timesheet only — logged (without leave rows, and without BREAK entries
@@ -819,6 +819,7 @@ export const timesheetDay = (mode: DataMode, e: MockEmployee, date: string, entr
         expectedMinutes: target,
         unloggedMinutes: due ? Math.max(0, target - logged) : 0,
         rules,
+        fields: filingFieldsOf({ tsEntry: rules.tsEntry, projectsOn: settings.projectsOn, projReq: settings.projReq }),
         gaps,
         due,
         ...(flag ? { outsideCheckIn: { ...flag, ...(pending ? { pendingCorrection: { id: pending.id, statusLabel: pending.statusLabel } } : {}) } } : {}),
@@ -882,8 +883,10 @@ export const weekView = (
         ),
         filing: {
             frequency: settings.timesheetFiling.frequency,
-            fields: settings.timesheetFiling.fields,
+            // PROTOTYPE-SETUP (Timesheet module): the fields of the period's first week (each day has its own week's).
+            fields: filingFieldsOf({ tsEntry: tsRulesOn(settings, start).tsEntry, projectsOn: settings.projectsOn, projReq: settings.projReq }),
             projectCodes: settings.timesheetFiling.projectCodes,
+            projects: { projectsOn: settings.projectsOn, projReq: settings.projReq, subOn: settings.subOn, projects: settings.projects, nonProj: settings.nonProj },
             period: { start, end, label: periodLabel(start, end) },
             autoSubmitOn: tracked && week.status === 'DRAFT' ? autoSubmitDateFor({ start, end }, settings, t) : null,
             autoSubmitAt: settings.timesheetApproval.submissionTime,

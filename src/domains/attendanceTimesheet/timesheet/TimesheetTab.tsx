@@ -362,6 +362,7 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
                             onBreakDescription={saveBreakDescription}
                             fields={weekOfDay(day)?.filing.fields}
                             projectCodes={weekOfDay(day)?.filing.projectCodes}
+                            projects={weekOfDay(day)?.filing.projects}
                             highlight={highlight}
                         />
                     )}

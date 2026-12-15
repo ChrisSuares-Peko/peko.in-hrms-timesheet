@@ -1006,7 +1006,9 @@ export const validateEntry = (
         id?: string;
     },
     others: TimesheetEntry[],
-    fields?: TimesheetFields
+    fields?: TimesheetFields,
+    /** PROTOTYPE-SETUP (Timesheet module): overlap: false = "Overlapping times" off — a task can't overlap another. */
+    opts: { overlap?: boolean } = {}
 ): Omit<TimesheetEntry, 'id'> => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date ?? '')) throw new RuleError(ENTRY_MESSAGES.date, 400);
     const timesOff = Boolean(fields && !usesTimes(fields));
@@ -1061,6 +1063,10 @@ export const validateEntry = (
     // PROTOTYPE-SETUP (Leave & team, Slice 1): leave / public-holiday rows block overlaps too.
     const breakClash = findOverlap(sameDay.filter(o => isDerivedRow(o.id)), candidate);
     if (breakClash && isTimed(breakClash)) throw new RuleError(overlapMessage(breakClash));
+    if (opts.overlap === false) {
+        const clash = findOverlap(sameDay.filter(o => !isDerivedRow(o.id) && isTimed(o)), candidate);
+        if (clash) throw new RuleError(overlapMessage(clash), 400);
+    }
     return { date: input.date, start, end: clockOf(endAbs), ...flags, mins: Math.round(minutes), description, ...projectCode };
 };
 

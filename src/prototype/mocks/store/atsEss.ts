@@ -87,6 +87,7 @@ import {
 } from '@src/prototype/rules/attendanceEngine';
 import { attTrackedOn, attendanceWasOn } from '@src/prototype/rules/attendanceSettings';
 import { countsAgainstLimit } from '@src/prototype/rules/reimbursements';
+import { filingFieldsOf, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
 import {
     EDITED_AFTER_TEXT,
     SubmissionAcknowledgement,
@@ -113,6 +114,7 @@ import {
     exportRangeError,
     exportStatus,
 } from '@src/prototype/rules/timesheetImport';
+import { checkEntryProject } from '@src/prototype/rules/timesheetProjects';
 
 import { auditDay, notifyDispute, withDisputeEndorsement, withOvertimeEndorsement } from './atsDisputes';
 import { pushNote } from './atsInbox';
@@ -798,6 +800,20 @@ const withBreaks = (mode: DataMode, e: MockEmployee, date: string | undefined, e
 const fieldsOf = (mode: DataMode) => getSettings(mode).timesheetFiling.fields;
 
 /**
+ * PROTOTYPE-SETUP (Timesheet module): an entry follows the rules of its week — start and end or hours only, and
+ * whether tasks may overlap — and the project settings as they are now (checkEntryProject). `before` = the entry being
+ * edited (it may keep an archived project, or a code saved while codes were off).
+ */
+const checkEntry = (mode: DataMode, input: TimesheetEntryInput & { id?: string }, others: TimesheetEntry[], before?: TimesheetEntry) => {
+    const settings = getSettings(mode);
+    const rules = tsRulesOn(settings, input?.date ?? today());
+    const fields = filingFieldsOf({ tsEntry: rules.tsEntry, projectsOn: false, projReq: settings.projReq });
+    const { projectCode: typed, ...clean } = validateEntry(input, others, fields, { overlap: rules.tsEntry === 'time' ? rules.tsOverlap : true });
+    const code = checkEntryProject(settings, { projectCode: input?.projectCode ?? typed, subCode: input?.subCode }, before);
+    return { ...clean, ...code };
+};
+
+/**
  * PROTOTYPE-SETUP (Final batch, Slice 1): every entry change saves straight away, in any status, until payroll is
  * processed for the month. A change to a period that's with the manager, with Payroll or approved moves it back to
  * Draft with a baseline (what reviewers compare with) — it has to be submitted again.
@@ -815,7 +831,7 @@ const saveEdited = (mode: DataMode, e: MockEmployee, week: TimesheetWeek, entrie
 export const addEntry = (mode: DataMode, e: MockEmployee, input: TimesheetEntryInput) => {
     assertTimesheets(mode);
     const week = weekOf(mode, e, input?.date ?? '');
-    const clean = validateEntry(input, withBreaks(mode, e, input?.date, week.entries), fieldsOf(mode));
+    const clean = checkEntry(mode, input, withBreaks(mode, e, input?.date, week.entries));
     assertDayEditable(mode, e, clean.date);
     const entry: TimesheetEntry = { id: uid('te'), ...clean };
     saveEdited(mode, e, week, [...week.entries, entry], event(e, 'ENTRY_ADDED', `${entryLabel(entry)} · ${entry.description}`), [entry.date]);
@@ -912,7 +928,7 @@ export const editEntry = (mode: DataMode, e: MockEmployee, entryId: string, inpu
     assertDayEditable(mode, e, before.date);
     const date = input?.date ?? '';
     if (date < week.weekStart || date > periodEndOf(week)) throw new RuleError('Keep the entry within the same filing period.', 400);
-    const clean = validateEntry({ ...input, id: entryId }, withBreaks(mode, e, date, week.entries), fieldsOf(mode));
+    const clean = checkEntry(mode, { ...input, id: entryId }, withBreaks(mode, e, date, week.entries), before);
     assertDayEditable(mode, e, clean.date);
     const after = { id: entryId, ...clean };
     saveEdited(mode, e, week, week.entries.map(x => (x.id === entryId ? after : x)), event(e, 'ENTRY_EDITED', `${entryLabel(after)} · ${after.description}`), [before.date, after.date]);

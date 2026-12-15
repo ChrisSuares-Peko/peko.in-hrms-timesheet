@@ -14,6 +14,11 @@
 // PROTOTYPE-SETUP (Final batch, Slice 2): labelled fields — Start time · End time · Hours · Location · (Client, for a
 // client site) · Project (when project codes are on) · Description — wrapping onto a second line when narrow. The
 // location defaults to the last one used (and its client); a client site needs the client's name.
+// PROTOTYPE-SETUP (Timesheet module): the form follows the rules of the entry's week — start and end or hours only,
+// and "Overlapping times" (off: an overlap is an error, not a note). With `projectSettings` the project is one dropdown
+// with two groups (Projects, Non-project; an archived project only on an entry that already uses it), "Pick…" when
+// required and "None" when optional, plus a Sub-project dropdown when sub-project codes are on and the project has
+// some (checkEntryProject, the same as the server). A new entry starts where the employee checked in that day.
 import { useId, useMemo, useState } from 'react';
 
 import { PlusOutlined, WarningOutlined } from '@ant-design/icons';
@@ -35,8 +40,9 @@ import {
     isDerivedRow,
 } from '@src/prototype/rules/attendance';
 import { findOverlaps, rangeText } from '@src/prototype/rules/timesheetFiling';
+import { checkEntryProject, projectOptions } from '@src/prototype/rules/timesheetProjects';
 
-import type { TimesheetEntry, TimesheetFields, WorkLocation } from '../types';
+import type { PeriodFiling, TimesheetEntry, TimesheetFields, WorkLocation } from '../types';
 
 /** What the form saves: normalised (mins always set; next-day flags when true). */
 export type EntryFormValue = Omit<TimesheetEntry, 'id'>;
@@ -58,6 +64,12 @@ export interface EntryFormProps {
     /** PROTOTYPE-SETUP (Timesheet filing): the company's task-entry fields and suggested project codes. */
     fields?: TimesheetFields;
     projectCodes?: string[];
+    /** PROTOTYPE-SETUP (Timesheet module): "Overlapping times" for the entry's week (default allowed). */
+    overlapAllowed?: boolean;
+    /** The project settings: grouped Project and Sub-project dropdowns (replaces the free code box). */
+    projectSettings?: PeriodFiling['projects'];
+    /** Where the employee checked in that day: a new entry starts there. */
+    defaultPlace?: { location: WorkLocation; client?: string } | null;
     /** Quick-add row at the bottom of a day (resets after saving). */
     quick?: boolean;
     /** PROTOTYPE-SETUP (Overview, Slice 2): the narrow layout at every width (the description gets its own line). */
@@ -97,6 +109,9 @@ const EntryForm = ({
     session,
     fields = DEFAULT_FILING.fields,
     projectCodes = [],
+    overlapAllowed = true,
+    projectSettings,
+    defaultPlace,
     quick,
     compact,
     hideHint,
@@ -110,11 +125,13 @@ const EntryForm = ({
     const [end, setEnd] = useState(times ? initial?.end ?? '' : '');
     const [hours, setHours] = useState(initial ? formatHoursInput(initial.mins) : '');
     const [code, setCode] = useState(initial?.projectCode ?? '');
+    const [sub, setSub] = useState(initial?.subCode ?? '');
     const [description, setDescription] = useState(initial?.description ?? '');
     const newestWhere = [...others].reverse().find(o => !isDerivedRow(o.id) && o.location);
     const startWhere = initial
         ? { location: initial.location ?? 'OFFICE', client: initial.client ?? '' }
-        : lastWhere ?? { location: newestWhere?.location ?? 'OFFICE', client: newestWhere?.client ?? '' };
+        : (defaultPlace && { location: defaultPlace.location, client: defaultPlace.client ?? '' }) ??
+          lastWhere ?? { location: newestWhere?.location ?? 'OFFICE', client: newestWhere?.client ?? '' };
     const [location, setLocation] = useState<WorkLocation>(startWhere.location);
     const [client, setClient] = useState(startWhere.client);
     const [error, setError] = useState('');
@@ -160,6 +177,14 @@ const EntryForm = ({
 
     const clear = () => setError('');
 
+    // PROTOTYPE-SETUP (Timesheet module): the grouped project dropdown and the chosen project's sub-projects.
+    const choices = projectSettings?.projectsOn ? projectOptions(projectSettings, initial?.projectCode) : null;
+    const showProject = projectSettings ? Boolean(choices) : fields.projectCode;
+    const chosen = choices?.projects.find(p => p.code === code);
+    const subChoices = chosen?.subs ?? [];
+    const projectRequired = projectSettings?.projReq !== 'optional';
+    const blockOverlaps = times && !overlapAllowed;
+
     const save = async () => {
         if (times && start && end && start === end) {
             setError(ENTRY_MESSAGES.sameStartEnd);
@@ -177,14 +202,21 @@ const EntryForm = ({
                     hoursText: times ? '' : hours,
                     description,
                     // Project codes off: an existing code is kept, not shown.
-                    projectCode: fields.projectCode ? code : initial?.projectCode ?? null,
+                    projectCode: !projectSettings && fields.projectCode ? code : initial?.projectCode ?? null,
                     location,
                     client: location === 'CLIENT' ? client : null,
                     id: initial?.id,
                 },
                 others,
-                fields
+                projectSettings ? { ...fields, projectCode: false } : fields,
+                { overlap: !blockOverlaps }
             );
+            if (projectSettings) {
+                const picked = checkEntryProject(projectSettings, { projectCode: code, subCode: sub }, initial);
+                value = { ...value, projectCode: picked.projectCode, subCode: picked.subCode };
+                if (!picked.projectCode) delete value.projectCode;
+                if (!picked.subCode) delete value.subCode;
+            }
         } catch (e) {
             setError(e instanceof RuleError ? e.message : 'Couldn’t save this entry.');
             return;
@@ -287,7 +319,48 @@ const EntryForm = ({
                         />
                     </Field>
                 )}
-                {fields.projectCode && (
+                {choices && (
+                    <Field label="Project" className={box.project}>
+                        <Select
+                            size="small"
+                            aria-label="Project"
+                            showSearch
+                            optionFilterProp="label"
+                            popupMatchSelectWidth={false}
+                            allowClear={!projectRequired}
+                            placeholder={projectRequired ? 'Pick…' : 'None'}
+                            value={code || undefined}
+                            options={[
+                                { label: 'Projects', options: choices.projects.map(p => ({ value: p.code, label: `${p.code} · ${p.name}${p.archived ? ' (archived)' : ''}` })) },
+                                { label: 'Non-project', options: choices.nonProject.map(p => ({ value: p.code, label: `${p.code} · ${p.name}` })) },
+                            ]}
+                            onChange={v => {
+                                setCode(v ?? '');
+                                setSub('');
+                                clear();
+                            }}
+                        />
+                    </Field>
+                )}
+                {choices && subChoices.length > 0 && (
+                    <Field label="Sub-project" className={box.project}>
+                        <Select
+                            size="small"
+                            aria-label="Sub-project"
+                            showSearch
+                            optionFilterProp="label"
+                            popupMatchSelectWidth={false}
+                            placeholder="Pick…"
+                            value={sub || undefined}
+                            options={subChoices.map(x => ({ value: x.code, label: `${x.code} · ${x.name}` }))}
+                            onChange={v => {
+                                setSub(v ?? '');
+                                clear();
+                            }}
+                        />
+                    </Field>
+                )}
+                {!projectSettings && showProject && (
                     <Field label="Project" className={box.project}>
                         <Input
                             size="small"
@@ -354,12 +427,12 @@ const EntryForm = ({
                 </span>
             )}
             {overlaps.length > 0 && (
-                <span className="text-xs text-[var(--peko-text)]" data-overlap-note>
+                <span className={`text-xs ${blockOverlaps ? 'text-red-600' : 'text-[var(--peko-text)]'}`} data-overlap-note>
                     <WarningOutlined className="mr-1" />
                     {overlaps
                         .map(o => `Overlaps ${o.other.description} (${entryTimeText(o.other)}) from ${rangeText(o.from, o.to)}`)
                         .join('; ')}
-                    . Check your timings — you can still save it.
+                    {blockOverlaps ? '. Change the times to save it — overlapping times are off.' : '. Check your timings — you can still save it.'}
                 </span>
             )}
             {!hideHint && <span className="text-xs text-[var(--peko-muted)]">{hint}</span>}
