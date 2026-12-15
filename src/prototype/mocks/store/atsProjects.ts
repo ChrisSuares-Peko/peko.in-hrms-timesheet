@@ -1,26 +1,30 @@
-// PROTOTYPE-SETUP (Timesheet module): Payroll settings → Projects. Projects (with sub-projects, archive / restore,
-// remove while unused) and non-project codes. Every change saves straight away (no Save button, as in the prototype)
+// PROTOTYPE-SETUP (Timesheet module): Payroll settings → Timesheet → Project codes. Projects (with sub codes, archive /
+// restore, remove while unused) and non-project codes, with how many entries use each. Every change saves straight away (no Save button, as in the prototype)
 // and is written to the settings change log under Projects. Rules: src/prototype/rules/timesheetProjects.ts.
 import type { AtsSettings, ProjectsView, SettingsLogEntry, TsCode, TsProject } from '@src/domains/attendanceTimesheet/types';
 import { activeProjectCodes } from '@src/prototype/rules/timesheetEngine';
-import { addNonProj, addProject, addSub, removeNonProj, removeProject, removeSub, renameProject, setArchived } from '@src/prototype/rules/timesheetProjects';
+import { addNonProj, addProject, addSub, codeUsage, removeNonProj, removeProject, removeSub, renameProject, setArchived } from '@src/prototype/rules/timesheetProjects';
 
 import { atsSettings, atsWeeks, getSettings, nowIso, pushSettingsLog } from './atsStore';
 import type { DataMode } from '../envelope';
 
-/** Project codes used on any saved entry (current, approved or the baseline reviewers compare with). */
-const codesInUse = (mode: DataMode) => {
-    const used = new Set<string>();
-    Object.values(atsWeeks.get(mode)).forEach(w =>
-        [w.entries, w.approvedEntries ?? [], w.baselineEntries ?? []].forEach(list => list.forEach(x => x.projectCode && used.add(x.projectCode)))
-    );
-    return used;
-};
+/**
+ * How many saved entries use each code (current, approved or the baseline reviewers compare with; an entry in more
+ * than one counts once).
+ */
+const usageOf = (mode: DataMode) =>
+    codeUsage(Object.values(atsWeeks.get(mode)).flatMap(w => [...w.entries, ...(w.approvedEntries ?? []), ...(w.baselineEntries ?? [])]));
 
 export const projectsView = (mode: DataMode): ProjectsView => {
     const s = getSettings(mode);
-    const used = codesInUse(mode);
-    return { projectsOn: s.projectsOn, subOn: s.subOn, projects: s.projects.map(p => ({ ...p, inUse: used.has(p.code) })), nonProj: s.nonProj };
+    const uses = usageOf(mode);
+    return {
+        projectsOn: s.projectsOn,
+        projReq: s.projReq,
+        subOn: s.subOn,
+        projects: s.projects.map(p => ({ ...p, inUse: Boolean(uses[p.code]), uses: uses[p.code] ?? 0, subs: p.subs.map(x => ({ ...x, uses: uses[`${p.code}|${x.code}`] ?? 0 })) })),
+        nonProj: s.nonProj.map(x => ({ ...x, uses: uses[x.code] ?? 0 })),
+    };
 };
 
 const log = (mode: DataMode, key: string, label: string, before: string | null, after: string | null) => {
@@ -64,7 +68,7 @@ export const changeProject = (mode: DataMode, body: { code?: string; name?: stri
 export const deleteProject = (mode: DataMode, code: string) => {
     const s = getSettings(mode);
     const p = findOf(mode, code);
-    const projects = removeProject(s.projects, code, Boolean(p && codesInUse(mode).has(p.code)));
+    const projects = removeProject(s.projects, code, Boolean(p && usageOf(mode)[p.code]));
     if (p) log(mode, `projects.${p.code}`, 'Projects', label(p), `Removed ${p.code}`);
     return save(mode, { projects });
 };
@@ -73,15 +77,16 @@ export const createSub = (mode: DataMode, body: { project?: string; code?: strin
     const projects = addSub(getSettings(mode).projects, String(body?.project ?? ''), body ?? {});
     const p = projects.find(x => x.code === String(body?.project ?? '').toUpperCase())!;
     const sub = p.subs[p.subs.length - 1];
-    log(mode, `projects.${p.code}.subs.${sub.code}`, `Project ${p.code}: sub-projects`, null, `Added ${label(sub)}`);
+    log(mode, `projects.${p.code}.subs.${sub.code}`, `Project ${p.code}: sub codes`, null, `Added ${label(sub)}`);
     return save(mode, { projects });
 };
 
 export const deleteSub = (mode: DataMode, project: string, sub: string) => {
     const before = findOf(mode, project);
-    const projects = removeSub(getSettings(mode).projects, project, sub);
-    const gone = before?.subs.find(x => x.code === String(sub ?? '').toUpperCase());
-    if (before && gone) log(mode, `projects.${before.code}.subs.${gone.code}`, `Project ${before.code}: sub-projects`, label(gone), `Removed ${gone.code}`);
+    const subCode = String(sub ?? '').toUpperCase();
+    const projects = removeSub(getSettings(mode).projects, project, sub, Boolean(before && usageOf(mode)[`${before.code}|${subCode}`]));
+    const gone = before?.subs.find(x => x.code === subCode);
+    if (before && gone) log(mode, `projects.${before.code}.subs.${gone.code}`, `Project ${before.code}: sub codes`, label(gone), `Removed ${gone.code}`);
     return save(mode, { projects });
 };
 
@@ -96,7 +101,7 @@ export const createNonProj = (mode: DataMode, body: { code?: string; name?: stri
 export const deleteNonProj = (mode: DataMode, code: string) => {
     const s = getSettings(mode);
     const gone = s.nonProj.find(x => x.code === String(code ?? '').toUpperCase());
-    const nonProj = removeNonProj(s.nonProj, code);
+    const nonProj = removeNonProj(s.nonProj, code, Boolean(gone && usageOf(mode)[gone.code]));
     if (gone) log(mode, `nonProj.${gone.code}`, 'Non-project codes', label(gone), `Removed ${gone.code}`);
     return save(mode, { nonProj });
 };

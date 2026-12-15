@@ -1,8 +1,12 @@
-// PROTOTYPE-SETUP (Timesheet module): projects, sub-projects, non-project codes and the project on an entry.
+// PROTOTYPE-SETUP (Timesheet module): projects, sub codes, non-project codes and the project on an entry.
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_NON_PROJECT, DEMO_PROJECTS } from '../timesheetDefaults';
 import {
+    codeUsage,
+    filterProjects,
+    projectStats,
+    usedText,
     addNonProj,
     addProject,
     addSub,
@@ -31,10 +35,10 @@ describe('project codes', () => {
         expect(() => addNonProj(P, NP, { code: '12302', name: 'Clash' })).toThrow('That code is already used.');
     });
 
-    it('sub-project codes are unique within a project but repeat across projects', () => {
+    it('sub codes are unique within a project but repeat across projects', () => {
         expect(P[0].subs.some(s => s.code === '00005')).toBe(true);
         expect(P[1].subs.some(s => s.code === '00005')).toBe(true);
-        expect(() => addSub(P, '12301', { code: '00005', name: 'Again' })).toThrow('This project already has that sub-project code.');
+        expect(() => addSub(P, '12301', { code: '00005', name: 'Again' })).toThrow('This project already has that sub code.');
         const next = addSub(P, 'pay-v2', { code: '00005', name: 'QA testing' });
         expect(next.find(p => p.code === 'PAY-V2')?.subs).toEqual([{ code: '00005', name: 'QA testing' }]);
         expect(removeSub(next, 'PAY-V2', '00005').find(p => p.code === 'PAY-V2')?.subs).toEqual([]);
@@ -74,12 +78,12 @@ describe('the project on an entry', () => {
         expect(() => checkEntryProject(ON, { projectCode: 'XYZ' })).toThrow(/isn’t in the list/);
     });
 
-    it('a sub-project is required when sub-projects are on and the project has some, and must be one of its own', () => {
-        expect(() => checkEntryProject(ON, { projectCode: '12301' })).toThrow('Pick a sub-project.');
+    it('a sub code is required when sub codes are on and the project has some, and must be one of its own', () => {
+        expect(() => checkEntryProject(ON, { projectCode: '12301' })).toThrow('Pick a sub code.');
         expect(() => checkEntryProject(ON, { projectCode: '12302', subCode: '00002' })).toThrow(/isn’t one of this project’s/);
         expect(checkEntryProject(ON, { projectCode: '12302', subCode: '00005' })).toEqual({ projectCode: '12302', subCode: '00005' });
         expect(checkEntryProject(ON, { projectCode: 'ESS-APP' })).toEqual({ projectCode: 'ESS-APP' });
-        // Sub-project codes off: only the project.
+        // Sub codes off: only the project.
         expect(checkEntryProject({ ...ON, subOn: false }, { projectCode: '12301', subCode: '00001' })).toEqual({ projectCode: '12301' });
         expect(projectOptions({ ...ON, subOn: false }).projects[0].subs).toEqual([]);
     });
@@ -96,5 +100,45 @@ describe('the project on an entry', () => {
         expect(codeNames(ON, '12301', '00005')).toBe('Project Peko · QA testing');
         expect(codeNames(ON, 'ADMIN')).toBe('Admin');
         expect(codeNames(ON, 'OLD-1')).toBe('OLD-1');
+    });
+});
+
+// PROTOTYPE-SETUP (Timesheet module, Project codes page): usage, removal while unused, search, Show and the tiles.
+describe('the Project codes page', () => {
+    it('counts each entry once per project and per project + sub code', () => {
+        const uses = codeUsage([
+            { id: 'a', projectCode: '12301', subCode: '00005' },
+            { id: 'b', projectCode: '12301', subCode: '00005' },
+            { id: 'b', projectCode: '12301', subCode: '00005' },
+            { id: 'c', projectCode: '12302', subCode: '00005' },
+            { id: 'd', projectCode: 'BREAK' },
+            { id: 'e' },
+        ]);
+        expect(uses).toEqual({ '12301': 2, '12301|00005': 2, '12302': 1, '12302|00005': 1, BREAK: 1 });
+        expect(usedText(0)).toBe('Not used');
+        expect(usedText(1)).toBe('1 entry');
+        expect(usedText(3)).toBe('3 entries');
+    });
+
+    it('sub codes and non-project codes can only be removed while unused; BREAK is built in', () => {
+        expect(() => removeSub(P, '12301', '00005', true)).toThrow('Entries use this sub code, so it can’t be removed.');
+        expect(removeSub(P, '12301', '00005', false).find(p => p.code === '12301')!.subs.some(x => x.code === '00005')).toBe(false);
+        expect(() => removeNonProj(DEFAULT_NON_PROJECT, 'ADMIN', true)).toThrow('Entries use this code, so it can’t be removed.');
+        expect(() => removeNonProj(DEFAULT_NON_PROJECT, 'BREAK', false)).toThrow(/BREAK/);
+    });
+
+    it('search covers code, project name, sub code and its name; Show filters by status', () => {
+        const list = [...P, { code: 'OLD-1', name: 'Old work', archived: true, subs: [] }];
+        expect(filterProjects(list, 'zoho', 'active').map(p => p.code)).toEqual(['12302']);
+        expect(filterProjects(list, 'qa testing', 'active').map(p => p.code)).toEqual(['12301', '12302']);
+        expect(filterProjects(list, '00002', 'active').map(p => p.code)).toEqual(['12301']);
+        expect(filterProjects(list, '', 'archived').map(p => p.code)).toEqual(['OLD-1']);
+        expect(filterProjects(list, '', 'all')).toHaveLength(list.length);
+        expect(filterProjects(list, 'old', 'active')).toEqual([]);
+    });
+
+    it('tiles: active, sub codes on active projects, non-project codes, archived', () => {
+        const list = [...P, { code: 'OLD-1', name: 'Old work', archived: true, subs: [{ code: 'X', name: 'x' }] }];
+        expect(projectStats(list, DEFAULT_NON_PROJECT)).toEqual({ active: P.length, archived: 1, all: P.length + 1, subs: 9, nonProj: 3 });
     });
 });

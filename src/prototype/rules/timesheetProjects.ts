@@ -1,8 +1,9 @@
-// PROTOTYPE-SETUP (Timesheet module): projects, sub-projects and non-project codes (Payroll settings → Projects), and
-// what an entry can pick. Pure: each change returns the new list or throws a RuleError with the message to show.
-// Rules: project codes are unique across projects and non-project codes; a sub-project code is unique within its
-// project (it can repeat under another one); codes are stored upper-case; an archived project can't be picked for new
-// entries (entries that already use it keep it); a project can only be removed while no entry uses it; BREAK stays.
+// PROTOTYPE-SETUP (Timesheet module): projects, sub codes and non-project codes (Payroll settings → Timesheet →
+// Project codes), and what an entry can pick. Pure: each change returns the new list or throws a RuleError with the
+// message to show. Rules: project codes are unique across projects and non-project codes; a sub code is unique within
+// its project (it can repeat under another one); codes are stored upper-case; an archived project can't be picked for
+// new entries (entries that already use it keep it); a project, sub code or non-project code can only be removed while
+// no entry uses it; BREAK is built in. Usage counts: codeUsage.
 // Unit tests: ./__tests__/timesheetProjects.test.ts.
 import type { AtsSettings, TsCode, TsProject } from '@src/domains/attendanceTimesheet/types';
 
@@ -12,10 +13,12 @@ export const PROJECT_MESSAGES = {
     need: 'Add a code and a name.',
     format: 'Use a code of up to 20 letters, numbers, dots, dashes or slashes.',
     used: 'That code is already used. Project codes have to be unique.',
-    subUsed: 'This project already has that sub-project code.',
+    subUsed: 'This project already has that sub code.',
     nonProjUsed: 'That code is already used.',
     notFound: 'That project isn’t in the list any more.',
     inUse: 'Entries use this project, so it can’t be removed. Archive it instead.',
+    subInUse: 'Entries use this sub code, so it can’t be removed.',
+    nonProjInUse: 'Entries use this code, so it can’t be removed.',
     breakStays: 'BREAK can’t be removed.',
     name: 'Give the project a name.',
 } as const;
@@ -77,8 +80,11 @@ export const addSub = (projects: TsProject[], code: string, input: { code?: unkn
     });
 };
 
-export const removeSub = (projects: TsProject[], code: string, sub: string): TsProject[] =>
-    update(projects, code, p => ({ ...p, subs: p.subs.filter(s => s.code !== String(sub ?? '').toUpperCase()) }));
+/** Only while no entry uses it (`inUse`). */
+export const removeSub = (projects: TsProject[], code: string, sub: string, inUse = false): TsProject[] => {
+    if (inUse) fail(PROJECT_MESSAGES.subInUse);
+    return update(projects, code, p => ({ ...p, subs: p.subs.filter(s => s.code !== String(sub ?? '').toUpperCase()) }));
+};
 
 export const addNonProj = (projects: TsProject[], nonProj: TsCode[], input: { code?: unknown; name?: unknown }): TsCode[] => {
     const c = cleanCode(input);
@@ -86,10 +92,46 @@ export const addNonProj = (projects: TsProject[], nonProj: TsCode[], input: { co
     return [...nonProj, c];
 };
 
-export const removeNonProj = (nonProj: TsCode[], code: string): TsCode[] => {
+/** Not BREAK (built in), and only while no entry uses it (`inUse`). */
+export const removeNonProj = (nonProj: TsCode[], code: string, inUse = false): TsCode[] => {
     const c = String(code ?? '').toUpperCase();
     if (c === 'BREAK') fail(PROJECT_MESSAGES.breakStays);
+    if (inUse) fail(PROJECT_MESSAGES.nonProjInUse);
     return nonProj.filter(x => x.code !== c);
+};
+
+// ---- usage and the Project codes page ------------------------------------------------------------------------------
+
+/** How many entries use each code: `uses[code]` and, for a sub code, `uses['12301|00005']`. Each entry counts once. */
+export const codeUsage = (entries: { id: string; projectCode?: string; subCode?: string }[]): Record<string, number> => {
+    const seen = new Set<string>();
+    const uses: Record<string, number> = {};
+    entries.forEach(e => {
+        if (!e.projectCode || seen.has(e.id)) return;
+        seen.add(e.id);
+        uses[e.projectCode] = (uses[e.projectCode] ?? 0) + 1;
+        if (e.subCode) uses[`${e.projectCode}|${e.subCode}`] = (uses[`${e.projectCode}|${e.subCode}`] ?? 0) + 1;
+    });
+    return uses;
+};
+
+/** "3 entries" · "1 entry" · "Not used". */
+export const usedText = (n: number) => (n ? `${n} ${n === 1 ? 'entry' : 'entries'}` : 'Not used');
+
+export type ProjectShow = 'active' | 'archived' | 'all';
+
+/** The projects table: Show (Active / Archived / All) and search (code, project name, sub code or its name). */
+export const filterProjects = <P extends TsProject>(projects: P[], q: string, show: ProjectShow): P[] => {
+    const qq = q.trim().toLowerCase();
+    const match = (p: P) =>
+        !qq || p.code.toLowerCase().includes(qq) || p.name.toLowerCase().includes(qq) || p.subs.some(x => x.code.toLowerCase().includes(qq) || x.name.toLowerCase().includes(qq));
+    return projects.filter(p => (show === 'all' || (show === 'archived') === Boolean(p.archived)) && match(p));
+};
+
+/** The four tiles and the Show counts. Sub codes count on active projects only. */
+export const projectStats = (projects: TsProject[], nonProj: TsCode[]) => {
+    const active = projects.filter(p => !p.archived);
+    return { active: active.length, archived: projects.length - active.length, all: projects.length, subs: active.reduce((t, p) => t + p.subs.length, 0), nonProj: nonProj.length };
 };
 
 // ---- on entries ---------------------------------------------------------------------------------------------------
@@ -99,7 +141,7 @@ export type ProjectSettings = Pick<AtsSettings, 'projectsOn' | 'projReq' | 'subO
 export interface ProjectOption {
     code: string;
     name: string;
-    /** The project's sub-projects (empty for non-project codes, or while sub-project codes are off). */
+    /** The project's sub codes (empty for non-project codes, or while sub codes are off). */
     subs: TsCode[];
     archived?: boolean;
 }
@@ -115,12 +157,12 @@ export const projectOptions = (s: ProjectSettings, current?: string | null): { p
     nonProject: s.nonProj.map(x => ({ code: x.code, name: x.name, subs: [] })),
 });
 
-/** PROTOTYPE-SETUP (Timesheet module): the code as a file cell — "12301 / 00005" with a sub-project. */
+/** PROTOTYPE-SETUP (Timesheet module): the code as a file cell — "12301 / 00005" with a sub code. */
 export const fileCode = (project?: string | null, sub?: string | null) => (project ? `${project}${sub ? ` / ${sub}` : ''}` : '');
 
 /**
- * A file's Project code cell (and the optional Sub-project code cell) → project and sub-project. "12301 / 00005" (the
- * download's form; spaces around the slash, as codes may contain "/") splits; a separate sub-project cell wins.
+ * A file's Project code cell (and the optional Sub code cell) → project and sub code. "12301 / 00005" (the
+ * download's form; spaces around the slash, as codes may contain "/") splits; a separate sub code cell wins.
  */
 export const parseFileCode = (cell: string, subCell = ''): { projectCode: string; subCode: string } => {
     const both = /^(.+?)\s+\/\s+(.+)$/.exec(cell.trim());
@@ -129,7 +171,7 @@ export const parseFileCode = (cell: string, subCell = ''): { projectCode: string
     return { projectCode, subCode };
 };
 
-/** A code for the template's examples: the first active project (with its first sub-project when they're on). */
+/** A code for the template's examples: the first active project (with its first sub code when they're on). */
 export const exampleCode = (s: ProjectSettings) => {
     const p = s.projects.find(x => !x.archived);
     if (!s.projectsOn || !p) return '';
@@ -153,14 +195,14 @@ export const ENTRY_PROJECT_MESSAGES = {
     required: 'Pick a project, or a non-project code such as Break.',
     unknown: 'That project code isn’t in the list.',
     archived: 'That project is archived. Pick another one.',
-    sub: 'Pick a sub-project.',
-    subUnknown: 'That sub-project isn’t one of this project’s.',
+    sub: 'Pick a sub code.',
+    subUnknown: 'That sub code isn’t one of this project’s.',
 } as const;
 
 /**
- * An entry's project and sub-project per the settings (straight away). Off: nothing is asked (a code already on the
+ * An entry's project and sub code per the settings (straight away). Off: nothing is asked (a code already on the
  * entry is kept). On: required or optional; the code must be a project or a non-project code; an archived project only
- * if the entry already had it (`before`); with sub-project codes on, a project that has sub-projects needs one of them.
+ * if the entry already had it (`before`); with sub codes on, a project that has sub codes needs one of them.
  * Returns what to store.
  */
 export const checkEntryProject = (
