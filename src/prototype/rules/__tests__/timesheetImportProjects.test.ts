@@ -1,5 +1,5 @@
 // PROTOTYPE-SETUP (Timesheet module, step 8): upload / download with the timesheet rules — project, non-project and
-// sub-project codes ("12301 / 00005"), each date's entry mode, overlaps only refused when "Overlapping times" is off.
+// sub codes ("12301 / 00005"), each date's entry mode, overlaps only refused when "Overlapping times" is off.
 import { describe, expect, it } from 'vitest';
 
 import type { TimesheetEntry, TimesheetFields } from '@src/domains/attendanceTimesheet/types';
@@ -28,7 +28,7 @@ const HEADER = 'Date,Start time,End time,Hours,Location,Project code,Description
 const file = (...rows: string[]) => [HEADER, ...rows].join('\n');
 
 describe('codes in a file', () => {
-    it('"12301 / 00005" splits; a code with a slash and no spaces stays whole; a Sub-project code column wins', () => {
+    it('"12301 / 00005" splits; a code with a slash and no spaces stays whole; a Sub code column wins', () => {
         expect(parseFileCode('12301 / 00005')).toEqual({ projectCode: '12301', subCode: '00005' });
         expect(parseFileCode('ab/12')).toEqual({ projectCode: 'AB/12', subCode: '' });
         expect(parseFileCode('12301', '00002')).toEqual({ projectCode: '12301', subCode: '00002' });
@@ -41,7 +41,7 @@ describe('codes in a file', () => {
         expect(exportEntryRow(x, 'Saved', true)[5]).toBe('12301 / 00005');
     });
 
-    it('the template example uses an active project and its first sub-project', () => {
+    it('the template example uses an active project and its first sub code', () => {
         expect(exampleCode(PROJECTS)).toBe('12301 / 00001');
         expect(exampleCode({ ...PROJECTS, subOn: false })).toBe('12301');
         expect(exampleCode({ ...PROJECTS, projectsOn: false })).toBe('');
@@ -49,7 +49,7 @@ describe('codes in a file', () => {
 });
 
 describe('upload rules', () => {
-    it('project codes: required, non-project accepted, unknown / archived refused, sub-project required and must belong', () => {
+    it('project codes: required, non-project accepted, unknown / archived refused, sub code required and must belong', () => {
         const archived = { ...PROJECTS, projects: PROJECTS.projects.map(p => (p.code === 'PAY-V2' ? { ...p, archived: true } : p)) };
         const p = analyseImport(
             file(
@@ -82,8 +82,8 @@ describe('upload rules', () => {
         expect(off.rows![0].entry!.projectCode).toBeUndefined();
     });
 
-    it('a Sub-project code column is read', () => {
-        const p = analyseImport(['Date,Start time,End time,Location,Project code,Sub-project code,Description', '2026-10-19,09:00,10:00,Office,12301,00003,Design'].join('\n'), ctx());
+    it('a Sub code column is read', () => {
+        const p = analyseImport(['Date,Start time,End time,Location,Project code,Sub code,Description', '2026-10-19,09:00,10:00,Office,12301,00003,Design'].join('\n'), ctx());
         expect(p.rows![0].entry).toMatchObject({ projectCode: '12301', subCode: '00003' });
     });
 

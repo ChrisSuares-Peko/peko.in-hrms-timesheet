@@ -4,7 +4,7 @@
 // window" marker and (when editable) edit / delete.
 // PROTOTYPE-SETUP (Timesheet filing): the project code (when the company uses them), no times in duration-only
 // filing, and an "Overlaps" marker when the entry shares time with another.
-// PROTOTYPE-SETUP (Timesheet module): codes read "12301 · 00005" with the project and sub-project names on hover.
+// PROTOTYPE-SETUP (Timesheet module): codes read "12301 · 00005" with the project and sub code names on hover.
 import { DeleteOutlined, EditOutlined, WarningFilled } from '@ant-design/icons';
 import { Button, Popconfirm } from 'antd';
 

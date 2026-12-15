@@ -282,7 +282,7 @@ export const SETTING_LABEL: Record<string, string> = {
     lunchIncl: 'Lunch break',
     projectsOn: 'Project codes',
     projReq: 'Project code on every entry',
-    subOn: 'Sub-project codes',
+    subOn: 'Sub codes',
     breaksOn: 'Employees record their breaks',
     projects: 'Projects',
     nonProj: 'Non-project codes',
@@ -334,7 +334,7 @@ export const logValue = (path: string, v: unknown, names: { person: (id: number)
     if ((path === 'projects' || path === 'nonProj') && Array.isArray(v)) {
         return (
             (v as { code: string; name: string; archived?: boolean; subs?: unknown[] }[])
-                .map(p => `${p.code} · ${p.name}${p.archived ? ' (archived)' : ''}${p.subs?.length ? ` (${p.subs.length} sub-project${p.subs.length === 1 ? '' : 's'})` : ''}`)
+                .map(p => `${p.code} · ${p.name}${p.archived ? ' (archived)' : ''}${p.subs?.length ? ` (${p.subs.length} sub code${p.subs.length === 1 ? '' : 's'})` : ''}`)
                 .join(', ') || '—'
         );
     }

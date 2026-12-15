@@ -31,7 +31,7 @@ export const DEFAULT_NON_PROJECT: TsCode[] = [
     { code: 'TRAINING', name: 'Training' },
 ];
 
-/** The prototype's demo projects (two with sub-projects; 00001 / 00005 / 00006 repeat under both). */
+/** The prototype's demo projects (two with sub codes; 00001 / 00005 / 00006 repeat under both). */
 export const DEMO_PROJECTS: TsProject[] = [
     {
         code: '12301',

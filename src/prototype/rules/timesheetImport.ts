@@ -13,8 +13,8 @@
 // description changed; "Break" rows are skipped. Excel files are read as text (sheetCellText) and sent as CSV.
 // PROTOTYPE-SETUP (Timesheet module): with `projects` (the project settings) and `rulesOn` (each date's week rules) a
 // row follows the same rules as the form — start and end or hours only per its week, overlaps refused when
-// "Overlapping times" is off, project / non-project / sub-project codes per checkEntryProject (archived refused). The
-// Project code cell may be "12301 / 00005" (as downloaded); an optional "Sub-project code" column is read too.
+// "Overlapping times" is off, project / non-project / sub codes per checkEntryProject (archived refused). The
+// Project code cell may be "12301 / 00005" (as downloaded); an optional "Sub code" column is read too.
 import type { TimesheetEntry, TimesheetFields, TimesheetLeaveRow, TimesheetStatus, TimesheetWeek, WorkLocation } from '@src/domains/attendanceTimesheet/types';
 
 import {
@@ -39,8 +39,8 @@ import { findOverlaps, rangeText } from './timesheetFiling';
 import { type ProjectSettings, checkEntryProject, fileCode, parseFileCode } from './timesheetProjects';
 
 export const TEMPLATE_COLUMNS = ['Date', 'Start time', 'End time', 'Hours', 'Location', 'Project code', 'Description'] as const;
-/** PROTOTYPE-SETUP (Timesheet module): + the optional Sub-project code column (upload only). */
-export type ImportColumn = (typeof TEMPLATE_COLUMNS)[number] | 'Sub-project code';
+/** PROTOTYPE-SETUP (Timesheet module): + the optional Sub code column (upload only). */
+export type ImportColumn = (typeof TEMPLATE_COLUMNS)[number] | 'Sub code';
 
 /**
  * The template's example rows (`weekStart` = this week's Monday), per the company's fields (f19137e): times and an
@@ -179,7 +179,7 @@ export const IMPORT_MESSAGES = {
  * PROTOTYPE-SETUP (Timesheet v6, Slice 4): the row is this saved entry — the same times (or hours, without times),
  * location and project (when projects are on), as the download writes them; the description may differ.
  */
-/** The row's project (and sub-project) is the entry's. */
+/** The row's project (and sub code) is the entry's. */
 const sameCode = (r: Pick<ImportRow, 'project' | 'sub'>, o: TimesheetEntry) => {
     const c = parseFileCode(r.project, r.sub ?? '');
     return c.projectCode === (o.projectCode ?? '') && c.subCode === (o.subCode ?? '');
@@ -214,12 +214,12 @@ export const HEADER_ALIASES: Record<string, ImportColumn> = {
     project: 'Project code',
     'project code': 'Project code',
     code: 'Project code',
-    'sub-project code': 'Sub-project code',
-    'sub-project': 'Sub-project code',
-    'sub project': 'Sub-project code',
-    'sub project code': 'Sub-project code',
-    subproject: 'Sub-project code',
-    'sub code': 'Sub-project code',
+    'sub-project code': 'Sub code',
+    'sub-project': 'Sub code',
+    'sub project': 'Sub code',
+    'sub project code': 'Sub code',
+    subproject: 'Sub code',
+    'sub code': 'Sub code',
     description: 'Description',
     task: 'Description',
     work: 'Description',
@@ -316,7 +316,7 @@ export interface ImportRow {
     hours: string;
     location: string;
     project: string;
-    /** PROTOTYPE-SETUP (Timesheet module): the optional Sub-project code cell. */
+    /** PROTOTYPE-SETUP (Timesheet module): the optional Sub code cell. */
     sub?: string;
     description: string;
     ready: boolean;
@@ -346,7 +346,7 @@ export interface ImportContext {
     dateOfJoin?: string;
     /** The day's saved entries and its recorded breaks (`break:` ids). */
     existingOn: (date: string) => TimesheetEntry[];
-    /** PROTOTYPE-SETUP (Timesheet module): the project settings (as now) — project / sub-project rules. */
+    /** PROTOTYPE-SETUP (Timesheet module): the project settings (as now) — project / sub code rules. */
     projects?: ProjectSettings;
     /** The rules of the date's week: its entry fields and whether tasks may overlap. */
     rulesOn?: (date: string) => { fields: TimesheetFields; overlap: boolean };
@@ -380,7 +380,7 @@ export const analyseImport = (text: string, ctx: ImportContext): ImportPreview =
             hours: cell('Hours'),
             location: cell('Location'),
             project: cell('Project code'),
-            ...(has('Sub-project code') ? { sub: cell('Sub-project code') } : {}),
+            ...(has('Sub code') ? { sub: cell('Sub code') } : {}),
             description: cell('Description'),
             ready: false,
         };

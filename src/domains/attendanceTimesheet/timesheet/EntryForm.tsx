@@ -17,7 +17,7 @@
 // PROTOTYPE-SETUP (Timesheet module): the form follows the rules of the entry's week — start and end or hours only,
 // and "Overlapping times" (off: an overlap is an error, not a note). With `projectSettings` the project is one dropdown
 // with two groups (Projects, Non-project; an archived project only on an entry that already uses it), "Pick…" when
-// required and "None" when optional, plus a Sub-project dropdown when sub-project codes are on and the project has
+// required and "None" when optional, plus a Sub code dropdown when sub codes are on and the project has
 // some (checkEntryProject, the same as the server). A new entry starts where the employee checked in that day.
 import { useId, useMemo, useState } from 'react';
 
@@ -66,7 +66,7 @@ export interface EntryFormProps {
     projectCodes?: string[];
     /** PROTOTYPE-SETUP (Timesheet module): "Overlapping times" for the entry's week (default allowed). */
     overlapAllowed?: boolean;
-    /** The project settings: grouped Project and Sub-project dropdowns (replaces the free code box). */
+    /** The project settings: grouped Project and Sub code dropdowns (replaces the free code box). */
     projectSettings?: PeriodFiling['projects'];
     /** Where the employee checked in that day: a new entry starts there. */
     defaultPlace?: { location: WorkLocation; client?: string } | null;
@@ -177,7 +177,7 @@ const EntryForm = ({
 
     const clear = () => setError('');
 
-    // PROTOTYPE-SETUP (Timesheet module): the grouped project dropdown and the chosen project's sub-projects.
+    // PROTOTYPE-SETUP (Timesheet module): the grouped project dropdown and the chosen project's sub codes.
     const choices = projectSettings?.projectsOn ? projectOptions(projectSettings, initial?.projectCode) : null;
     const showProject = projectSettings ? Boolean(choices) : fields.projectCode;
     const chosen = choices?.projects.find(p => p.code === code);
@@ -343,10 +343,10 @@ const EntryForm = ({
                     </Field>
                 )}
                 {choices && subChoices.length > 0 && (
-                    <Field label="Sub-project" className={box.project}>
+                    <Field label="Sub code" className={box.project}>
                         <Select
                             size="small"
-                            aria-label="Sub-project"
+                            aria-label="Sub code"
                             showSearch
                             optionFilterProp="label"
                             popupMatchSelectWidth={false}

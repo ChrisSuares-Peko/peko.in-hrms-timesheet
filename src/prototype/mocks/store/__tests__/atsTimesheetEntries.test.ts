@@ -1,5 +1,5 @@
 // PROTOTYPE-SETUP (Timesheet module, step 5): entries follow the rules of their week — start and end or hours only,
-// "Overlapping times" — and the project settings as they are now (project / sub-project / non-project codes).
+// "Overlapping times" — and the project settings as they are now (project / sub code / non-project codes).
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { TimesheetEntryInput } from '@src/domains/attendanceTimesheet/types';
@@ -91,14 +91,14 @@ describe('project codes', () => {
         expect(() => addEntry(M, sneha, entry(date))).not.toThrow();
     });
 
-    it('sub-project codes: required when the project has some, and must be one of its', () => {
+    it('sub codes: required when the project has some, and must be one of its', () => {
         set({ projectsOn: true, subOn: true });
         const date = freeDay();
         expect(() => addEntry(M, sneha, entry(date, { projectCode: '12301' }))).toThrow(ENTRY_PROJECT_MESSAGES.sub);
         expect(() => addEntry(M, sneha, entry(date, { projectCode: '12302', subCode: '00002' }))).toThrow(ENTRY_PROJECT_MESSAGES.subUnknown);
         addEntry(M, sneha, entry(date, { projectCode: '12301', subCode: '00005' }));
         expect(savedOn(date, 'Release checks')).toMatchObject({ projectCode: '12301', subCode: '00005' });
-        // A project with no sub-projects needs none.
+        // A project with no sub codes needs none.
         expect(() => addEntry(M, sneha, entry(date, { start: '23:00', end: '23:30', description: 'Other', projectCode: 'ESS-APP' }))).not.toThrow();
     });
 
@@ -155,7 +155,7 @@ describe('break rows', () => {
     });
 });
 
-// PROTOTYPE-SETUP (Timesheet module, step 8): a downloaded file uploads back cleanly, sub-project codes included.
+// PROTOTYPE-SETUP (Timesheet module, step 8): a downloaded file uploads back cleanly, sub codes included.
 describe('download → upload', () => {
     it('round-trips with "12301 / 00005"', () => {
         set({ projectsOn: true, subOn: true, tsOverlap: true });

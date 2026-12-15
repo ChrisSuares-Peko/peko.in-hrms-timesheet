@@ -1,7 +1,9 @@
 // PROTOTYPE-SETUP (Attendance module): Payroll settings → Timesheet. PROTOTYPE-SETUP (Timesheet module): Timesheet on /
 // off · How time is logged and Hours to log (dated: they apply from next week, with the "applies from Monday" banner)
-// · Filing · Project codes (straight away; the codes are in the Projects tab) · Breaks (shared with Attendance) ·
-// Timesheet approval (submit day / time, Run auto-submit now) · Approvals · Settings change log.
+// · Filing · Project codes (straight away; "View project codes" opens the Project codes page in place of the tab
+// content, ProjectCodesPage) · Breaks (shared with Attendance) · Timesheet approval (submit day / time, Run auto-submit
+// now) · Approvals · Settings change log. The settings stay mounted (hidden) while the Project codes page shows, so
+// unsaved changes aren't lost.
 import { type ReactNode, useState } from 'react';
 
 import {
@@ -31,6 +33,7 @@ import {
 } from '@src/prototype/rules/timesheetEngine';
 import { showToast } from '@src/slices/apiSlice';
 
+import ProjectCodesPage from './ProjectCodesPage';
 import {
     type ApprovalDraft,
     ApprovalSetup,
@@ -111,8 +114,8 @@ const Setting = ({
     </Flex>
 );
 
-const TimesheetSettingsTab = () => {
-    useDevPage('pay:settings:ts');
+const TimesheetSettingsForm = ({ hidden, activeProjects, onViewCodes }: { hidden: boolean; activeProjects: number | null; onViewCodes: () => void }) => {
+    useDevPage(hidden ? null : 'pay:settings:ts');
     const dispatch = useAppDispatch();
     const scope = usePayrollScope();
     const [running, setRunning] = useState(false);
@@ -150,8 +153,10 @@ const TimesheetSettingsTab = () => {
         if (res) dispatch(showToast({ variant: 'success', description: 'Auto-submit run done' }));
     };
 
+    const activeCount = activeProjects ?? settings.projects.filter(p => !p.archived).length;
+
     return (
-        <Flex vertical gap={16} className="w-full min-w-0" data-timesheet-settings>
+        <Flex vertical gap={16} className={`w-full min-w-0 ${hidden ? '!hidden' : ''}`} data-timesheet-settings>
             <SettingsHeader
                 title="Timesheet"
                 tip="Whether employees log timesheets, how time is logged, the hours to log, project codes, breaks, approval and approvers."
@@ -405,15 +410,18 @@ const TimesheetSettingsTab = () => {
                                     <Text className="text-sm font-medium">
                                         <CardTitle
                                             title="Project codes"
-                                            tip="Employees tag each timesheet entry with a project code from the Projects tab, or a non-project code such as Break or Admin."
+                                            tip="Employees tag each timesheet entry with a project code, or a non-project code such as Break or Admin. The codes are on the Project codes page."
                                         />
                                     </Text>
                                     <Text type="secondary" className="text-xs">
                                         {draft.projectsOn
-                                            ? 'Entries are tagged with a project. Manage the codes in the Projects tab.'
-                                            : 'Off. Entries have no project code.'}
+                                            ? `Entries are tagged with a project code. ${activeCount} active project${activeCount === 1 ? '' : 's'}.`
+                                            : 'Off. Entries have no project code. You can set up the codes first with View project codes.'}
                                     </Text>
                                 </Flex>
+                                <Button onClick={onViewCodes} data-view-project-codes>
+                                    View project codes
+                                </Button>
                                 <Switch
                                     checked={draft.projectsOn}
                                     onChange={v => set({ projectsOn: v })}
@@ -443,10 +451,10 @@ const TimesheetSettingsTab = () => {
                                         />
                                     </Setting>
                                     <Setting
-                                        label="Sub-project codes"
+                                        label="Sub codes"
                                         note={
                                             draft.subOn
-                                                ? 'Entries on a project with sub-projects also need a sub-project code (e.g. 12301 · 00005 QA testing).'
+                                                ? 'Entries on a project with sub codes also need a sub code (e.g. 12301 · 00005 QA testing).'
                                                 : 'Only the project code.'
                                         }
                                     >
@@ -454,7 +462,7 @@ const TimesheetSettingsTab = () => {
                                             <Switch
                                                 checked={draft.subOn}
                                                 onChange={v => set({ subOn: v })}
-                                                aria-label="Sub-project codes"
+                                                aria-label="Sub codes"
                                             />
                                             <Text className="text-sm">
                                                 {draft.subOn ? 'On' : 'Off'}
@@ -572,6 +580,18 @@ const TimesheetSettingsTab = () => {
             )}
             <SettingsLogCard tab="ts" refreshKey={logKey} />
         </Flex>
+    );
+};
+
+/** PROTOTYPE-SETUP (Timesheet module): the Timesheet tab — its settings, or the Project codes page opened from them. */
+const TimesheetSettingsTab = () => {
+    const [codes, setCodes] = useState(false);
+    const [activeProjects, setActiveProjects] = useState<number | null>(null);
+    return (
+        <>
+            <TimesheetSettingsForm hidden={codes} activeProjects={activeProjects} onViewCodes={() => setCodes(true)} />
+            {codes && <ProjectCodesPage onBack={() => setCodes(false)} onChange={view => setActiveProjects(view.projects.filter(p => !p.archived).length)} />}
+        </>
     );
 };
 

@@ -16,6 +16,7 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 8. Upload / download — done (`495a764`)
 9. Overview timesheet card — done (`b7e470c`)
 10. Manager and Payroll views — done (`0b33090`)
+11. Docs update (Project codes page, "sub codes") — done
 
 ## Decisions
 
@@ -75,6 +76,15 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
   `ManagerEntryRow`), so codes read "12301 · 00005" with the names on hover there, and each day uses its own fields.
   Hours on team grids and Payroll come from `timesheetDay`, so they're counted the same way. Manager and Payroll edits
   go through the same `checkEntry` as the employee's.
+- **T16 Project codes page (docs update).** The prototype and spec moved the codes from a Projects tab to a page
+  opened with "View project codes" in the Timesheet tab, shown whether codes are on or off. The Projects tab is gone.
+  The page replaces the Timesheet tab's content; the settings form stays mounted (hidden) so unsaved changes aren't
+  lost, and the notes panel follows (`pay:settings:proj` while the page shows). "Used in" counts every saved entry
+  once (current, approved and the reviewers' baseline), per project, per project + sub code and per non-project code.
+  Remove shows only at 0, and the server refuses it otherwise (projects: "Archive it instead"; sub codes and
+  non-project codes: "In use"). Edit changes the name only. "Sub-project" is now "Sub code" everywhere (form, settings,
+  messages, the file column "Sub code"). Upload still reads the older "Sub-project code" headers. The API keeps its
+  paths and function names (`settings/projects/subs`, `addSubProject`).
 
 ---
 

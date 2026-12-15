@@ -390,7 +390,7 @@ Dates: YYYY-MM-DD, DD/MM/YYYY or an Excel date.
 
 Spec: `docs/timesheet/timesheet-module-spec.md`; plan: `docs/timesheet/plan.md`; decisions: `docs/progress.md` (T1–T15).
 Rules: `src/prototype/rules/timesheetEngine.ts` (dated rules, targets, logged time, gaps, short / over),
-`timesheetProjects.ts` (projects, sub-projects, non-project codes, entry checks), `timesheetImport.ts` (files). Store:
+`timesheetProjects.ts` (projects, sub codes, non-project codes, entry checks), `timesheetImport.ts` (files). Store:
 `atsStore.timesheetDay` / `weekView`, `atsEss` (entries, submit), `atsTeam.runSubmissionDay`, `atsProjects.ts`. Tests:
 `rules/__tests__/timesheetEngine.test.ts`, `timesheetProjects.test.ts`, `timesheetImportProjects.test.ts`,
 `mocks/store/__tests__/atsTimesheetSettings.test.ts`, `atsTimesheetEntries.test.ts`, `atsTimesheetSubmit.test.ts`,
@@ -414,16 +414,20 @@ week keeps the first snapshot. Rules for a date: the earliest `tsHist` entry wit
 values. `timesheetFiling.fields` / `projectCodes` are still returned and derived (older readers). A body with only
 `timesheetFiling.fields` sets `tsEntry` / `projectsOn` straight away.
 
-### Projects (Payroll settings → Projects; codes may contain "/", so they go in the body or query)
+### Project codes (Payroll settings → Timesheet → Project codes; codes may contain "/", so they go in the body or query)
+
+`ProjectsView`: `{ projectsOn, projReq, subOn, projects: [{ code, name, archived, inUse, uses, subs: [{ code, name, uses }] }],
+nonProj: [{ code, name, uses }] }`. `uses` = how many saved entries use the code (current, approved and the
+reviewers' baseline; each entry once). Remove is refused while `uses > 0`.
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
-| GET | `settings/projects` | — | `ProjectsView` (`inUse` per project) |
+| GET | `settings/projects` | — | `ProjectsView` |
 | POST | `settings/projects` | `{ code, name }` | `ProjectsView` |
 | PUT | `settings/projects` | `{ code, name?, archived? }` | `ProjectsView` |
-| DELETE | `settings/projects?code=` | — | `ProjectsView` (409 when entries use it: archive instead) |
-| POST / DELETE | `settings/projects/subs` | `{ project, code, name }` / `?project=&code=` | `ProjectsView` |
-| POST / DELETE | `settings/non-project-codes` | `{ code, name }` / `?code=` | `ProjectsView` (BREAK can't be removed) |
+| DELETE | `settings/projects?code=` | — | `ProjectsView` (400 when entries use it: archive instead) |
+| POST / DELETE | `settings/projects/subs` | `{ project, code, name }` / `?project=&code=` | `ProjectsView` (400 while entries use the sub code) |
+| POST / DELETE | `settings/non-project-codes` | `{ code, name }` / `?code=` | `ProjectsView` (BREAK can't be removed; 400 while entries use the code) |
 
 ### Week view additions
 
@@ -439,7 +443,7 @@ values. `timesheetFiling.fields` / `projectCodes` are still returned and derived
 | `TimesheetWeekView` | `short` | `ShortItem[]`: `{ kind: 'day', date, target, logged, gap, gaps }` or `{ kind: 'week', weekStart, target, logged, gap, days }`. |
 | `PeriodFiling` | `projects` | `{ projectsOn, projReq, subOn, projects, nonProj }` for the form's dropdowns. |
 | `TimesheetWeek` | `shortNoted` | Auto-submit skipped it and told the employee. |
-| `TimesheetEntry` | `subCode` | The sub-project. |
+| `TimesheetEntry` | `subCode` | The sub code. |
 
 Break rows (`TimesheetDay.breaks`) are shown only with attendance + timesheet and `breaksOn`. Timesheet-only
 overtime = logged time (no leave rows; no BREAK entries while lunch isn't included) over the day's target.
@@ -449,11 +453,11 @@ overtime = logged time (no leave rows; no BREAK entries while lunch isn't includ
 - `POST/PUT timesheet/entries…` check the entry against its week's rules: `tsEntry` (times or hours), `tsOverlap`
   (off: 400 "Overlaps with 9:45 AM – 11:15 AM (…)."; breaks, leave and holiday rows are never overlapped), and the
   project settings now: required / optional, project or non-project code, archived only if the entry already had it,
-  sub-project required (and the project's) when `subOn` and the project has some. Codes are ignored while
+  sub code required (and the project's) when `subOn` and the project has some. Codes are ignored while
   `projectsOn` is off; an entry keeps the code it had.
 - `POST timesheet/weeks/:weekStart/submit` on a short period: **422** "Log the missing time to submit: Mon 14 Dec —
   30m not logged; …". `acknowledged` is no longer needed.
 - Auto-submit (`runSubmissionDay`) skips short periods (`skipped[]` in the result) and sends one in-app notice
   (`kind: 'timesheet'`, "Timesheet not submitted", link `{ to: 'timesheet', date }`).
-- Upload / download: the Project code cell is "12301 / 00005" with a sub-project. Upload also reads an optional
-  "Sub-project code" column, and checks each row with its date's rules and the project settings.
+- Upload / download: the Project code cell is "12301 / 00005" with a sub code. Upload also reads an optional
+  "Sub code" column, and checks each row with its date's rules and the project settings.

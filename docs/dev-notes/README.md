@@ -51,7 +51,7 @@ It is shown only in the prototype build (`VITE_PROTOTYPE`, see the root `README.
 | `pay:employees` | Payroll → Employees | `dashboard/Payroll/pages/Employees.tsx` |
 | `pay:settings:leave:types` · `…:holidays` · `…:config` · `…:approvals` | Payroll settings → Leave Policies sub-tabs | `leave/settings/LeavePoliciesTab.tsx` |
 | `pay:settings:att` · `pay:settings:ts` · `pay:settings:ot` | Payroll settings → Attendance · Timesheet · Overtime | `payroll/settings/AttendanceSettingsTab.tsx` · `TimesheetSettingsTab.tsx` · `OvertimeSettingsTab.tsx` |
-| `pay:settings:proj` | Payroll settings → Projects (only while project codes are on) | `payroll/settings/ProjectsSettingsTab.tsx` |
+| `pay:settings:proj` | Payroll settings → Timesheet → Project codes (opened with View project codes) | `payroll/settings/ProjectCodesPage.tsx` |
 | `pay:settings:reimb` | Payroll settings → Reimbursements | `dashboard/Payroll/pages/OrganizationSettings.tsx` |
 | `pay:settings:other` | Other Payroll settings tabs (no notes: empty state) | `dashboard/Payroll/pages/OrganizationSettings.tsx` |
 

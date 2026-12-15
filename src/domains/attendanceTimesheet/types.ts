@@ -138,7 +138,7 @@ export type ShortItem =
     | { kind: 'day'; date: string; target: number; logged: number; gap: number; gaps: TsGap[] }
     | { kind: 'week'; weekStart: string; target: number; logged: number; gap: number; days: { date: string; target: number; logged: number; gap: number }[] };
 
-/** PROTOTYPE-SETUP (Timesheet module): a project, sub-project or non-project code. */
+/** PROTOTYPE-SETUP (Timesheet module): a project, sub code or non-project code. */
 export interface TsCode {
     code: string;
     name: string;
@@ -152,9 +152,12 @@ export interface TsProject extends TsCode {
 /** PROTOTYPE-SETUP (Timesheet module): Payroll settings → Projects. `inUse` = an entry uses it (can't be removed). */
 export interface ProjectsView {
     projectsOn: boolean;
+    /** PROTOTYPE-SETUP (Timesheet module, Project codes page): for the state chips. */
+    projReq: 'required' | 'optional';
     subOn: boolean;
-    projects: (TsProject & { inUse: boolean })[];
-    nonProj: TsCode[];
+    /** `uses`: how many timesheet entries use it (current, approved and the reviewers' baseline; each entry once). */
+    projects: (Omit<TsProject, 'subs'> & { inUse: boolean; uses: number; subs: (TsCode & { uses: number })[] })[];
+    nonProj: (TsCode & { uses: number })[];
 }
 
 /** PROTOTYPE-SETUP (Payroll settings → ESS): which Payroll-owned ESS pages employees see (both off by default). */
@@ -851,7 +854,7 @@ export interface TimesheetEntry {
     description: string;
     /** PROTOTYPE-SETUP (Timesheet filing): the project code, when the company asks for one. */
     projectCode?: string;
-    /** PROTOTYPE-SETUP (Timesheet module): the project's sub-project code (when sub-project codes are on). */
+    /** PROTOTYPE-SETUP (Timesheet module): the project's sub code (when sub codes are on). */
     subCode?: string;
     /** PROTOTYPE-SETUP (Final batch, Slice 1): where it was worked from (Both / Timesheet-only modes); default Office. */
     location?: WorkLocation;
@@ -875,7 +878,7 @@ export interface TimesheetEntryInput {
     description: string;
     /** PROTOTYPE-SETUP (Timesheet filing): required when the company turns project codes on. */
     projectCode?: string | null;
-    /** PROTOTYPE-SETUP (Timesheet module): required when sub-project codes are on and the project has sub-projects. */
+    /** PROTOTYPE-SETUP (Timesheet module): required when sub codes are on and the project has sub codes. */
     subCode?: string | null;
     /** PROTOTYPE-SETUP (Final batch, Slice 1): where it was worked from; default Office. */
     location?: WorkLocation | null;

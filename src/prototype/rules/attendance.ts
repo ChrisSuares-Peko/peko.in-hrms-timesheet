@@ -362,7 +362,7 @@ export const DEFAULT_SETTINGS: AtsSettings = {
     reimbursements: { categories: DEFAULT_REIMBURSEMENT_CATEGORIES, claimWindowDays: 60 },
     timesheetFiling: DEFAULT_FILING,
     // PROTOTYPE-SETUP (Timesheet module): the dated rules (breakMinutes above is the lunch break when it isn't
-    // included), project codes off (required when on), sub-projects off, breaks recorded; the demo projects plus the
+    // included), project codes off (required when on), sub codes off, breaks recorded; the demo projects plus the
     // earlier list's codes, and Break · Admin · Training.
     tsEntry: TS_DEFAULT_RULES.tsEntry,
     tsOverlap: TS_DEFAULT_RULES.tsOverlap,
