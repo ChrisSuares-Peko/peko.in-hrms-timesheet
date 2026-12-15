@@ -4,14 +4,16 @@
 // window" marker and (when editable) edit / delete.
 // PROTOTYPE-SETUP (Timesheet filing): the project code (when the company uses them), no times in duration-only
 // filing, and an "Overlaps" marker when the entry shares time with another.
+// PROTOTYPE-SETUP (Timesheet module): codes read "12301 · 00005" with the project and sub-project names on hover.
 import { DeleteOutlined, EditOutlined, WarningFilled } from '@ant-design/icons';
 import { Button, Popconfirm } from 'antd';
 
 import StatusTag from '@src/components/peko/StatusTag';
 import { DEFAULT_FILING, entryMinutes, formatDuration, usesTimes } from '@src/prototype/rules/attendance';
+import { codeNames, codeText } from '@src/prototype/rules/timesheetProjects';
 
 import { entryTimeLabel } from './managerHelpers';
-import type { TimesheetEntry, TimesheetFields } from '../../types';
+import type { PeriodFiling, TimesheetEntry, TimesheetFields } from '../../types';
 
 export type EntryMark = 'added' | 'edited';
 
@@ -29,9 +31,11 @@ export interface EntryRowProps {
     fields?: TimesheetFields;
     /** Shares time with another entry. */
     overlaps?: boolean;
+    /** PROTOTYPE-SETUP (Timesheet module): the project settings (codes shown while on; names on hover). */
+    projects?: PeriodFiling['projects'];
 }
 
-const ManagerEntryRow = ({ entry, outside, mark, canEdit, busy, onEdit, onDelete, fields = DEFAULT_FILING.fields, overlaps }: EntryRowProps) => (
+const ManagerEntryRow = ({ entry, outside, mark, canEdit, busy, onEdit, onDelete, fields = DEFAULT_FILING.fields, overlaps, projects }: EntryRowProps) => (
     <div
         className={`flex min-w-0 items-start gap-2 rounded-md border-l-[3px] border-solid border-y-0 border-r-0 py-1 pl-2 ${
             outside ? 'border-amber-500 bg-amber-50/60' : 'border-blue-500 bg-[var(--peko-subtle)]'
@@ -45,10 +49,12 @@ const ManagerEntryRow = ({ entry, outside, mark, canEdit, busy, onEdit, onDelete
                 </span>
             </span>
             <span className="min-w-0 break-words text-sm text-[var(--peko-text)]">
-                {fields.projectCode && entry.projectCode && (
-                    <StatusTag className="!mr-1.5 font-mono !text-[11px]" data-project-code>
-                        {entry.projectCode}
-                    </StatusTag>
+                {(projects ? projects.projectsOn : fields.projectCode) && entry.projectCode && (
+                    <span title={projects ? codeNames(projects, entry.projectCode, entry.subCode) : undefined}>
+                        <StatusTag className="!mr-1.5 font-mono !text-[11px]" data-project-code>
+                            {codeText(entry.projectCode, entry.subCode)}
+                        </StatusTag>
+                    </span>
                 )}
                 {entry.description}
             </span>

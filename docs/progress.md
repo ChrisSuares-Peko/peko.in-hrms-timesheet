@@ -14,8 +14,8 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 6. Submit blocking (manual and auto-submit) — done (`38f568e`)
 7. Break rows from attendance — done (`c1b45a7`)
 8. Upload / download — done (`495a764`)
-9. Overview timesheet card — done
-10. Manager and Payroll views — to do
+9. Overview timesheet card — done (`b7e470c`)
+10. Manager and Payroll views — done
 
 ## Decisions
 
@@ -66,6 +66,10 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
   when off) and the project settings (`checkEntryProject`; a downloaded row keeps its entry's archived project). Codes
   are downloaded while project codes are on, optional too. The template's example code is the first active project
   (and its first sub-project).
+- **T15 Manager and Payroll views.** They share the manager frame (`ManagerTimesheetFrame` → day / week views →
+  `ManagerEntryRow`), so codes read "12301 · 00005" with the names on hover there, and each day uses its own fields.
+  Hours on team grids and Payroll come from `timesheetDay`, so they're counted the same way. Manager and Payroll edits
+  go through the same `checkEntry` as the employee's.
 
 ---
 

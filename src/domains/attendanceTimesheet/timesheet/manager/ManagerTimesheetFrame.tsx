@@ -135,6 +135,7 @@ const ManagerTimesheetFrame = ({
                 onFlagAction={onFlagAction}
                 onOpenDay={nav.openDay}
                 fields={view?.filing.fields}
+                projects={view?.filing.projects}
             />
         );
     } else {
@@ -159,6 +160,7 @@ const ManagerTimesheetFrame = ({
                         perspective={perspective}
                         onFlagAction={onFlagAction}
                         fields={view?.filing.fields}
+                        projects={view?.filing.projects}
                     />
                 )}
             </div>

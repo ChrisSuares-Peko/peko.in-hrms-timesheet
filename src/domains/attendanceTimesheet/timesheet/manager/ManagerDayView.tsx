@@ -19,7 +19,7 @@ import ManagerOutsideFlagBanner from './ManagerOutsideFlagBanner';
 import ManagerTimeTrack, { TimeTrackLegend } from './ManagerTimeTrack';
 import { fmtDay } from '../../components/format';
 import { DayStatusTag } from '../../components/StatusTags';
-import type { AtsMode, DayStatus, TimesheetDay, TimesheetEntryInput, TimesheetFields } from '../../types';
+import type { AtsMode, DayStatus, TimesheetDay, TimesheetEntryInput, PeriodFiling, TimesheetFields } from '../../types';
 
 export interface DayEditHandlers {
     busy?: boolean;
@@ -47,6 +47,8 @@ export interface DayViewProps {
     onOpen?: (date: string) => void;
     /** PROTOTYPE-SETUP (Timesheet filing): the company's task-entry fields. */
     fields?: TimesheetFields;
+    /** PROTOTYPE-SETUP (Timesheet module): the project settings (codes and names on entries). */
+    projects?: PeriodFiling['projects'];
 }
 
 const ALWAYS_SHOWN: DayStatus[] = ['on-leave', 'holiday', 'weekly-off', 'worked-off-day'];
@@ -62,8 +64,11 @@ const ManagerDayView = ({
     perspective = 'employee',
     onFlagAction,
     onOpen,
-    fields,
+    fields: periodFields,
+    projects,
 }: DayViewProps) => {
+    // PROTOTYPE-SETUP (Timesheet module): the day's own fields (its week's rules).
+    const fields = day.fields ?? periodFields;
     const [editing, setEditing] = useState<string | null>(null);
     const overlapping = new Set(findOverlaps(day.entries).flatMap(o => [o.a, o.b]));
     const isToday = day.date === today;
@@ -179,6 +184,7 @@ const ManagerDayView = ({
                             }
                             mark={marks?.get(entry.id)}
                             fields={fields}
+                            projects={projects}
                             overlaps={overlapping.has(entry.id)}
                             canEdit={canEdit && editing === null}
                             busy={edit?.busy}
