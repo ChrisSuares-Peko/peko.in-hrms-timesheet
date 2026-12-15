@@ -94,7 +94,20 @@ const LeaveLine = ({ row }: { row: TimesheetLeaveRow }) => (
     </div>
 );
 
-const BreakLine = ({ day, brk, editable, onSave }: { day: TimesheetDay; brk: TimesheetBreakRow; editable: boolean; onSave?: EntriesPanelProps['onBreakDescription'] }) => {
+/** PROTOTYPE-SETUP (Timesheet module): in an hours-only week a break reads "Break · 1h" (no times). */
+const BreakLine = ({
+    day,
+    brk,
+    editable,
+    showTimes = true,
+    onSave,
+}: {
+    day: TimesheetDay;
+    brk: TimesheetBreakRow;
+    editable: boolean;
+    showTimes?: boolean;
+    onSave?: EntriesPanelProps['onBreakDescription'];
+}) => {
     const [editing, setEditing] = useState(false);
     const [value, setValue] = useState(brk.description);
     const save = async () => {
@@ -108,11 +121,12 @@ const BreakLine = ({ day, brk, editable, onSave }: { day: TimesheetDay; brk: Tim
             style={{ background: BREAK_HATCH.replace('#C9CED6', '#F3F4F6').replace('#EEF0F3', '#FFFFFF') }}
             data-break-row
         >
-            <span className="w-[140px] shrink-0 tabular-nums text-[var(--peko-text)]">{entryTimeText({ start: brk.start, end: brk.end })}</span>
-            <span className="w-[56px] shrink-0 tabular-nums text-[var(--peko-muted)]">{formatDuration(brk.minutes)}</span>
+            {showTimes && <span className="w-[140px] shrink-0 tabular-nums text-[var(--peko-text)]">{entryTimeText({ start: brk.start, end: brk.end })}</span>}
+            <span className={`w-[56px] shrink-0 tabular-nums ${showTimes ? 'text-[var(--peko-muted)]' : 'font-medium text-[var(--peko-text)]'}`}>{formatDuration(brk.minutes)}</span>
             <span className="order-last flex min-w-0 basis-full items-center gap-1.5 md:order-none md:flex-1 md:basis-0">
-                <StatusTag className="!m-0">
-                    Break{brk.running ? ' (now)' : ''}
+                <StatusTag className="!m-0" data-break-tag>
+                    {showTimes ? 'Break' : `Break · ${formatDuration(brk.minutes)}`}
+                    {brk.running ? ' (now)' : ''}
                 </StatusTag>
                 {editing ? (
                     <Input
@@ -347,7 +361,7 @@ const EntriesPanel = ({
             {rows.map(r => {
                 if (r.kind === 'leave') return <LeaveLine key={r.l.id} row={r.l} />;
                 if (r.kind === 'break') {
-                    return <BreakLine key={`break-${r.b.index}`} day={day} brk={r.b} editable={!day.locked} onSave={onBreakDescription} />;
+                    return <BreakLine key={`break-${r.b.index}`} day={day} brk={r.b} editable={!day.locked} showTimes={usesTimes(fields)} onSave={onBreakDescription} />;
                 }
                 const { e } = r;
                 return editing === e.id ? (

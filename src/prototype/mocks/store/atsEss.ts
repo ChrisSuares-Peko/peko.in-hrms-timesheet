@@ -161,6 +161,7 @@ import {
     scheduleOf,
     publicHolidayOn,
     leaveNameOn,
+    timesheetBreaksOn,
 } from './atsStore';
 import { SYSTEM_ACTOR, actorOf } from '../data/ats-seed';
 import { MockEmployee, managerOf } from '../data/employees';
@@ -791,7 +792,8 @@ const withBreaks = (mode: DataMode, e: MockEmployee, date: string | undefined, e
     date
         ? [
               ...entries,
-              ...breaksAsEntries(date, breaksOn(mode, e, date), date === today() ? nowMinutes() : undefined),
+              // PROTOTYPE-SETUP (Timesheet module): only the break rows the timesheet shows (Breaks on, attendance + timesheet).
+              ...timesheetBreaksOn(mode, e, date).map(b => ({ id: `break:${b.index}`, date, start: b.start, end: b.end, mins: b.minutes, description: b.description || 'Break' })),
               // PROTOTYPE-SETUP (Leave & team, Slice 1): leave / public-holiday rows block overlapping entries.
               ...leaveRowsAsEntries(date, leaveRowsOn(mode, e, date)),
           ]
@@ -903,7 +905,7 @@ export const timesheetExportOf = (mode: DataMode, e: MockEmployee, from: string,
                 });
         });
         datesBetween(start, to < today() ? to : today()).forEach(d =>
-            breaksAsEntries(d, breaksOn(mode, e, d)).forEach(b => rows.push({ key: `${d} ${b.start} 0`, cells: exportBreakRow(b) }))
+            (timesheetBreaksOn(mode, e, d).length ? breaksAsEntries(d, breaksOn(mode, e, d)) : []).forEach(b => rows.push({ key: `${d} ${b.start} 0`, cells: exportBreakRow(b) }))
         );
         // PROTOTYPE-SETUP (Leave & team, Slice 1): leave / public-holiday rows (Location "Leave" / "Public holiday").
         datesBetween(start, to).forEach(d =>

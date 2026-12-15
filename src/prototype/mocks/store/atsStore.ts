@@ -531,6 +531,15 @@ export const entriesOn = (mode: DataMode, e: MockEmployee, date: string) =>
 export const breaksOn = (mode: DataMode, e: MockEmployee, date: string) =>
     hasCheckIn(getSettings(mode).mode) ? recordOf(mode, e, date)?.breaks ?? [] : [];
 
+/**
+ * PROTOTYPE-SETUP (Timesheet module): the break rows a timesheet shows — only with attendance + timesheet and Breaks
+ * on (timesheet only has no break buttons; with Breaks off there are no break rows, even for breaks recorded before).
+ */
+export const timesheetBreaksOn = (mode: DataMode, e: MockEmployee, date: string): TimesheetBreakRow[] => {
+    const s = getSettings(mode);
+    return s.breaksOn && s.mode === 'both' ? breakRowsOn(mode, e, date) : [];
+};
+
 export const breakRowsOn = (mode: DataMode, e: MockEmployee, date: string): TimesheetBreakRow[] =>
     breaksAsEntries(date, breaksOn(mode, e, date), date === today() ? nowMinutes() : undefined).map(x => {
         const index = Number(x.id.slice('break:'.length));
@@ -774,7 +783,7 @@ export const timesheetDay = (mode: DataMode, e: MockEmployee, date: string, entr
     const rules = tsRulesOn(settings, date);
     const attendance = attendanceDay(mode, e, date);
     const dayEntries = sortEntries(entries.filter(x => x.date === date));
-    const breaks = hasTimesheets(settings.mode) ? breakRowsOn(mode, e, date) : [];
+    const breaks = timesheetBreaksOn(mode, e, date);
     const leaveRows = leaveRowsOn(mode, e, date);
     const fill = prefillOf(leaveRows);
     const employed = date >= e.dateOfJoin;

@@ -124,3 +124,32 @@ describe('the week view gives the form what it needs', () => {
         expect(worked.attendance.inPlace?.location).toMatch(/OFFICE|HOME|CLIENT/);
     });
 });
+
+// PROTOTYPE-SETUP (Timesheet module, step 7): break rows come from attendance — only with attendance + timesheet and
+// Breaks on; they count as logged only while lunch is included.
+describe('break rows', () => {
+    const dayWithBreak = () => weekView(M, sneha, lastMonday()).days.find(d => d.breaks.length && !d.locked)!;
+
+    it('attendance + timesheet, Breaks on: each recorded break is a row, counted while lunch is included', () => {
+        const day = dayWithBreak();
+        expect(day.breaks[0]).toMatchObject({ start: expect.any(String), end: expect.any(String), minutes: expect.any(Number) });
+        set({ lunchIncl: false });
+        const after = weekView(M, sneha, day.date).days.find(d => d.date === day.date)!;
+        expect(after.breaks).toHaveLength(day.breaks.length);
+        expect(after.loggedMinutes).toBe(day.loggedMinutes - day.breaks.reduce((n, b) => n + b.minutes, 0));
+    });
+
+    it('Breaks off: no rows, and the time can be logged as an entry', () => {
+        const day = dayWithBreak();
+        const b = day.breaks[0];
+        set({ breaksOn: false });
+        const after = weekView(M, sneha, day.date).days.find(d => d.date === day.date)!;
+        expect(after.breaks).toEqual([]);
+        expect(() => addEntry(M, sneha, { date: day.date, start: b.start, end: b.end, description: 'Lunch', projectCode: 'BREAK' })).not.toThrow();
+    });
+
+    it('timesheet only: no break rows (a break is an entry with the BREAK code)', () => {
+        set({ attendanceOn: false, timesheetOn: true });
+        expect(weekView(M, sneha, lastMonday()).days.every(d => d.breaks.length === 0)).toBe(true);
+    });
+});

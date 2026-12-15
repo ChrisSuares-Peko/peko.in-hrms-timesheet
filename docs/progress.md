@@ -12,7 +12,7 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 4. Timesheet engine (targets, logged, gaps, short / over, week rule) — done (`c130945`)
 5. ESS entry form and day lines — done (`2e5da0b`, `9926267`)
 6. Submit blocking (manual and auto-submit) — done (`38f568e`)
-7. Break rows from attendance — to do
+7. Break rows from attendance — done
 8. Upload / download — to do
 9. Overview timesheet card — to do
 10. Manager and Payroll views — to do
@@ -57,6 +57,9 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
   `skipped`, sets `shortNoted` and sends one in-app notice ("Timesheet not submitted", opens the Timesheet tab on the
   first short day). The week card shows "X not logged yet. A week can't be submitted until its hours are logged."
   in place of the overlap and gap warnings.
+- **T13 Break rows.** Shown only with attendance + timesheet and Breaks on (`timesheetBreaksOn`). With Breaks off,
+  breaks recorded earlier aren't shown, don't block entries and aren't downloaded. Hours-only weeks show
+  "Break · 1h" with no times.
 
 ---
 
