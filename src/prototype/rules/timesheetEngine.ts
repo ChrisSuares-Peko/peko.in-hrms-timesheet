@@ -3,23 +3,12 @@
 // short / over. No store, no React, no "now" unless passed in. Reference: the prototype's tsRules, expectedFor,
 // tsLoggedMins, tsGaps, tsDueDays, tsShort (docs/prototypes/timesheet-prototype.html).
 // Unit tests: ./__tests__/timesheetEngine.test.ts.
-import type {
-    AtsSettings,
-    TimesheetFields,
-    TsCode,
-    TsProject,
-    TsRuleSnapshot,
-    TsRules,
-} from '@src/domains/attendanceTimesheet/types';
+import type { AtsMode, AtsSettings, ShortItem, TimesheetFields, TsCode, TsGap, TsProject, TsRuleSnapshot, TsRules } from '@src/domains/attendanceTimesheet/types';
 
-import { addDays, weekStartOf } from './attendance';
-import {
-    DEFAULT_NON_PROJECT,
-    DEMO_PROJECTS,
-    LEGACY_PROJECT_NAMES,
-    TS_DATED_KEYS,
-    TS_DEFAULT_RULES,
-} from './timesheetDefaults';
+import { MINUTES_PER_DAY, addDays, clockOf, displayTime, entryEndMinutes, entryMins, entryStartMinutes, isTimed, weekStartOf } from './attendance';
+import { DEFAULT_NON_PROJECT, DEMO_PROJECTS, LEGACY_PROJECT_NAMES, TS_DATED_KEYS, TS_DEFAULT_RULES } from './timesheetDefaults';
+
+export type { ShortItem, TsGap };
 
 export { TS_DATED_KEYS, TS_DEFAULT_RULES };
 
@@ -226,4 +215,192 @@ export const breaksLine = (on: boolean, mode: 'both' | 'attendance' | 'timesheet
     if (mode === 'timesheet')
         return 'There are no break buttons without attendance. Employees log a break as a timesheet entry with the Break code.';
     return 'Not in use while attendance and timesheets are off.';
+};
+
+// ---- the day: target, logged time, gaps ---------------------------------------------------------------------------
+
+/**
+ * A row of the day as the engine sees it: an entry, a recorded break (`isBreak`) or a leave / holiday row (`isLeave`).
+ * Times are clock times; `startNext` / `endNext` put them after midnight.
+ */
+export interface TsRow {
+    start: string | null;
+    end: string | null;
+    startNext?: boolean;
+    endNext?: boolean;
+    mins: number;
+    isBreak?: boolean;
+    isLeave?: boolean;
+    projectCode?: string;
+}
+
+/** What a day's target needs to know about its attendance (attendance + timesheet only). */
+export interface TsDayAttendance {
+    checkIn: string | null;
+    checkOut: string | null;
+    /** Check-in → check-out (so far, while open), breaks included. */
+    minutesAtWork: number;
+    /** An earlier day never checked out: uses the shift until it's fixed. */
+    missing: boolean;
+    /** Breaks recorded with Start / End break. */
+    breakMinutes: number;
+}
+
+/**
+ * The day's hours to log (the prototype's expectedFor).
+ *   full-day leave, or a weekday public holiday, with no check-in ........ the shift (the leave / holiday row fills it)
+ *   timesheet only, working day ............ the shift, or the fixed hours (minus the lunch break when not included)
+ *   timesheet only, weekly off ............................................................................... 0
+ *   attendance + timesheet ............ check-in → check-out; a missing check-out uses the shift; no check-in = 0;
+ *                                       lunch not included → minus the recorded breaks (else the break minutes);
+ *                                       half-day leave adds half a shift
+ *   attendance only / neither ............................................................................... 0
+ */
+export const dayTarget = (input: {
+    mode: AtsMode;
+    rules: TsRules;
+    /** The employee's shift that day, in minutes (break included). */
+    shiftMin: number;
+    weeklyOff: boolean;
+    holiday: boolean;
+    leave: 'full' | 'half' | null;
+    att: TsDayAttendance | null;
+}) => {
+    const { mode, rules: r, shiftMin, att } = input;
+    if (mode !== 'timesheet' && mode !== 'both') return 0;
+    const fullDay = !input.weeklyOff && (input.leave === 'full' || input.holiday);
+    if (fullDay && !att?.checkIn) return shiftMin;
+    const lunch = (m: number, recorded = 0) => (r.lunchIncl ? m : Math.max(0, m - (recorded || r.breakMinutes)));
+    if (mode === 'timesheet') {
+        if (input.weeklyOff) return 0;
+        return lunch(r.tsHrsFrom === 'fixed' ? r.tsFixedMin : shiftMin);
+    }
+    if (!att?.checkIn) return 0;
+    const worked = !att.checkOut && att.missing ? shiftMin : att.minutesAtWork;
+    return lunch(worked, att.breakMinutes) + (input.leave === 'half' ? Math.round(shiftMin / 2) : 0);
+};
+
+const timedRows = (rows: TsRow[]) => rows.filter(isTimed).map(x => [entryStartMinutes(x), entryEndMinutes(x)] as [number, number]);
+
+/**
+ * Time logged that counts toward the day (the prototype's tsLoggedMins): timed rows count the time they cover, so
+ * overlaps count once; hours-only rows add their hours. Break rows count only while lunch is included in the shift.
+ */
+export const loggedMins = (rows: TsRow[], rules: Pick<TsRules, 'lunchIncl'>) => {
+    const list = rows.filter(x => rules.lunchIncl || !x.isBreak);
+    const iv = timedRows(list).sort((a, b) => a[0] - b[0]);
+    let total = 0;
+    let cs: number | null = null;
+    let ce = 0;
+    iv.forEach(([a, b]) => {
+        if (cs === null || a > ce) {
+            if (cs !== null) total += ce - cs;
+            cs = a;
+            ce = b;
+        } else ce = Math.max(ce, b);
+    });
+    if (cs !== null) total += ce - cs;
+    return total + list.filter(x => !isTimed(x)).reduce((t, x) => t + entryMins(x), 0);
+};
+
+const clock = (m: number) => displayTime(clockOf(m % MINUTES_PER_DAY));
+
+/** "9:00–9:30 AM (30m)", "11:30 AM–12:15 PM (45m)". */
+export const gapText = (from: number, to: number) => {
+    const a = clock(from);
+    const b = clock(to);
+    const same = a.slice(-2) === b.slice(-2);
+    return `${same ? a.slice(0, -3) : a}–${b} (${hoursText(to - from)})`;
+};
+
+/**
+ * Attendance + timesheet with start and end times, once checked out: the parts of check-in → check-out no row covers
+ * (entries, breaks and leave rows all cover time). Anything else has no gaps.
+ */
+export const dayGaps = (input: { mode: AtsMode; rules: Pick<TsRules, 'tsEntry'>; window: { from: number; to: number } | null; rows: TsRow[] }): TsGap[] => {
+    if (input.mode !== 'both' || input.rules.tsEntry !== 'time' || !input.window) return [];
+    const { to: end } = input.window;
+    let cur = input.window.from;
+    const out: [number, number][] = [];
+    timedRows(input.rows)
+        .sort((a, b) => a[0] - b[0])
+        .forEach(([x, y]) => {
+            if (cur >= end) return;
+            if (x > cur) out.push([cur, Math.min(x, end)]);
+            cur = Math.max(cur, y);
+        });
+    if (cur < end) out.push([cur, end]);
+    return out.filter(([x, y]) => y - x >= 1).map(([x, y]) => ({ from: x, to: y, minutes: y - x, text: gapText(x, y) }));
+};
+
+/** "Not logged: 9:00–9:30 AM (30m) +1" */
+export const gapChip = (gaps: TsGap[]) => (gaps.length ? `Not logged: ${gaps[0].text}${gaps.length > 1 ? ` +${gaps.length - 1}` : ''}` : '');
+
+/**
+ * Whether a day has to be fully logged before its week can be submitted: past days, plus today once checked out (or
+ * every day in timesheet-only mode). Days before joining never.
+ */
+export const isDue = (input: { date: string; today: string; mode: AtsMode; checkedOut: boolean; employed: boolean }) =>
+    input.employed && (input.date < input.today || (input.date === input.today && (input.mode === 'timesheet' || input.checkedOut)));
+
+// ---- short / over -------------------------------------------------------------------------------------------------
+
+export interface TsDayCheck {
+    date: string;
+    target: number;
+    logged: number;
+    gaps: TsGap[];
+    due: boolean;
+    /** The day's rules (its week's). */
+    rule: TsRules['tsRule'];
+}
+
+/**
+ * What's still short (the prototype's tsShort), over the due days. "Every day": each day with time not logged, or
+ * (attendance + start and end times) gaps. "Across the week": each Monday–Sunday week whose total is short, with its
+ * short days. A short period can't be submitted. Over is fine (it goes towards overtime).
+ */
+export const shortList = (days: TsDayCheck[]): ShortItem[] => {
+    const due = days.filter(d => d.due);
+    const out: ShortItem[] = [];
+    const weeks = new Map<string, TsDayCheck[]>();
+    due.forEach(d => {
+        if (d.rule === 'week') {
+            const ws = weekStartOf(d.date);
+            weeks.set(ws, [...(weeks.get(ws) ?? []), d]);
+        } else if (d.target - d.logged > 0 || d.gaps.length) {
+            out.push({ kind: 'day', date: d.date, target: d.target, logged: d.logged, gap: Math.max(0, d.target - d.logged), gaps: d.gaps });
+        }
+    });
+    weeks.forEach((list, weekStart) => {
+        const target = list.reduce((t, d) => t + d.target, 0);
+        const logged = list.reduce((t, d) => t + d.logged, 0);
+        if (target - logged > 0) {
+            const short = list.filter(d => d.target - d.logged > 0).map(d => ({ date: d.date, target: d.target, logged: d.logged, gap: d.target - d.logged }));
+            out.push({ kind: 'week', weekStart, target, logged, gap: target - logged, days: short });
+        }
+    });
+    return out.sort((a, b) => (a.kind === 'day' ? a.date : a.weekStart).localeCompare(b.kind === 'day' ? b.date : b.weekStart));
+};
+
+/** "1h 30m short this week (38h of 40h)" · "30m not logged" · "Gaps in the day". */
+export const shortText = (x: ShortItem) => {
+    if (x.kind === 'week') return `${hoursText(x.gap)} short this week (${hoursText(x.logged)} of ${hoursText(x.target)})`;
+    return x.gap > 0 ? `${hoursText(x.gap)} not logged` : 'Gaps in the day';
+};
+
+/** The short total ("X not logged yet"). */
+export const shortMinutes = (items: ShortItem[]) => items.reduce((t, x) => t + x.gap, 0);
+
+/**
+ * Overtime from the timesheet (timesheet-only mode): time logged without leave / holiday rows (and without BREAK
+ * entries while lunch isn't included) over the day's target; a weekly off counts in full. With attendance, overtime
+ * still comes from attendance.
+ */
+export const tsOvertimeMins = (input: { rows: TsRow[]; rules: Pick<TsRules, 'lunchIncl'>; target: number; weeklyOff: boolean }) => {
+    const worked = loggedMins(
+        input.rows.filter(x => !x.isLeave && (input.rules.lunchIncl || x.projectCode !== 'BREAK')),
+        input.rules
+    );
+    return Math.max(0, worked - (input.weeklyOff ? 0 : input.target));
 };

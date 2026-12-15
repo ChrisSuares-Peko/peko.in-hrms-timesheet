@@ -27,6 +27,7 @@ import type {
 import {
     DEFAULT_FILING,
     DEFAULT_SETTINGS,
+    MINUTES_PER_DAY,
     OPEN_SESSION_LOOKBACK_DAYS,
     addDays,
     addMonths,
@@ -76,7 +77,7 @@ import {
     switchesOf,
 } from '@src/prototype/rules/attendanceSettings';
 import { COMP_OFF, COMP_OFF_NAME, LOP, LOP_NAME, migrateLeavePolicy, typeLabel } from '@src/prototype/rules/leave';
-import { activeProjectCodes, filingFieldsOf, timesheetSettingsOf } from '@src/prototype/rules/timesheetEngine';
+import { type TsRow, activeProjectCodes, dayGaps, dayTarget, filingFieldsOf, isDue, loggedMins, shortList, timesheetSettingsOf, tsOvertimeMins, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
 import {
     autoSubmitDateFor,
     canSubmitPeriod,
@@ -691,6 +692,12 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
     }
     if (timesheetOnly && status === 'not-checked-in') status = 'upcoming';
     const correction = latestCorrectionOn(mode, e, date);
+    const overtimeOf = () => {
+        if (timesheetOnly) return date <= t ? tsOvertimeOn(mode, e, date, d.isOffDay) : 0;
+        return date < t || (date === t && d.checkOut)
+            ? overtimeMinutes({ mode: settings.mode, settings, isOffDay: d.isOffDay, checkIn: d.checkIn, checkOut: d.checkOut, outDays: d.outDays, loggedMinutes: logged })
+            : 0;
+    };
     return {
         date,
         status,
@@ -718,10 +725,9 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
         ...(rec?.checkIn ? { inLocationText: placeText(checkInLocationOf(rec), placeName(settings)) } : {}),
         ...(rec?.checkIn && rec.checkOut ? { outLocationText: placeText(checkOutLocationOf(rec), placeName(settings)) } : {}),
         // PROTOTYPE-SETUP (HR rules, Slice 1): overtime counts to the check-in day, once checked out.
-        overtimeMinutes:
-            date < t || (date === t && d.checkOut)
-                ? overtimeMinutes({ mode: settings.mode, settings, isOffDay: d.isOffDay, checkIn: d.checkIn, checkOut: d.checkOut, outDays: d.outDays, loggedMinutes: logged })
-                : 0,
+        // PROTOTYPE-SETUP (Timesheet module): timesheet only — logged (without leave rows, and without BREAK entries
+        // while lunch isn't included) over the day's target.
+        overtimeMinutes: overtimeOf(),
         ...(label ? { label } : {}),
         ...lock,
         ...(correction
@@ -733,45 +739,97 @@ export const attendanceDay = (mode: DataMode, e: MockEmployee, date: string): At
 
 // ---- timesheet days & weeks -----------------------------------------------------------------------------
 
+/** PROTOTYPE-SETUP (Timesheet module): a day's rows as the engine sees them (entries, break rows, leave / holiday rows). */
+const tsRowsOf = (entries: TimesheetEntry[], breaks: TimesheetBreakRow[], leaveRows: TimesheetLeaveRow[]): TsRow[] => [
+    ...entries,
+    ...breaks.map(b => ({ start: b.start, end: b.end, mins: b.minutes, isBreak: true })),
+    ...leaveRows.map(r => ({ start: r.start, end: r.end, endNext: r.endMinutes >= MINUTES_PER_DAY, mins: r.minutes, isLeave: true })),
+];
+
+/** PROTOTYPE-SETUP (Timesheet module): leave / holiday for the day's target, from its leave rows. */
+const prefillOf = (leaveRows: TimesheetLeaveRow[]) => {
+    const l = leaveRows.find(r => r.kind === 'LEAVE');
+    let leave: 'full' | 'half' | null = null;
+    if (l) leave = l.half ? 'half' : 'full';
+    return { holiday: leaveRows.some(r => r.kind === 'HOLIDAY'), leave };
+};
+
+/** PROTOTYPE-SETUP (Timesheet module): timesheet-only overtime for a day (see tsOvertimeMins). */
+const tsOvertimeOn = (mode: DataMode, e: MockEmployee, date: string, offDay: boolean) => {
+    const settings = settingsFor(mode, e, date);
+    const rules = tsRulesOn(settings, date);
+    const leaveRows = leaveRowsOn(mode, e, date);
+    const target = dayTarget({ mode: settings.mode, rules, shiftMin: shiftSpan(settings.shift).length, weeklyOff: offDay, ...prefillOf(leaveRows), att: null });
+    return tsOvertimeMins({ rows: tsRowsOf(entriesOn(mode, e, date), [], leaveRows), rules, target, weeklyOff: offDay });
+};
+
+/**
+ * PROTOTYPE-SETUP (Timesheet module): a day of the timesheet with the engine's numbers — the target (dayTarget), the
+ * time logged (loggedMins: covered time once, breaks only while lunch is included), the gaps (attendance + start and
+ * end times, once checked out) and whether it's due — all under the rules of the day's week (tsRulesOn).
+ */
 export const timesheetDay = (mode: DataMode, e: MockEmployee, date: string, entries: TimesheetEntry[]): TimesheetDay => {
-    const settings = settingsFor(mode, e);
+    const settings = settingsFor(mode, e, date);
     const t = today();
+    const rules = tsRulesOn(settings, date);
     const attendance = attendanceDay(mode, e, date);
     const dayEntries = sortEntries(entries.filter(x => x.date === date));
     const breaks = hasTimesheets(settings.mode) ? breakRowsOn(mode, e, date) : [];
     const leaveRows = leaveRowsOn(mode, e, date);
-    let prefill: 'full' | 'half' | null = null;
-    if (leaveRows.length) prefill = leaveRows[0].half ? 'half' : 'full';
-    const window =
-        date < e.dateOfJoin
-            ? { kind: 'none' as const, label: 'Before joining', expectedMinutes: 0 }
-            : dayWindow({ mode: settings.mode, settings, day: attendance, today: t, dateOfJoin: e.dateOfJoin, prefill });
-    // PROTOTYPE-SETUP (HR rules, Slice 3): breaks count as logged. (Leave & team, Slice 1): leave / holiday rows too.
-    const logged =
-        dayEntries.reduce((s, x) => s + entryMins(x), 0) + breaks.reduce((s, b) => s + b.minutes, 0) + leaveRows.reduce((s, r) => s + r.minutes, 0);
+    const fill = prefillOf(leaveRows);
+    const employed = date >= e.dateOfJoin;
+    const window = employed
+        ? dayWindow({ mode: settings.mode, settings, day: attendance, today: t, dateOfJoin: e.dateOfJoin, prefill: fill.leave ?? (fill.holiday ? 'full' : null) })
+        : { kind: 'none' as const, label: 'Before joining', expectedMinutes: 0 };
+    const rows = tsRowsOf(dayEntries, breaks, leaveRows);
+    const checkedIn = hasCheckIn(settings.mode) && Boolean(attendance.checkIn);
+    const att = checkedIn
+        ? {
+              checkIn: attendance.checkIn,
+              checkOut: attendance.checkOut,
+              minutesAtWork: attendance.minutesAtWork,
+              // Still checked in (an open session) isn't missing: the target waits for the check-out.
+              missing: !attendance.open && attendance.status === 'missing-check-out',
+              breakMinutes: attendance.breakMinutes,
+          }
+        : null;
+    const target = employed
+        ? dayTarget({ mode: settings.mode, rules, shiftMin: shiftSpan(settings.shift).length, weeklyOff: isWeeklyOff(date, settings), ...fill, att })
+        : 0;
+    const logged = loggedMins(rows, rules);
+    const closed = window.kind === 'attendance' && !window.open && window.startMinutes !== undefined && window.endMinutes !== undefined;
+    const gaps = closed ? dayGaps({ mode: settings.mode, rules, window: { from: window.startMinutes!, to: window.endMinutes! }, rows }) : [];
+    const due = isDue({ date, today: t, mode: settings.mode, checkedOut: Boolean(attendance.checkOut), employed }) && hasTimesheets(settings.mode);
     const flag = outsideCheckInFlag({ mode: settings.mode, day: attendance, entries: dayEntries });
     const pending = attendance.correction?.state === 'pending' ? attendance.correction : undefined;
     let { locked } = attendance;
     let { lockReason } = attendance;
-    if (date < e.dateOfJoin) {
+    if (!employed) {
         locked = true;
         lockReason = 'Before your joining date.';
     }
     return {
         date,
-        window,
+        window: { ...window, expectedMinutes: target },
         attendance,
         entries: dayEntries,
         breaks,
         leaveRows,
         loggedMinutes: logged,
-        expectedMinutes: window.expectedMinutes,
-        unloggedMinutes: date < t ? Math.max(0, window.expectedMinutes - logged) : 0,
+        expectedMinutes: target,
+        unloggedMinutes: due ? Math.max(0, target - logged) : 0,
+        rules,
+        gaps,
+        due,
         ...(flag ? { outsideCheckIn: { ...flag, ...(pending ? { pendingCorrection: { id: pending.id, statusLabel: pending.statusLabel } } : {}) } } : {}),
         locked,
         ...(lockReason ? { lockReason } : {}),
     };
 };
+
+/** PROTOTYPE-SETUP (Timesheet module): what's still short in a set of days (per day, or per week by its rule). */
+export const shortOfDays = (days: TimesheetDay[]) =>
+    shortList(days.map(d => ({ date: d.date, target: d.expectedMinutes, logged: d.loggedMinutes, gaps: d.gaps, due: d.due, rule: d.rules.tsRule })));
 
 /** The filing period covering `date` (any day in it), with its days. */
 export const weekView = (
@@ -812,6 +870,8 @@ export const weekView = (
         editMode: !hasTimesheets(settings.mode) ? 'read-only' : editModeFor({ approvalEnabled, status: week.status, allDaysLocked, readOnly: opts.readOnly }),
         // PROTOTYPE-SETUP (Timesheet filing): a started draft can be submitted by hand; a sent-back one resubmitted.
         canSubmit: !opts.readOnly && tracked && canSubmitPeriod({ approvalEnabled, status: week.status, allDaysLocked, start, today: t }),
+        // PROTOTYPE-SETUP (Timesheet module): what's still short (a short period can't be submitted).
+        short: tracked ? shortOfDays(days) : [],
         totals: days.reduce(
             (acc, d) => ({
                 loggedMinutes: acc.loggedMinutes + d.loggedMinutes,

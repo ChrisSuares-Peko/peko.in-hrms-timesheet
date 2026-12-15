@@ -8,7 +8,18 @@ import { DEFAULT_SETTINGS } from '../attendance';
 import { settingTab, settingsChanges } from '../attendanceSettings';
 import { TS_DEFAULT_RULES } from '../timesheetDefaults';
 import {
+    type TsDayCheck,
+    type TsRow,
     breaksLine,
+    dayGaps,
+    dayTarget,
+    gapChip,
+    isDue,
+    loggedMins,
+    shortList,
+    shortMinutes,
+    shortText,
+    tsOvertimeMins,
     filingFieldsOf,
     pendingTsChange,
     snapshotTsRules,
@@ -121,5 +132,126 @@ describe('settings wording and the change log', () => {
         expect(by.projReq).toMatchObject({ before: 'Required', after: 'Optional' });
         expect(by.breaksOn).toMatchObject({ label: 'Employees record their breaks', tab: 'breaks' });
         expect(settingTab('projects')).toBe('proj');
+    });
+});
+
+// ---- the engine ----------------------------------------------------------------------------------------------------
+
+const R = TS_DEFAULT_RULES;
+const t = (start: string, end: string, extra: Partial<TsRow> = {}): TsRow => ({ start, end, mins: 0, ...extra });
+const h = (mins: number, extra: Partial<TsRow> = {}): TsRow => ({ start: null, end: null, mins, ...extra });
+const ATT = { checkIn: '09:00', checkOut: '18:00', minutesAtWork: 540, missing: false, breakMinutes: 0 };
+const DAY = { shiftMin: 540, weeklyOff: false, holiday: false, leave: null } as const;
+
+describe('logged time', () => {
+    it('start / end: overlaps count once (9–12 + 11:30–5 = 8h)', () => {
+        expect(loggedMins([t('09:00', '12:00'), t('11:30', '17:00')], R)).toBe(480);
+        expect(loggedMins([t('09:00', '12:00'), t('13:00', '14:00')], R)).toBe(240);
+        // Next-day times: 10 PM – 2 AM.
+        expect(loggedMins([t('22:00', '02:00', { endNext: true })], R)).toBe(240);
+    });
+
+    it('hours only: totals by hours', () => {
+        expect(loggedMins([h(180), h(90), h(60)], R)).toBe(330);
+    });
+
+    it('break rows count only when lunch is included', () => {
+        const rows = [t('09:00', '13:00'), t('13:00', '14:00', { isBreak: true }), t('14:00', '18:00')];
+        expect(loggedMins(rows, { lunchIncl: true })).toBe(540);
+        expect(loggedMins(rows, { lunchIncl: false })).toBe(480);
+        // Hours-only break rows ("Break · 1h").
+        expect(loggedMins([h(240), h(60, { isBreak: true }), h(240)], { lunchIncl: false })).toBe(480);
+    });
+});
+
+describe('day target', () => {
+    it('timesheet only: the shift, or the fixed hours; weekly off 0', () => {
+        expect(dayTarget({ mode: 'timesheet', rules: R, ...DAY, att: null })).toBe(540);
+        expect(dayTarget({ mode: 'timesheet', rules: { ...R, tsHrsFrom: 'fixed', tsFixedMin: 480 }, ...DAY, att: null })).toBe(480);
+        expect(dayTarget({ mode: 'timesheet', rules: R, ...DAY, weeklyOff: true, att: null })).toBe(0);
+    });
+
+    it('lunch not included: the break minutes come off (or the recorded breaks, with attendance)', () => {
+        const out = { ...R, lunchIncl: false, breakMinutes: 60 };
+        expect(dayTarget({ mode: 'timesheet', rules: out, ...DAY, att: null })).toBe(480);
+        expect(dayTarget({ mode: 'both', rules: out, ...DAY, att: ATT })).toBe(480);
+        expect(dayTarget({ mode: 'both', rules: out, ...DAY, att: { ...ATT, breakMinutes: 45 } })).toBe(495);
+        expect(dayTarget({ mode: 'both', rules: R, ...DAY, att: { ...ATT, breakMinutes: 45 } })).toBe(540);
+    });
+
+    it('attendance + timesheet: check-in to check-out; no check-in 0; worked weekly off counts', () => {
+        expect(dayTarget({ mode: 'both', rules: R, ...DAY, att: { ...ATT, checkOut: '17:00', minutesAtWork: 480 } })).toBe(480);
+        expect(dayTarget({ mode: 'both', rules: R, ...DAY, att: null })).toBe(0);
+        expect(dayTarget({ mode: 'both', rules: R, ...DAY, weeklyOff: true, att: { ...ATT, minutesAtWork: 240 } })).toBe(240);
+    });
+
+    it('missing check-out uses the shift until it’s fixed', () => {
+        expect(dayTarget({ mode: 'both', rules: R, ...DAY, att: { ...ATT, checkOut: null, minutesAtWork: 0, missing: true } })).toBe(540);
+    });
+
+    it('half-day leave adds half a shift; full-day leave and weekday holidays are the shift', () => {
+        expect(dayTarget({ mode: 'both', rules: R, ...DAY, leave: 'half', att: { ...ATT, checkOut: '13:30', minutesAtWork: 270 } })).toBe(540);
+        expect(dayTarget({ mode: 'both', rules: R, ...DAY, leave: 'full', att: null })).toBe(540);
+        expect(dayTarget({ mode: 'timesheet', rules: R, ...DAY, holiday: true, att: null })).toBe(540);
+        expect(dayTarget({ mode: 'attendance', rules: R, ...DAY, att: ATT })).toBe(0);
+    });
+});
+
+describe('gaps (attendance + timesheet, start and end times)', () => {
+    const W = { from: 9 * 60, to: 18 * 60 };
+    it('first task late, last task early, a gap mid-day', () => {
+        const gaps = dayGaps({ mode: 'both', rules: R, window: W, rows: [t('09:30', '12:00'), t('12:30', '17:50')] });
+        expect(gaps.map(g => g.text)).toEqual(['9:00–9:30 AM (30m)', '12:00–12:30 PM (30m)', '5:50–6:00 PM (10m)']);
+        expect(gapChip(gaps)).toBe('Not logged: 9:00–9:30 AM (30m) +2');
+    });
+    it('breaks and leave rows cover time; overlapping entries are fine', () => {
+        expect(dayGaps({ mode: 'both', rules: R, window: W, rows: [t('09:00', '13:00'), t('13:00', '14:00', { isBreak: true }), t('12:00', '18:00')] })).toEqual([]);
+    });
+    it('none with hours only, in timesheet only, or before check-out', () => {
+        expect(dayGaps({ mode: 'both', rules: { tsEntry: 'hours' }, window: W, rows: [] })).toEqual([]);
+        expect(dayGaps({ mode: 'timesheet', rules: R, window: W, rows: [] })).toEqual([]);
+        expect(dayGaps({ mode: 'both', rules: R, window: null, rows: [] })).toEqual([]);
+    });
+    it('crosses AM / PM in its text', () => {
+        expect(dayGaps({ mode: 'both', rules: R, window: { from: 690, to: 735 }, rows: [] })[0].text).toBe('11:30 AM–12:15 PM (45m)');
+    });
+});
+
+describe('short and over', () => {
+    const d = (date: string, target: number, logged: number, extra: Partial<TsDayCheck> = {}): TsDayCheck => ({ date, target, logged, gaps: [], due: true, rule: 'day', ...extra });
+
+    it('every day: each short day (or a day with gaps); over is fine; days not due are skipped', () => {
+        const items = shortList([d('2026-12-14', 540, 540), d('2026-12-15', 540, 480), d('2026-12-16', 540, 600), d('2026-12-17', 540, 0, { due: false })]);
+        expect(items).toEqual([{ kind: 'day', date: '2026-12-15', target: 540, logged: 480, gap: 60, gaps: [] }]);
+        expect(shortText(items[0])).toBe('1h not logged');
+        const gap = { from: 540, to: 570, minutes: 30, text: '9:00–9:30 AM (30m)' };
+        expect(shortList([d('2026-12-14', 540, 600, { gaps: [gap] })])[0]).toMatchObject({ gap: 0, gaps: [gap] });
+        expect(shortText(shortList([d('2026-12-14', 540, 600, { gaps: [gap] })])[0])).toBe('Gaps in the day');
+    });
+
+    it('across the week: a short day made up on another day is fine; a short week lists its short days', () => {
+        const week = (mon: number, tue: number) => [d('2026-12-14', 540, mon, { rule: 'week' }), d('2026-12-15', 540, tue, { rule: 'week' })];
+        expect(shortList(week(480, 600))).toEqual([]);
+        const items = shortList(week(480, 540));
+        expect(items).toEqual([{ kind: 'week', weekStart: '2026-12-14', target: 1080, logged: 1020, gap: 60, days: [{ date: '2026-12-14', target: 540, logged: 480, gap: 60 }] }]);
+        expect(shortText(items[0])).toBe('1h short this week (17h of 18h)');
+        expect(shortMinutes(items)).toBe(60);
+    });
+
+    it('days due: past days, today once checked out, or every day in timesheet only', () => {
+        const T = '2026-12-16';
+        expect(isDue({ date: '2026-12-15', today: T, mode: 'both', checkedOut: false, employed: true })).toBe(true);
+        expect(isDue({ date: T, today: T, mode: 'both', checkedOut: false, employed: true })).toBe(false);
+        expect(isDue({ date: T, today: T, mode: 'both', checkedOut: true, employed: true })).toBe(true);
+        expect(isDue({ date: T, today: T, mode: 'timesheet', checkedOut: false, employed: true })).toBe(true);
+        expect(isDue({ date: '2026-12-17', today: T, mode: 'timesheet', checkedOut: false, employed: true })).toBe(false);
+        expect(isDue({ date: '2026-12-15', today: T, mode: 'both', checkedOut: true, employed: false })).toBe(false);
+    });
+
+    it('overtime (timesheet only): logged over the target, without leave rows or BREAK entries when lunch isn’t included', () => {
+        const rows = [t('09:00', '13:00'), t('13:00', '14:00', { projectCode: 'BREAK' }), t('14:00', '19:30'), t('09:00', '13:00', { isLeave: true })];
+        expect(tsOvertimeMins({ rows, rules: { lunchIncl: true }, target: 540, weeklyOff: false })).toBe(90);
+        expect(tsOvertimeMins({ rows, rules: { lunchIncl: false }, target: 480, weeklyOff: false })).toBe(90);
+        expect(tsOvertimeMins({ rows: [h(240)], rules: R, target: 0, weeklyOff: true })).toBe(240);
     });
 });

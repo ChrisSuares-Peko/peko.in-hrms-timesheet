@@ -7,9 +7,9 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 ## Steps
 
 1. Plan (`docs/timesheet/plan.md`) — done
-2. Payroll settings → Timesheet (dated rules, Breaks switch, migration, change log) — to do
-3. Payroll settings → Projects tab — to do
-4. Timesheet engine (targets, logged, gaps, short / over, week rule) — to do
+2. Payroll settings → Timesheet (dated rules, Breaks switch, migration, change log) — done (`56e94e9`)
+3. Payroll settings → Projects tab — done (`71983b3`)
+4. Timesheet engine (targets, logged, gaps, short / over, week rule) — done
 5. ESS entry form and day lines — to do
 6. Submit blocking (manual and auto-submit) — to do
 7. Break rows from attendance — to do
@@ -26,6 +26,21 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
   spec's `breakMin`. `timesheetFiling.fields` / `projectCodes` stay as derived values for older readers.
 - **T3 Baseline.** Before this run 560 tests pass and 2 fail (date-dependent, Leave / Attendance): `ats.test.ts` "late
   day" and `atsRouting.test.ts` "sick leave proof". They are not touched by this run.
+- **T4 Codes not in the lists.** Codes already on entries but missing from the project list are not added as
+  archived projects. Editing such an entry keeps its code (the check only rejects a *new* unknown or archived code).
+- **T5 Older callers.** A body with only `timesheetFiling.fields` sets `tsEntry` / `projectsOn` straight away, with no
+  dated snapshot. The new Timesheet tab always sends the new keys.
+- **T6 Project codes in body / query.** Codes may contain "/", so the Projects endpoints take them in the body or query,
+  never in the path.
+- **T7 Projects tab saves straight away.** No Save / Discard: each add, rename (on blur / Enter), archive, restore or
+  remove is saved and logged as it happens, under its own change-log key.
+- **T8 Breaks switch.** One setting shown on both the Attendance and Timesheet tabs, logged under 'breaks' (shown in
+  both logs). When it's off, Start break is hidden and refused by the server, but End break still shows while a break is
+  running. Unsaved dated-rule changes also show the "applies from Monday" banner.
+- **T9 Engine in the store.** `timesheetDay` takes its target, logged time, gaps and due flag from the engine, under the
+  rules of the day's week (`tsRulesOn`). An open session carried from an earlier day isn't a missing check-out: its
+  target waits for the check-out. Timesheet-only overtime is logged time (no leave rows, and no BREAK entries while
+  lunch isn't included) over the day's target.
 
 ---
 

@@ -124,6 +124,20 @@ export interface TsRuleSnapshot {
     rules: TsRules;
 }
 
+/** PROTOTYPE-SETUP (Timesheet module): uncovered time between check-in and check-out ("9:00–9:30 AM (30m)"). */
+export interface TsGap {
+    /** Minutes from the day's midnight (past 1440 = the next day). */
+    from: number;
+    to: number;
+    minutes: number;
+    text: string;
+}
+
+/** PROTOTYPE-SETUP (Timesheet module): a short day (time not logged, or gaps) or, across the week, a short week. */
+export type ShortItem =
+    | { kind: 'day'; date: string; target: number; logged: number; gap: number; gaps: TsGap[] }
+    | { kind: 'week'; weekStart: string; target: number; logged: number; gap: number; days: { date: string; target: number; logged: number; gap: number }[] };
+
 /** PROTOTYPE-SETUP (Timesheet module): a project, sub-project or non-project code. */
 export interface TsCode {
     code: string;
@@ -1035,8 +1049,14 @@ export interface TimesheetDay {
     /** Entries plus breaks. */
     loggedMinutes: number;
     expectedMinutes: number;
-    /** Expected minus logged (never negative). */
+    /** Expected minus logged (never negative). PROTOTYPE-SETUP (Timesheet module): only on days that are due. */
     unloggedMinutes: number;
+    /** PROTOTYPE-SETUP (Timesheet module): the rules of the day's week (they apply from the week after a change). */
+    rules: TsRules;
+    /** Attendance + start and end times, once checked out: the parts of check-in → check-out no row covers. */
+    gaps: TsGap[];
+    /** Has to be fully logged before its week can be submitted (past days; today once checked out, or timesheet only). */
+    due: boolean;
     outsideCheckIn?: OutsideCheckInFlag;
     locked: boolean;
     lockReason?: string;
@@ -1063,6 +1083,8 @@ export interface TimesheetWeekView {
     mode: AtsMode;
     editMode: TimesheetEditMode;
     canSubmit: boolean;
+    /** PROTOTYPE-SETUP (Timesheet module): what's still short (per day, or per week): a short period can't be submitted. */
+    short: ShortItem[];
     totals: { loggedMinutes: number; expectedMinutes: number; unloggedMinutes: number };
     /** PROTOTYPE-SETUP (Timesheet filing): the period, its fields and when a draft goes out automatically. */
     filing: PeriodFiling;
