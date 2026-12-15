@@ -13,8 +13,8 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 5. ESS entry form and day lines — done (`2e5da0b`, `9926267`)
 6. Submit blocking (manual and auto-submit) — done (`38f568e`)
 7. Break rows from attendance — done (`c1b45a7`)
-8. Upload / download — done
-9. Overview timesheet card — to do
+8. Upload / download — done (`495a764`)
+9. Overview timesheet card — done
 10. Manager and Payroll views — to do
 
 ## Decisions

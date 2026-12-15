@@ -9,6 +9,9 @@
 // PROTOTYPE-SETUP (Final batch, Slice 3): Submit for the period, with the status line, the auto-save note and the same
 // checks as the Timesheet tab (missing details, overlaps, gaps, then checked-in hours not logged — "Submit for
 // approval?"); "Review entries" opens the full timesheet on that day.
+// PROTOTYPE-SETUP (Timesheet module): today's numbers come from the engine (its week's rules); the amber
+// "Not logged: …" chip under the bar; entry lines show their codes ("12301 · 00005", names on hover) while project
+// codes are on; Submit on a short period opens "Log the missing time to submit".
 import { useMemo, useRef, useState } from 'react';
 
 
@@ -21,7 +24,9 @@ import { EssCard, EssSectionHeading } from '@src/components/ess/EssUi';
 import StatusTag from '@src/components/peko/StatusTag';
 import { useAppDispatch } from '@src/hooks/store';
 import { entryMins, entryTimeText, formatDuration, isTimed, locationChip, usesTimes } from '@src/prototype/rules/attendance';
+import { gapChip } from '@src/prototype/rules/timesheetEngine';
 import { PERIOD_NOUN, SubmissionAcknowledgement, SubmissionPrompt, periodKind, reviewPeriod, submissionPrompt } from '@src/prototype/rules/timesheetFiling';
+import { codeNames, codeText } from '@src/prototype/rules/timesheetProjects';
 import { showToast } from '@src/slices/apiSlice';
 
 import { addEntry, submitWeek } from '../api';
@@ -109,8 +114,10 @@ const OvTimesheetCard = ({
     const shown = day.entries.slice(-SHOWN_ENTRIES);
     const more = day.entries.length - shown.length;
     const chip = weekChip(week);
-    const { fields } = week.filing;
+    const fields = day.fields ?? week.filing.fields;
     const times = usesTimes(fields);
+    const { projects } = week.filing;
+    const codeOf = (e: (typeof day.entries)[number]) => (projects?.projectsOn && e.projectCode ? codeText(e.projectCode, e.subCode) : '');
 
     const save = async (value: EntryFormValue) => {
         setBusy(true);
@@ -146,6 +153,11 @@ const OvTimesheetCard = ({
                     {/* PROTOTYPE-SETUP (Final batch, Slice 4): the bar only (no thin meter under it). */}
                     <BarTrack day={day} mode={mode} />
                 </div>
+                {(day.gaps?.length ?? 0) > 0 && (
+                    <StatusTag color="warning" className="!m-0 mt-2" data-gap-chip title={day.gaps.map(g => g.text).join(', ')}>
+                        {gapChip(day.gaps)}
+                    </StatusTag>
+                )}
             </div>
             {shown.length ? (
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -157,10 +169,18 @@ const OvTimesheetCard = ({
                                 </span>
                             )}
                             <span className="tabular-nums text-[var(--peko-muted)]">{formatDuration(entryMins(e))}</span>
-                            <span className="truncate text-[var(--peko-text)]" title={`${locationChip(e.location, e.client)} · ${e.description}`}>
+                            <span
+                                className="truncate text-[var(--peko-text)]"
+                                title={[locationChip(e.location, e.client), codeOf(e) && codeNames(projects, e.projectCode, e.subCode), e.description].filter(Boolean).join(' · ')}
+                            >
                                 <span className="text-[var(--peko-muted)]" data-location-chip>
                                     {locationChip(e.location, e.client)} ·{' '}
                                 </span>
+                                {codeOf(e) && (
+                                    <span className="font-mono text-xs text-[var(--peko-muted)]" data-project-code>
+                                        {codeOf(e)} ·{' '}
+                                    </span>
+                                )}
                                 {e.description}
                             </span>
                         </li>
