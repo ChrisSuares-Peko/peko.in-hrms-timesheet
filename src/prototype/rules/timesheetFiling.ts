@@ -6,6 +6,7 @@
 import type {
     AtsMode,
     AtsSettings,
+    ShortItem,
     FilingFrequency,
     TimesheetDay,
     TimesheetEntry,
@@ -382,6 +383,11 @@ export interface PeriodReview {
      * not logged (the manager may send the period back).
      */
     unlogged: { date: string; minutes: number }[];
+    /**
+     * PROTOTYPE-SETUP (Timesheet module): what's still short (TimesheetWeekView.short). When given, a short period
+     * can't be submitted ('short', blocking) and gaps / unlogged time / overlaps no longer ask to be acknowledged.
+     */
+    short?: ShortItem[];
 }
 
 /** Unlogged time worth a look before submitting. */
@@ -424,7 +430,7 @@ export interface SubmissionAcknowledgement {
     unlogged?: boolean;
 }
 
-export type SubmissionPrompt = 'issues' | 'overlaps' | 'gaps' | 'unlogged' | null;
+export type SubmissionPrompt = 'issues' | 'short' | 'overlaps' | 'gaps' | 'unlogged' | null;
 
 /**
  * What a submission shows before it goes. Manual: entries missing a required field block it ('issues' — review
@@ -439,6 +445,8 @@ export const submissionPrompt = (
 ): SubmissionPrompt => {
     if (trigger === 'auto') return null;
     if (review.issues.length) return 'issues';
+    // PROTOTYPE-SETUP (Timesheet module): time not logged blocks; overlaps were settled when the entries were saved.
+    if (review.short) return review.short.length ? 'short' : null;
     if (review.overlaps.length && !ack.overlaps) return 'overlaps';
     if (gapCount(review) && !ack.gaps) return 'gaps';
     if (review.unlogged?.length && !ack.unlogged) return 'unlogged';

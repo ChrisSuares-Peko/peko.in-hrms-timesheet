@@ -75,7 +75,7 @@ const OvTimesheetCard = ({
     const [prompt, setPrompt] = useState<{ kind: Exclude<SubmissionPrompt, null>; ack: SubmissionAcknowledgement } | null>(null);
     const submitting = useRef(false);
     const navigate = useNavigate();
-    const review = useMemo(() => reviewPeriod({ days: week.days, fields: week.filing.fields, mode: week.mode, today }), [week, today]);
+    const review = useMemo(() => ({ ...reviewPeriod({ days: week.days, fields: week.filing.fields, mode: week.mode, today }), short: week.short }), [week, today]);
     const day = week.days.find(d => d.date === today);
     if (!day) return null;
 

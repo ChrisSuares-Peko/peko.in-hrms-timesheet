@@ -4,6 +4,8 @@
 //   gaps ........ workday time not covered for more than 5 minutes — "Review entries" or "Submit anyway"
 //   unlogged .... PROTOTYPE-SETUP (Final batch, Slice 3): checked-in hours not logged up to today — "Submit for
 //                 approval?" with "Review entries" or "Submit anyway"
+//   short ....... PROTOTYPE-SETUP (Timesheet module): time not logged (per day, or the week total with its short
+//                 days) — blocking: "Log the missing time to submit", "Review entries" only
 // Each row names the day (and entries); clicking it opens that day with the entries outlined. Automatic submission
 // never shows this.
 import { RightOutlined, WarningFilled } from '@ant-design/icons';
@@ -11,6 +13,7 @@ import { Button, Modal } from 'antd';
 import dayjs from 'dayjs';
 
 import { formatDuration } from '@src/prototype/rules/attendance';
+import { shortText } from '@src/prototype/rules/timesheetEngine';
 import { PeriodReview, SubmissionPrompt, gapCount, rangeText } from '@src/prototype/rules/timesheetFiling';
 
 import type { TimesheetEntry } from '../types';
@@ -41,9 +44,16 @@ interface Row {
     date: string;
     ids: string[];
     text: string;
+    /** In place of the day ("Week of 14 Dec"). */
+    label?: string;
 }
 
 const COPY = {
+    short: {
+        title: 'Log the missing time to submit',
+        intro: '',
+        go: null,
+    },
     issues: {
         title: 'Some entries need more details',
         intro: 'Add what’s missing before you submit.',
@@ -79,6 +89,18 @@ const SubmitReviewModal = ({ kind, review, entries, busy, managerName, periodWor
             ids: [o.a, o.b],
             text: `${rangeText(o.from, o.to)}: ${name(o.a)} and ${name(o.b)}`,
         }));
+    } else if (kind === 'short') {
+        rows = (review.short ?? []).map(x =>
+            x.kind === 'day'
+                ? { key: x.date, date: x.date, ids: [], text: [shortText(x), ...x.gaps.map(g => g.text)].join(' · ') }
+                : {
+                      key: x.weekStart,
+                      date: x.days[0]?.date ?? x.weekStart,
+                      ids: [],
+                      label: `Week of ${dayjs(x.weekStart).format('D MMM')}`,
+                      text: [shortText(x), ...x.days.map(d => `${dayjs(d.date).format('ddd')} ${formatDuration(d.gap)}`)].join(' · '),
+                  }
+        );
     } else if (kind === 'unlogged') {
         rows = review.unlogged.map(u => ({ key: u.date, date: u.date, ids: [], text: `${formatDuration(u.minutes)} not logged` }));
     } else {
@@ -92,14 +114,17 @@ const SubmitReviewModal = ({ kind, review, entries, busy, managerName, periodWor
     if (kind === 'overlaps') count = review.overlaps.length;
     if (kind === 'gaps') count = gapCount(review);
     if (kind === 'unlogged') count = review.unlogged.length;
-    const intro = kind === 'unlogged' ? `Some checked-in hours aren’t logged yet. ${managerName ?? 'Your manager'} may send the ${periodWord} back.` : copy.intro;
+    if (kind === 'short') count = rows.length;
+    let { intro }: { intro: string } = copy;
+    if (kind === 'unlogged') intro = `Some checked-in hours aren’t logged yet. ${managerName ?? 'Your manager'} may send the ${periodWord} back.`;
+    if (kind === 'short') intro = `A ${periodWord} can’t be submitted until its hours are logged.`;
 
     return (
         <Modal
             open
             title={
                 <span className="flex items-center gap-2">
-                    <WarningFilled className={kind === 'issues' ? 'text-[var(--peko-primary)]' : 'text-[#F79009]'} />
+                    <WarningFilled className={kind === 'issues' || kind === 'short' ? 'text-[var(--peko-primary)]' : 'text-[#F79009]'} />
                     {copy.title}
                 </span>
             }
@@ -128,8 +153,8 @@ const SubmitReviewModal = ({ kind, review, entries, busy, managerName, periodWor
                             className="flex w-full cursor-pointer items-center justify-between gap-3 border-0 border-b border-solid border-[var(--peko-line)] bg-transparent px-0 py-2 text-left text-[13px] text-[var(--peko-text)] hover:text-[var(--peko-primary)]"
                         >
                             <span className="min-w-0">
-                                <b className="font-medium">{dayText(r.date)}</b>
-                                <span className={kind === 'unlogged' ? 'text-[var(--peko-warning-ink)]' : 'text-[var(--peko-text-2)]'}> · {r.text}</span>
+                                <b className="font-medium">{r.label ?? dayText(r.date)}</b>
+                                <span className={kind === 'unlogged' || kind === 'short' ? 'text-[var(--peko-warning-ink)]' : 'text-[var(--peko-text-2)]'}> · {r.text}</span>
                             </span>
                             <RightOutlined className="shrink-0 text-[10px] text-[var(--peko-muted)]" />
                         </button>

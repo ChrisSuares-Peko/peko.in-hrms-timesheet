@@ -85,11 +85,12 @@ import {
     switchesOf,
 } from '@src/prototype/rules/attendanceSettings';
 import { MATERNITY_CHILD_LABEL, daysText, eventDateLabel, eventInfoText, isMaternity, sandwichOf, shortDate, typeLabel } from '@src/prototype/rules/leave';
-import { activeProjectCodes, filingFieldsOf, sameTsRules, snapshotTsRules, tsRulesFrom, tsRulesOf } from '@src/prototype/rules/timesheetEngine';
+import { type ShortItem, activeProjectCodes, filingFieldsOf, sameTsRules, snapshotTsRules, tsRulesFrom, tsRulesOf } from '@src/prototype/rules/timesheetEngine';
 import { isAutoSubmitDue, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
 
 import { notifyDispute } from './atsDisputes';
 import { attendanceMonthOf, autoSubmitNote, submitWeekRecord, timesheetMonthOf } from './atsEss';
+import { pushNote } from './atsInbox';
 import { applyLeaveDecision, changeBalanceLine, leaveBalanceLine } from './atsLeave';
 import { applyApprovedProfile, atsProfileRequests } from './atsProfile';
 import { StoredClaim, atsCompOffs, atsLeaveCancels, atsLeaveChanges, atsLeaveRequests, atsReimbursements } from './atsRequests';
@@ -1132,6 +1133,9 @@ export const timesheetStatusView = (mode: DataMode, month: string): TimesheetSta
 
 // ---- submission day ---------------------------------------------------------------------------------------
 
+/** PROTOTYPE-SETUP (Timesheet module): the first day to look at for a short item. */
+const shortDateOf = (x: ShortItem) => (x.kind === 'day' ? x.date : (x.days[0]?.date ?? x.weekStart));
+
 /**
  * PROTOTYPE-SETUP (Timesheet filing): the automatic submission for the company's frequency — every draft that is due
  * (periodsDueForSubmission) goes to the manager; the CEO's are auto-approved. It never shows or waits for a warning:
@@ -1153,6 +1157,22 @@ export const runSubmissionDay = (mode: DataMode): SubmissionRunResult => {
         periodsDueForSubmission(withCurrent, t, frequency)
             .filter(w => !periodDates(w).every(d => isDayLocked(mode, d)))
             .forEach(w => {
+                // PROTOTYPE-SETUP (Timesheet module): a short period stays a draft; the employee is told once.
+                const view = weekView(mode, e, w.weekStart);
+                if (view.short.length) {
+                    result.skipped = [...(result.skipped ?? []), { employeeId: e.id, name: e.fullName, weekStart: w.weekStart, periodEnd: periodEndOf(w) }];
+                    if (!w.shortNoted) {
+                        saveWeek(mode, { ...w, shortNoted: true });
+                        pushNote(mode, {
+                            to: e.id,
+                            kind: 'timesheet',
+                            title: 'Timesheet not submitted',
+                            text: `Your timesheet for ${view.filing.period.label} has time that isn’t logged. Log it, then submit.`,
+                            link: { to: 'timesheet', date: shortDateOf(view.short[0]) },
+                        });
+                    }
+                    return;
+                }
                 const next = submitWeekRecord(mode, w, e, true, autoSubmitNote(mode, e, w));
                 saveWeek(mode, next);
                 result.submitted.push({ employeeId: e.id, name: e.fullName, weekStart: w.weekStart, periodEnd: periodEndOf(w), ...(next.status === 'APPROVED' ? { autoApproved: true } : {}) });

@@ -302,30 +302,29 @@ describe('timesheet filing: submission', () => {
         expect(done.week.history.at(-1)).toMatchObject({ action: 'SUBMITTED', detail: expect.stringMatching(/^Submitted (again after edits )?with \d+ overlaps?/) });
     });
 
-    it('a gap over 5 minutes warns before a manual submission; Submit anyway still submits', () => {
+    // PROTOTYPE-SETUP (Timesheet module): time not logged now blocks a submission (it used to warn). More in
+    // atsTimesheetSubmit.test.ts.
+    it('a gap blocks a manual submission until the time is logged', () => {
         const date = pastDay();
         const view = weekView(M, sneha, date);
         const day = view.days.find(d => d.date === date)!;
         // Delete the day's last entry: the end of the day is no longer covered.
         const last = day.entries[day.entries.length - 1];
         const after = deleteEntry(M, sneha, last.id);
-        const review = reviewOf(after);
-        expect(review.gaps.find(g => g.date === date)?.gaps[0]).toMatchObject({ minutes: last.mins });
-        expect(submissionPrompt(review, 'manual', { overlaps: true })).toBe('gaps');
-        expect(submitWeek(M, sneha, after.week.weekStart, { acknowledged: { gaps: true, overlaps: true } }).week.status).toBe('SUBMITTED');
+        expect(after.short.find(x => x.kind === 'day' && x.date === date)).toBeTruthy();
+        expect(() => submitWeek(M, sneha, after.week.weekStart, { acknowledged: { gaps: true, overlaps: true } })).toThrow(/^Log the missing time to submit/);
+        expect(weekView(M, sneha, date).week.status).not.toBe('SUBMITTED');
     });
 
-    it('automatic submission never waits for warnings: gaps are noted in the history, the period still goes', () => {
+    it('automatic submission skips a short period and tells the employee once', () => {
         const date = pastDay();
         const day = weekView(M, sneha, date).days.find(d => d.date === date)!;
         deleteEntry(M, sneha, day.entries[day.entries.length - 1].id);
         const before = weekView(M, sneha, date);
-        expect(submissionPrompt(reviewOf(before), 'auto')).toBeNull();
         const result = runSubmissionDay(M);
-        expect(result.submitted.some(x => x.employeeId === sneha.id && x.weekStart === before.week.weekStart)).toBe(true);
-        const sent = weekView(M, sneha, date).week;
-        expect(sent.status).toBe('SUBMITTED');
-        expect(sent.history.at(-1)).toMatchObject({ action: 'AUTO_SUBMITTED', detail: expect.stringMatching(/not reviewed: .*gaps? over 5 min/) });
+        expect(result.submitted.some(x => x.employeeId === sneha.id && x.weekStart === before.week.weekStart)).toBe(false);
+        expect(result.skipped?.some(x => x.employeeId === sneha.id && x.weekStart === before.week.weekStart)).toBe(true);
+        expect(weekView(M, sneha, date).week).toMatchObject({ status: before.week.status, shortNoted: true });
     });
 
     it('sent back → resubmitted → manager → With Payroll → Payroll approves (Final batch)', () => {

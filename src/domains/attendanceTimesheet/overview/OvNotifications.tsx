@@ -114,7 +114,7 @@ const OvNotifications = ({
                             <li key={n.id}>
                                 <button
                                     type="button"
-                                    onClick={() => n.link && navigate(hrefOf({ tab: 'attendance', ...(n.link.date ? { date: n.link.date } : {}) }))}
+                                    onClick={() => n.link && navigate(hrefOf({ tab: n.link.to === 'timesheet' ? 'timesheet' : 'attendance', ...(n.link.date ? { date: n.link.date } : {}) }))}
                                     className="flex w-full cursor-pointer items-start gap-3 rounded-lg border-0 bg-white px-4 py-3 text-left transition-shadow hover:shadow-sm"
                                 >
                                     <span className="min-w-0 flex-1">

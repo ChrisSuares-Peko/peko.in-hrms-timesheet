@@ -392,6 +392,12 @@ export const shortText = (x: ShortItem) => {
 /** The short total ("X not logged yet"). */
 export const shortMinutes = (items: ShortItem[]) => items.reduce((t, x) => t + x.gap, 0);
 
+/** The week summary line: "1h 30m not logged yet. A week can't be submitted until its hours are logged." */
+export const shortLine = (items: ShortItem[], period = 'week') => {
+    const mins = shortMinutes(items);
+    return `${mins > 0 ? `${hoursText(mins)} not logged yet` : 'Time not logged yet'}. A ${period} can’t be submitted until its hours are logged.`;
+};
+
 /**
  * Overtime from the timesheet (timesheet-only mode): time logged without leave / holiday rows (and without BREAK
  * entries while lunch isn't included) over the day's target; a weekly off counts in full. With attendance, overtime

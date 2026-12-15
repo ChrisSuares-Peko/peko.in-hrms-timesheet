@@ -87,7 +87,7 @@ import {
 } from '@src/prototype/rules/attendanceEngine';
 import { attTrackedOn, attendanceWasOn } from '@src/prototype/rules/attendanceSettings';
 import { countsAgainstLimit } from '@src/prototype/rules/reimbursements';
-import { filingFieldsOf, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
+import { type ShortItem, filingFieldsOf, shortText, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
 import {
     EDITED_AFTER_TEXT,
     SubmissionAcknowledgement,
@@ -1010,6 +1010,12 @@ export const submitWeekRecord = (
     return submitted;
 };
 
+/** PROTOTYPE-SETUP (Timesheet module): "Log the missing time to submit: Mon 14 Dec — 30m not logged; …". */
+export const shortError = (items: ShortItem[]) =>
+    `Log the missing time to submit: ${items
+        .map(x => `${x.kind === 'week' ? `Week of ${dayjs(x.weekStart).format('D MMM')}` : dayjs(x.date).format('ddd D MMM')} — ${shortText(x)}`)
+        .join('; ')}.`;
+
 const weekdayName = (w: string) => w.charAt(0) + w.slice(1).toLowerCase();
 
 /**
@@ -1038,6 +1044,8 @@ export const submitWeek = (mode: DataMode, e: MockEmployee, periodStart: string,
         const n = new Set(review.issues.map(i => i.entryId)).size;
         throw new RuleError(`${n} ${n === 1 ? 'entry needs' : 'entries need'} more details before you submit: ${review.issues[0].message}`, 400);
     }
+    // PROTOTYPE-SETUP (Timesheet module): a short period (time not logged, per day or across the week) can't go.
+    if (view.short.length) throw new RuleError(shortError(view.short), 422);
     const ack = body?.acknowledged ?? {};
     const acknowledged = reviewSummary({ ...review, overlaps: ack.overlaps ? review.overlaps : [], gaps: ack.gaps ? review.gaps : [] });
     saveWeek(mode, submitWeekRecord(mode, week, e, false, acknowledged || undefined));

@@ -12,6 +12,8 @@
 //   Approved ......... "Approved. You can still edit it until payroll is processed; edits need submitting again."
 //   Update requested . "{manager} asked for an update: {comment} Update it, then submit again." (My team, Slice 1)
 //   Approval off / payroll processed: an explanation, no action.
+// PROTOTYPE-SETUP (Timesheet module): a short period says "{X} not logged yet. A week can't be submitted until its
+// hours are logged." (click to review); overlaps and gaps are no longer listed as warnings (they block or are fine).
 import { LeftOutlined, RightOutlined, WarningOutlined } from '@ant-design/icons';
 import { Button, Skeleton } from 'antd';
 import dayjs from 'dayjs';
@@ -19,7 +21,8 @@ import dayjs from 'dayjs';
 import { ESS_CARD } from '@src/components/ess/essTokens';
 import StatusTag from '@src/components/peko/StatusTag';
 import { displayTime, formatDuration } from '@src/prototype/rules/attendance';
-import { FREQUENCY_LABEL, PeriodReview, gapCount, periodKind } from '@src/prototype/rules/timesheetFiling';
+import { shortLine } from '@src/prototype/rules/timesheetEngine';
+import { FREQUENCY_LABEL, PERIOD_NOUN, PeriodReview, gapCount, periodKind } from '@src/prototype/rules/timesheetFiling';
 
 import { WEEK_STATUS } from '../components/format';
 import type { TimesheetWeekView } from '../types';
@@ -85,6 +88,7 @@ export interface WeekStatusCardProps {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+
 const WeekStatusCard = ({ view, today, review, onStepPeriod, onReview, bare = false }: WeekStatusCardProps) => {
     const shell = bare ? '' : ESS_CARD;
     if (!view) {
@@ -101,8 +105,9 @@ const WeekStatusCard = ({ view, today, review, onStepPeriod, onReview, bare = fa
     const warnings = checks
         ? [
               checks.issues.length > 0 && `${plural(new Set(checks.issues.map(i => i.entryId)).size, 'entry', 'entries')} missing details`,
-              checks.overlaps.length > 0 && plural(checks.overlaps.length, 'overlap'),
-              gapCount(checks) > 0 && `${plural(gapCount(checks), 'gap')} over 5 min`,
+              !checks.short && checks.overlaps.length > 0 && plural(checks.overlaps.length, 'overlap'),
+              !checks.short && gapCount(checks) > 0 && `${plural(gapCount(checks), 'gap')} over 5 min`,
+              checks.short?.length && shortLine(checks.short, PERIOD_NOUN[periodKind(filing.period.start, filing.period.end, filing.frequency)]),
           ].filter((x): x is string => Boolean(x))
         : [];
 

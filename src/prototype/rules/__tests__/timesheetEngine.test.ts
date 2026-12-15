@@ -2,7 +2,7 @@
 // targets, logged time, gaps and short / over are added with the engine (step 4).
 import { describe, expect, it } from 'vitest';
 
-import type { AtsSettings } from '@src/domains/attendanceTimesheet/types';
+import type { AtsSettings, ShortItem } from '@src/domains/attendanceTimesheet/types';
 
 import { DEFAULT_SETTINGS } from '../attendance';
 import { settingTab, settingsChanges } from '../attendanceSettings';
@@ -16,6 +16,7 @@ import {
     gapChip,
     isDue,
     loggedMins,
+    shortLine,
     shortList,
     shortMinutes,
     shortText,
@@ -30,6 +31,7 @@ import {
     tsRulesOn,
     weekEndOf,
 } from '../timesheetEngine';
+import { type PeriodReview, submissionPrompt } from '../timesheetFiling';
 
 // Wednesday 16 Dec 2026; its week runs Mon 14 – Sun 20 Dec.
 const WED = '2026-12-16';
@@ -253,5 +255,28 @@ describe('short and over', () => {
         expect(tsOvertimeMins({ rows, rules: { lunchIncl: true }, target: 540, weeklyOff: false })).toBe(90);
         expect(tsOvertimeMins({ rows, rules: { lunchIncl: false }, target: 480, weeklyOff: false })).toBe(90);
         expect(tsOvertimeMins({ rows: [h(240)], rules: R, target: 0, weeklyOff: true })).toBe(240);
+    });
+});
+
+// PROTOTYPE-SETUP (Timesheet module, step 6): the submission prompt with what's short.
+describe('submitting: time not logged blocks', () => {
+    const review = (extra: Partial<PeriodReview> = {}): PeriodReview => ({ issues: [], overlaps: [], gaps: [], timelineChecks: true, skipped: [], unlogged: [], ...extra });
+    const dayShort: ShortItem = { kind: 'day', date: '2026-12-14', target: 540, logged: 510, gap: 30, gaps: [] };
+    it('short → "short" (blocking); missing details still come first', () => {
+        expect(submissionPrompt(review({ short: [dayShort] }), 'manual')).toBe('short');
+        expect(submissionPrompt(review({ short: [dayShort], issues: [{ entryId: 'a', date: '2026-12-14', message: 'x' }] }), 'manual')).toBe('issues');
+    });
+    it('nothing short → no prompt: overlaps, gaps and unlogged time no longer ask to be acknowledged', () => {
+        const noisy = review({ short: [], overlaps: [{ a: 'a', b: 'b', date: '2026-12-14', from: 600, to: 630 }], unlogged: [{ date: '2026-12-14', minutes: 30 }] });
+        expect(submissionPrompt(noisy, 'manual')).toBeNull();
+        // Older callers (no short list) keep the warnings.
+        expect(submissionPrompt({ ...noisy, short: undefined }, 'manual')).toBe('overlaps');
+    });
+    it('automatic submission never prompts', () => {
+        expect(submissionPrompt(review({ short: [dayShort] }), 'auto')).toBeNull();
+    });
+    it('the week card line', () => {
+        expect(shortLine([dayShort], 'week')).toBe('30m not logged yet. A week can’t be submitted until its hours are logged.');
+        expect(shortText(dayShort)).toBe('30m not logged');
     });
 });

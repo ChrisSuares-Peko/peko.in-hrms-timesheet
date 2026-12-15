@@ -182,7 +182,7 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
 
     // ---- submission (PROTOTYPE-SETUP: Timesheet filing) ---------------------------------------------------
 
-    const reviewOf = (v: TimesheetWeekView | null | undefined) => (v ? reviewPeriod({ days: v.days, fields: v.filing.fields, mode: v.mode, today }) : null);
+    const reviewOf = (v: TimesheetWeekView | null | undefined) => (v ? { ...reviewPeriod({ days: v.days, fields: v.filing.fields, mode: v.mode, today }), short: v.short } : null);
     /** The focused period's checks (the card's warnings). */
     const focusReview = useMemo(() => reviewOf(focusWeek), [focusWeek, today]); // eslint-disable-line react-hooks/exhaustive-deps
     /** The period being submitted (the queue's head). */

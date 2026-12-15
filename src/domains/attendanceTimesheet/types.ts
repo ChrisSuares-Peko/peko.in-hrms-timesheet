@@ -367,11 +367,11 @@ export interface InboxNote {
     /** An employee id, or 'HR' (Admin / HR in Payroll). */
     to: number | 'HR';
     /** reminder · auto · deduction · edited · dispute (and later modules' kinds). */
-    kind: 'reminder' | 'auto' | 'deduction' | 'edited' | 'dispute';
+    kind: 'reminder' | 'auto' | 'deduction' | 'edited' | 'dispute' | 'timesheet';
     title: string;
     text: string;
     /** Where Open goes: the attendance tab (with a date), My team, or Payroll → Attendance. */
-    link: { to: 'attendance' | 'team-attendance' | 'team-approvals' | 'payroll-attendance'; date?: string } | null;
+    link: { to: 'attendance' | 'team-attendance' | 'team-approvals' | 'payroll-attendance' | 'timesheet'; date?: string } | null;
     at: string;
     read: boolean;
     /** An email went with it. */
@@ -923,6 +923,8 @@ export interface HistoryEvent {
 export interface TimesheetWeek {
     /** `${employeeId}:${weekStart}` */
     id: string;
+    /** PROTOTYPE-SETUP (Timesheet module): auto-submit skipped it as short and the employee has been told (once). */
+    shortNoted?: boolean;
     employeeId: number;
     /** The period's first day (a Monday for weekly filing). */
     weekStart: string;
@@ -1585,6 +1587,8 @@ export interface TimesheetStatusView {
 export interface SubmissionRunResult {
     submissionWeekday: Weekday;
     submitted: { employeeId: number; name: string; weekStart: string; periodEnd: string; autoApproved?: boolean }[];
+    /** PROTOTYPE-SETUP (Timesheet module): drafts left as they are because time isn't logged (the employee is told once). */
+    skipped?: { employeeId: number; name: string; weekStart: string; periodEnd: string }[];
 }
 
 // ---- leave (PROTOTYPE-SETUP: Leave module) -------------------------------------------------------------------
