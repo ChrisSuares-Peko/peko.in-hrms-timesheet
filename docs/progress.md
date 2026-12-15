@@ -1,4 +1,35 @@
-# Progress — Attendance module
+# Progress — Timesheet module
+
+PROTOTYPE-SETUP. Run log. Sources: `docs/timesheet/timesheet-module-spec.md`, `docs/dev-notes/dev-notes.json` and
+`docs/prototypes/timesheet-prototype.html`. Plan: `docs/timesheet/plan.md`. If a run stops, continue from the first
+step that isn't **done**. The Attendance run's log is below (and in git history).
+
+## Steps
+
+1. Plan (`docs/timesheet/plan.md`) — done
+2. Payroll settings → Timesheet (dated rules, Breaks switch, migration, change log) — to do
+3. Payroll settings → Projects tab — to do
+4. Timesheet engine (targets, logged, gaps, short / over, week rule) — to do
+5. ESS entry form and day lines — to do
+6. Submit blocking (manual and auto-submit) — to do
+7. Break rows from attendance — to do
+8. Upload / download — to do
+9. Overview timesheet card — to do
+10. Manager and Payroll views — to do
+
+## Decisions
+
+- **T1 Filing frequency stays.** The prototype is weekly only, but daily / monthly filing exists and the notes keep
+  "filing period" (Submit sends every period in the view). Dated rules are per Monday–Sunday week whatever the period;
+  "Across the week" checks each Monday–Sunday week inside a period.
+- **T2 Field names.** Entries keep `projectCode` (the spec's `project`) and gain `subCode` (`sub`); `breakMinutes` is the
+  spec's `breakMin`. `timesheetFiling.fields` / `projectCodes` stay as derived values for older readers.
+- **T3 Baseline.** Before this run 560 tests pass and 2 fail (date-dependent, Leave / Attendance): `ats.test.ts` "late
+  day" and `atsRouting.test.ts` "sick leave proof". They are not touched by this run.
+
+---
+
+# Earlier run — Attendance module
 
 PROTOTYPE-SETUP. Run log. Sources: `docs/attendance/attendance-module-spec.md`, `docs/attendance/changes-since-leave.md`,
 `docs/dev-notes/dev-notes.json` and `docs/prototypes/attendance-prototype.html`. Plan: `docs/attendance/plan.md`. If a
