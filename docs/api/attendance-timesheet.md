@@ -385,3 +385,75 @@ Spec: `docs/dev-notes/dev-notes.json` (pay:attendance → "Bulk attendance uploa
 
 Times: `09:30`, `9:30 AM`, `18:05:00`, `9.30`, or an Excel time (a day fraction; exceljs time cells arrive as HH:mm).
 Dates: YYYY-MM-DD, DD/MM/YYYY or an Excel date.
+
+## Timesheet module (PROTOTYPE-SETUP: Timesheet module)
+
+Spec: `docs/timesheet/timesheet-module-spec.md`; plan: `docs/timesheet/plan.md`; decisions: `docs/progress.md` (T1–T15).
+Rules: `src/prototype/rules/timesheetEngine.ts` (dated rules, targets, logged time, gaps, short / over),
+`timesheetProjects.ts` (projects, sub-projects, non-project codes, entry checks), `timesheetImport.ts` (files). Store:
+`atsStore.timesheetDay` / `weekView`, `atsEss` (entries, submit), `atsTeam.runSubmissionDay`, `atsProjects.ts`. Tests:
+`rules/__tests__/timesheetEngine.test.ts`, `timesheetProjects.test.ts`, `timesheetImportProjects.test.ts`,
+`mocks/store/__tests__/atsTimesheetSettings.test.ts`, `atsTimesheetEntries.test.ts`, `atsTimesheetSubmit.test.ts`,
+`atsProjects.test.ts`.
+
+### Settings
+
+| Field | Values | Applies |
+|---|---|---|
+| `tsEntry` | `'time'` (start and end) · `'hours'` (hours only) | From next Monday |
+| `tsOverlap` | boolean (default `false`: an entry can't overlap another task) | From next Monday |
+| `tsRule` | `'day'` · `'week'` (hours checked across each Mon–Sun week) | From next Monday |
+| `tsHrsFrom` + `tsFixedMin` | `'shift'` · `'fixed'` (timesheet only: hours each working day) | From next Monday |
+| `lunchIncl` + `breakMinutes` | lunch included in the shift, or not (the break minutes, or the recorded breaks, come off) | From next Monday |
+| `tsHist` | `[{ to: Sunday, at, rules }]`: the rules each earlier week had | Written by the server |
+| `projectsOn`, `projReq` (`'required'` · `'optional'`), `subOn`, `breaksOn` | — | Straight away |
+| `projects` (`{ code, name, archived?, subs: [{ code, name }] }[]`), `nonProj` (`{ code, name }[]`, BREAK always kept) | — | Straight away (Projects tab) |
+
+`PUT settings` that changes a dated key saves the old rules up to this Sunday (`tsHist`). A second change in the same
+week keeps the first snapshot. Rules for a date: the earliest `tsHist` entry with `to >= date`, else the current
+values. `timesheetFiling.fields` / `projectCodes` are still returned and derived (older readers). A body with only
+`timesheetFiling.fields` sets `tsEntry` / `projectsOn` straight away.
+
+### Projects (Payroll settings → Projects; codes may contain "/", so they go in the body or query)
+
+| Method | Path | Body / query | Returns |
+|---|---|---|---|
+| GET | `settings/projects` | — | `ProjectsView` (`inUse` per project) |
+| POST | `settings/projects` | `{ code, name }` | `ProjectsView` |
+| PUT | `settings/projects` | `{ code, name?, archived? }` | `ProjectsView` |
+| DELETE | `settings/projects?code=` | — | `ProjectsView` (409 when entries use it: archive instead) |
+| POST / DELETE | `settings/projects/subs` | `{ project, code, name }` / `?project=&code=` | `ProjectsView` |
+| POST / DELETE | `settings/non-project-codes` | `{ code, name }` / `?code=` | `ProjectsView` (BREAK can't be removed) |
+
+### Week view additions
+
+| Where | Field | Notes |
+|---|---|---|
+| `TimesheetDay` | `rules` | The rules of the day's week. |
+| | `fields` | The entry fields for the day (start and end or hours only; project code when required). |
+| | `expectedMinutes` | Target: timesheet only = shift (or fixed) on working days; attendance + timesheet = check-in → check-out (a missing check-out uses the shift; an open session 0 until checked out); half-day leave adds half a shift; full-day leave / weekday holiday = the shift; lunch not included takes the break off. |
+| | `loggedMinutes` | Covered time once (timed rows) + hours-only rows; break rows only while lunch is included. |
+| | `gaps` | `{ from, to, minutes, text }[]`: attendance + start and end times, once checked out. |
+| | `due` | Past days; today once checked out (or timesheet only). `unloggedMinutes` counts only due days. |
+| `AttendanceDay` | `inPlace` | Where the employee checked in (a new entry starts there). |
+| `TimesheetWeekView` | `short` | `ShortItem[]`: `{ kind: 'day', date, target, logged, gap, gaps }` or `{ kind: 'week', weekStart, target, logged, gap, days }`. |
+| `PeriodFiling` | `projects` | `{ projectsOn, projReq, subOn, projects, nonProj }` for the form's dropdowns. |
+| `TimesheetWeek` | `shortNoted` | Auto-submit skipped it and told the employee. |
+| `TimesheetEntry` | `subCode` | The sub-project. |
+
+Break rows (`TimesheetDay.breaks`) are shown only with attendance + timesheet and `breaksOn`. Timesheet-only
+overtime = logged time (no leave rows; no BREAK entries while lunch isn't included) over the day's target.
+
+### Entries and submitting
+
+- `POST/PUT timesheet/entries…` check the entry against its week's rules: `tsEntry` (times or hours), `tsOverlap`
+  (off: 400 "Overlaps with 9:45 AM – 11:15 AM (…)."; breaks, leave and holiday rows are never overlapped), and the
+  project settings now: required / optional, project or non-project code, archived only if the entry already had it,
+  sub-project required (and the project's) when `subOn` and the project has some. Codes are ignored while
+  `projectsOn` is off; an entry keeps the code it had.
+- `POST timesheet/weeks/:weekStart/submit` on a short period: **422** "Log the missing time to submit: Mon 14 Dec —
+  30m not logged; …". `acknowledged` is no longer needed.
+- Auto-submit (`runSubmissionDay`) skips short periods (`skipped[]` in the result) and sends one in-app notice
+  (`kind: 'timesheet'`, "Timesheet not submitted", link `{ to: 'timesheet', date }`).
+- Upload / download: the Project code cell is "12301 / 00005" with a sub-project. Upload also reads an optional
+  "Sub-project code" column, and checks each row with its date's rules and the project settings.
