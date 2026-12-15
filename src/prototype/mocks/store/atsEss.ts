@@ -799,8 +799,6 @@ const withBreaks = (mode: DataMode, e: MockEmployee, date: string | undefined, e
           ]
         : entries;
 
-const fieldsOf = (mode: DataMode) => getSettings(mode).timesheetFiling.fields;
-
 /**
  * PROTOTYPE-SETUP (Timesheet module): an entry follows the rules of its week — start and end or hours only, and
  * whether tasks may overlap — and the project settings as they are now (checkEntryProject). `before` = the entry being
@@ -843,7 +841,8 @@ export const addEntry = (mode: DataMode, e: MockEmployee, input: TimesheetEntryI
 // ---- template upload (PROTOTYPE-SETUP: Final batch, Slice 3) --------------------------------------------
 
 const importContext = (mode: DataMode, e: MockEmployee): ImportContext => {
-    const filing = getSettings(mode).timesheetFiling;
+    const settingsNow = getSettings(mode);
+    const filing = settingsNow.timesheetFiling;
     return {
         today: today(),
         fields: filing.fields,
@@ -851,6 +850,12 @@ const importContext = (mode: DataMode, e: MockEmployee): ImportContext => {
         isLocked: d => isDayLocked(mode, d),
         dateOfJoin: e.dateOfJoin,
         existingOn: d => withBreaks(mode, e, d, weekOf(mode, e, d).entries.filter(x => x.date === d)),
+        // PROTOTYPE-SETUP (Timesheet module): the project settings and each date's week rules, as for an entry.
+        projects: settingsNow,
+        rulesOn: d => {
+            const r = tsRulesOn(settingsNow, d);
+            return { fields: filingFieldsOf({ tsEntry: r.tsEntry, projectsOn: false, projReq: settingsNow.projReq }), overlap: r.tsEntry === 'time' ? r.tsOverlap : true };
+        },
     };
 };
 
@@ -889,7 +894,8 @@ export const timesheetExportOf = (mode: DataMode, e: MockEmployee, from: string,
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(to ?? '')) throw new RuleError('Pick a valid date range.', 400);
     const why = exportRangeError(from, to);
     if (why) throw new RuleError(why, 400);
-    const projectsOn = fieldsOf(mode).projectCode;
+    // PROTOTYPE-SETUP (Timesheet module): codes are downloaded while project codes are on (required or optional).
+    const { projectsOn } = getSettings(mode);
     const start = from < e.dateOfJoin ? e.dateOfJoin : from;
     const rows: { key: string; cells: string[] }[] = [];
     let entries = 0;

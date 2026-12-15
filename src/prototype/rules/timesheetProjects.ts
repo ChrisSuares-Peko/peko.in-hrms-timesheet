@@ -94,7 +94,7 @@ export const removeNonProj = (nonProj: TsCode[], code: string): TsCode[] => {
 
 // ---- on entries ---------------------------------------------------------------------------------------------------
 
-type ProjectSettings = Pick<AtsSettings, 'projectsOn' | 'projReq' | 'subOn' | 'projects' | 'nonProj'>;
+export type ProjectSettings = Pick<AtsSettings, 'projectsOn' | 'projReq' | 'subOn' | 'projects' | 'nonProj'>;
 
 export interface ProjectOption {
     code: string;
@@ -114,6 +114,27 @@ export const projectOptions = (s: ProjectSettings, current?: string | null): { p
         .map(p => ({ code: p.code, name: p.name, subs: s.subOn ? p.subs : [], ...(p.archived ? { archived: true } : {}) })),
     nonProject: s.nonProj.map(x => ({ code: x.code, name: x.name, subs: [] })),
 });
+
+/** PROTOTYPE-SETUP (Timesheet module): the code as a file cell — "12301 / 00005" with a sub-project. */
+export const fileCode = (project?: string | null, sub?: string | null) => (project ? `${project}${sub ? ` / ${sub}` : ''}` : '');
+
+/**
+ * A file's Project code cell (and the optional Sub-project code cell) → project and sub-project. "12301 / 00005" (the
+ * download's form; spaces around the slash, as codes may contain "/") splits; a separate sub-project cell wins.
+ */
+export const parseFileCode = (cell: string, subCell = ''): { projectCode: string; subCode: string } => {
+    const both = /^(.+?)\s+\/\s+(.+)$/.exec(cell.trim());
+    const projectCode = (both ? both[1] : cell).trim().toUpperCase();
+    const subCode = (subCell.trim() || (both ? both[2] : '')).trim().toUpperCase();
+    return { projectCode, subCode };
+};
+
+/** A code for the template's examples: the first active project (with its first sub-project when they're on). */
+export const exampleCode = (s: ProjectSettings) => {
+    const p = s.projects.find(x => !x.archived);
+    if (!s.projectsOn || !p) return '';
+    return fileCode(p.code, s.subOn ? p.subs[0]?.code : null);
+};
 
 /** "12301 · 00005" (or just the code). */
 export const codeText = (project?: string | null, sub?: string | null) => (project ? `${project}${sub ? ` · ${sub}` : ''}` : '');

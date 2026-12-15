@@ -12,8 +12,8 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 4. Timesheet engine (targets, logged, gaps, short / over, week rule) — done (`c130945`)
 5. ESS entry form and day lines — done (`2e5da0b`, `9926267`)
 6. Submit blocking (manual and auto-submit) — done (`38f568e`)
-7. Break rows from attendance — done
-8. Upload / download — to do
+7. Break rows from attendance — done (`c1b45a7`)
+8. Upload / download — done
 9. Overview timesheet card — to do
 10. Manager and Payroll views — to do
 
@@ -60,6 +60,12 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 - **T13 Break rows.** Shown only with attendance + timesheet and Breaks on (`timesheetBreaksOn`). With Breaks off,
   breaks recorded earlier aren't shown, don't block entries and aren't downloaded. Hours-only weeks show
   "Break · 1h" with no times.
+- **T14 Files.** The template and the download keep their columns. The Project code cell reads "12301 / 00005" when
+  there is a sub-project (spaces around the slash, since codes may contain "/"). Upload also reads an optional
+  "Sub-project code" column (it wins over the cell). Rows follow their date's week (entry mode; overlaps refused only
+  when off) and the project settings (`checkEntryProject`; a downloaded row keeps its entry's archived project). Codes
+  are downloaded while project codes are on, optional too. The template's example code is the first active project
+  (and its first sub-project).
 
 ---
 

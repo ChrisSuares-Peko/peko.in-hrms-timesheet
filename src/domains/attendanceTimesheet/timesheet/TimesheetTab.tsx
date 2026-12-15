@@ -23,6 +23,7 @@ import { ESS_CARD } from '@src/components/ess/essTokens';
 import { useAppDispatch } from '@src/hooks/store';
 import { DEFAULT_SETTINGS } from '@src/prototype/rules/attendance';
 import { PERIOD_NOUN, SubmissionAcknowledgement, SubmissionPrompt, periodKind, reviewPeriod, submissionPrompt } from '@src/prototype/rules/timesheetFiling';
+import { exampleCode } from '@src/prototype/rules/timesheetProjects';
 import { showToast } from '@src/slices/apiSlice';
 
 import {
@@ -402,8 +403,8 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
             <UploadModal
                 open={fileModal === 'upload'}
                 today={today}
-                projectsOn={Boolean(focusWeek?.filing.fields.projectCode)}
-                projectCode={focusWeek?.filing.projectCodes[0]}
+                projectsOn={Boolean(focusWeek?.filing.projects.projectsOn)}
+                projectCode={focusWeek ? exampleCode(focusWeek.filing.projects) : undefined}
                 fields={focusWeek?.filing.fields}
                 onClose={() => setFileModal(null)}
                 onImported={() => {

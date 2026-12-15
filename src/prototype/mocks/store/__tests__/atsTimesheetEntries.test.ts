@@ -5,10 +5,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { TimesheetEntryInput } from '@src/domains/attendanceTimesheet/types';
 import { addDays, entryEndMinutes, isTimed, weekStartOf } from '@src/prototype/rules/attendance';
 import { TS_DEFAULT_RULES } from '@src/prototype/rules/timesheetEngine';
+import { toCsv } from '@src/prototype/rules/timesheetImport';
 import { ENTRY_PROJECT_MESSAGES } from '@src/prototype/rules/timesheetProjects';
 
 import { findEmployee } from '../../data/employees';
-import { addEntry, editEntry } from '../atsEss';
+import { addEntry, editEntry, previewImport, timesheetExportOf } from '../atsEss';
 import { atsSettings, getSettings, today, weekView } from '../atsStore';
 import { resetAllCollections } from '../persistentStore';
 
@@ -151,5 +152,20 @@ describe('break rows', () => {
     it('timesheet only: no break rows (a break is an entry with the BREAK code)', () => {
         set({ attendanceOn: false, timesheetOn: true });
         expect(weekView(M, sneha, lastMonday()).days.every(d => d.breaks.length === 0)).toBe(true);
+    });
+});
+
+// PROTOTYPE-SETUP (Timesheet module, step 8): a downloaded file uploads back cleanly, sub-project codes included.
+describe('download → upload', () => {
+    it('round-trips with "12301 / 00005"', () => {
+        set({ projectsOn: true, subOn: true, tsOverlap: true });
+        const date = freeDay();
+        addEntry(M, sneha, entry(date, { projectCode: '12301', subCode: '00005' }));
+        const out = timesheetExportOf(M, sneha, date, date);
+        const row = out.rows.find(r => r[6] === 'Release checks')!;
+        expect(row[5]).toBe('12301 / 00005');
+        const preview = previewImport(M, sneha, { csv: toCsv(out.rows) });
+        expect(preview.rows!.filter(r => !r.skipped && !r.ready)).toEqual([]);
+        expect(preview.rows!.find(r => r.description === 'Release checks')!.skipped).toBe('Already saved');
     });
 });

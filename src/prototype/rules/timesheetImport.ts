@@ -11,6 +11,10 @@
 // Location "Break"), so a downloaded file uploads back: a row that matches a saved entry (date, times / hours,
 // location, project) is skipped when nothing changed ("Already saved"), or updates that entry when only its
 // description changed; "Break" rows are skipped. Excel files are read as text (sheetCellText) and sent as CSV.
+// PROTOTYPE-SETUP (Timesheet module): with `projects` (the project settings) and `rulesOn` (each date's week rules) a
+// row follows the same rules as the form — start and end or hours only per its week, overlaps refused when
+// "Overlapping times" is off, project / non-project / sub-project codes per checkEntryProject (archived refused). The
+// Project code cell may be "12301 / 00005" (as downloaded); an optional "Sub-project code" column is read too.
 import type { TimesheetEntry, TimesheetFields, TimesheetLeaveRow, TimesheetStatus, TimesheetWeek, WorkLocation } from '@src/domains/attendanceTimesheet/types';
 
 import {
@@ -32,9 +36,11 @@ import {
     validateEntry,
 } from './attendance';
 import { findOverlaps, rangeText } from './timesheetFiling';
+import { type ProjectSettings, checkEntryProject, fileCode, parseFileCode } from './timesheetProjects';
 
 export const TEMPLATE_COLUMNS = ['Date', 'Start time', 'End time', 'Hours', 'Location', 'Project code', 'Description'] as const;
-export type ImportColumn = (typeof TEMPLATE_COLUMNS)[number];
+/** PROTOTYPE-SETUP (Timesheet module): + the optional Sub-project code column (upload only). */
+export type ImportColumn = (typeof TEMPLATE_COLUMNS)[number] | 'Sub-project code';
 
 /**
  * The template's example rows (`weekStart` = this week's Monday), per the company's fields (f19137e): times and an
@@ -93,7 +99,7 @@ export const exportEntryRow = (x: TimesheetEntry, status: string, projectsOn: bo
     x.end ?? '',
     formatHoursInput(x.mins),
     locationChip(x.location, x.client),
-    projectsOn ? x.projectCode ?? '' : '',
+    projectsOn ? fileCode(x.projectCode, x.subCode) : '',
     x.description,
     status,
 ];
@@ -173,7 +179,13 @@ export const IMPORT_MESSAGES = {
  * PROTOTYPE-SETUP (Timesheet v6, Slice 4): the row is this saved entry — the same times (or hours, without times),
  * location and project (when projects are on), as the download writes them; the description may differ.
  */
-const sameSlot = (o: TimesheetEntry, r: Pick<ImportRow, 'start' | 'end' | 'hours' | 'location' | 'project'>, projectsOn: boolean) => {
+/** The row's project (and sub-project) is the entry's. */
+const sameCode = (r: Pick<ImportRow, 'project' | 'sub'>, o: TimesheetEntry) => {
+    const c = parseFileCode(r.project, r.sub ?? '');
+    return c.projectCode === (o.projectCode ?? '') && c.subCode === (o.subCode ?? '');
+};
+
+const sameSlot = (o: TimesheetEntry, r: Pick<ImportRow, 'start' | 'end' | 'hours' | 'location' | 'project' | 'sub'>, projectsOn: boolean) => {
     const start = parseImportTime(r.start);
     const end = parseImportTime(r.end);
     const times = o.start ? start === o.start && end === o.end : !start && !end && parseHours(r.hours) === o.mins;
@@ -183,7 +195,7 @@ const sameSlot = (o: TimesheetEntry, r: Pick<ImportRow, 'start' | 'end' | 'hours
         typeof where !== 'string' &&
         where.location === (o.location ?? 'OFFICE') &&
         (where.client ?? '') === (o.client ?? '') &&
-        (!projectsOn || normaliseProjectCode(r.project) === (o.projectCode ?? ''))
+        (!projectsOn || sameCode(r, o))
     );
 };
 
@@ -202,6 +214,12 @@ export const HEADER_ALIASES: Record<string, ImportColumn> = {
     project: 'Project code',
     'project code': 'Project code',
     code: 'Project code',
+    'sub-project code': 'Sub-project code',
+    'sub-project': 'Sub-project code',
+    'sub project': 'Sub-project code',
+    'sub project code': 'Sub-project code',
+    subproject: 'Sub-project code',
+    'sub code': 'Sub-project code',
     description: 'Description',
     task: 'Description',
     work: 'Description',
@@ -298,6 +316,8 @@ export interface ImportRow {
     hours: string;
     location: string;
     project: string;
+    /** PROTOTYPE-SETUP (Timesheet module): the optional Sub-project code cell. */
+    sub?: string;
     description: string;
     ready: boolean;
     /** Why it won't be imported. */
@@ -326,6 +346,10 @@ export interface ImportContext {
     dateOfJoin?: string;
     /** The day's saved entries and its recorded breaks (`break:` ids). */
     existingOn: (date: string) => TimesheetEntry[];
+    /** PROTOTYPE-SETUP (Timesheet module): the project settings (as now) — project / sub-project rules. */
+    projects?: ProjectSettings;
+    /** The rules of the date's week: its entry fields and whether tasks may overlap. */
+    rulesOn?: (date: string) => { fields: TimesheetFields; overlap: boolean };
 }
 
 /** Matched columns line: "Date · Start time · (ignored) · …" */
@@ -342,7 +366,7 @@ export const analyseImport = (text: string, ctx: ImportContext): ImportPreview =
     }
     const taken = new Map<string, TimesheetEntry[]>();
     const claimed = new Set<string>();
-    const codesOn = ctx.fields.projectCode;
+    const codesOn = ctx.projects ? ctx.projects.projectsOn : ctx.fields.projectCode;
     const out = rows.slice(1).map((cells, i): ImportRow => {
         const cell = (c: ImportColumn) => {
             const j = columns.indexOf(c);
@@ -356,6 +380,7 @@ export const analyseImport = (text: string, ctx: ImportContext): ImportPreview =
             hours: cell('Hours'),
             location: cell('Location'),
             project: cell('Project code'),
+            ...(has('Sub-project code') ? { sub: cell('Sub-project code') } : {}),
             description: cell('Description'),
             ready: false,
         };
@@ -387,8 +412,19 @@ export const analyseImport = (text: string, ctx: ImportContext): ImportPreview =
             if (h === null || h <= 0 || h > MAX_DAY_MINUTES) return bad(IMPORT_MESSAGES.hours);
         }
         const code = normaliseProjectCode(row.project);
-        if (codesOn && !code) return bad(IMPORT_MESSAGES.projectMissing);
-        if (codesOn && !ctx.projectCodes.includes(code) && !PROJECT_CODE_RE.test(code)) return bad(IMPORT_MESSAGES.project(row.project));
+        let picked: { projectCode?: string; subCode?: string } | null = null;
+        if (ctx.projects) {
+            try {
+                // A downloaded row keeps its entry's code (an archived project too).
+                picked = checkEntryProject(ctx.projects, parseFileCode(row.project, row.sub ?? ''), same);
+            } catch (e) {
+                if (!(e instanceof RuleError)) throw e;
+                return bad(e.message.replace(/\.$/, ''));
+            }
+        } else {
+            if (codesOn && !code) return bad(IMPORT_MESSAGES.projectMissing);
+            if (codesOn && !ctx.projectCodes.includes(code) && !PROJECT_CODE_RE.test(code)) return bad(IMPORT_MESSAGES.project(row.project));
+        }
         if (!row.description.trim()) return bad(IMPORT_MESSAGES.description);
         const where = parseImportLocation(row.location);
         if (typeof where === 'string') return bad(where);
@@ -401,7 +437,8 @@ export const analyseImport = (text: string, ctx: ImportContext): ImportPreview =
         let entry: Omit<TimesheetEntry, 'id'>;
         try {
             // Start + hours: the end follows from the hours (the form's rule). Duration-only filing keeps just the hours.
-            const timed = usesTimes(ctx.fields);
+            const rules = ctx.rulesOn?.(date) ?? { fields: ctx.fields, overlap: true };
+            const timed = usesTimes(rules.fields);
             entry = validateEntry(
                 {
                     date,
@@ -410,12 +447,17 @@ export const analyseImport = (text: string, ctx: ImportContext): ImportPreview =
                     hoursText: !timed && start && end ? '' : hoursText,
                     mins: !timed && start && end ? ((toMinutes(end) - toMinutes(start) + 1440) % 1440 || null) : null,
                     description: row.description,
-                    projectCode: codesOn ? code : null,
+                    projectCode: !picked && codesOn ? code : null,
                     ...where,
                 },
                 others,
-                ctx.fields
+                picked ? { ...rules.fields, projectCode: false } : rules.fields,
+                { overlap: rules.overlap }
             );
+            if (picked) {
+                delete entry.projectCode;
+                entry = { ...entry, ...picked };
+            }
         } catch (e) {
             if (!(e instanceof RuleError)) throw e;
             if (/24 hours|more than 24|Add the hours worked/.test(e.message)) return bad(IMPORT_MESSAGES.hours);

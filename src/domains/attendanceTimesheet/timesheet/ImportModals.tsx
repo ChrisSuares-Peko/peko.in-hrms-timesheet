@@ -35,6 +35,7 @@ import {
     toCsv,
     toTsv,
 } from '@src/prototype/rules/timesheetImport';
+import { codeText } from '@src/prototype/rules/timesheetProjects';
 import { showToast } from '@src/slices/apiSlice';
 
 import { getTimesheetExport, importTimesheet, previewTimesheetImport } from '../api';
@@ -306,7 +307,7 @@ export const UploadModal = ({
         { title: 'Time', key: 'time', render: (_, r) => <span className="whitespace-nowrap">{importRowTime(r)}</span> },
         { title: 'Hours', key: 'hours', render: (_, r) => importRowHours(r) },
         { title: 'Location', key: 'location', render: (_, r) => <span className="whitespace-nowrap">{r.entry ? locationChip(r.entry.location, r.entry.client) : r.location || '—'}</span> },
-        ...(projectsOn ? [{ title: 'Project', key: 'project', render: (_: unknown, r: ImportRow) => r.entry?.projectCode ?? (r.project || '—') }] : []),
+        ...(projectsOn ? [{ title: 'Project', key: 'project', render: (_: unknown, r: ImportRow) => (r.entry?.projectCode ? codeText(r.entry.projectCode, r.entry.subCode) : r.project || '—') }] : []),
         { title: 'Description', dataIndex: 'description', key: 'description', render: v => <span className="block min-w-[140px] break-words">{v || '—'}</span> },
         { title: 'Status', key: 'status', render: (_, r) => statusOf(r) },
     ];
