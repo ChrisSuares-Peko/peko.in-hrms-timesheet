@@ -42,6 +42,15 @@ Grouped by module so each module can be built on its own. Every module also depe
 - Background jobs (server, every few minutes): auto check-out; missing check-out reminder 1 hour after the shift ends (email + in-app, once per shift); deduction notification (in-app only, once per deduction); switch attendance off on its scheduled date.
 - Notifications: missing check-out reminder → employee, email + in-app. Deduction applied → employee, in-app. Edited time → attendance approvers (L1, L2) + Admin / HR, in-app. Automatic check-out → employee, in-app. Dispute submitted / decided → the approver at each level and the employee, email + in-app (email wording from product), plus “Also email these people”.
 
+### Timesheet engine
+- Settings per company, dated from next week: tsEntry (time | hours), tsOverlap, tsRule (day | week), tsHrsFrom (shift | fixed) + tsFixedMin, lunchIncl + breakMin. Immediate: projectsOn, projReq (required | optional), subOn, breaksOn, projects, nonProj. tsRules(date) returns the rules for that date’s week.
+- Day target (expectedFor): timesheet only = shift or fixed hours; attendance + timesheet = check-in to check-out (missing check-out → shift; half-day leave + half shift); lunch not included → minus recorded breaks or breakMin. Weekly offs 0. Leave / weekday holidays = the shift, filled by the system rows.
+- Logged (tsLoggedMins): union of timed entries (overlaps count once) + hours-only entries; break rows only when lunch is included.
+- Gaps (tsGaps): attendance + timesheet with start and end times only: parts of check-in → check-out no entry covers.
+- Short (tsShort): per day or across the week; days due = past days + today once checked out (or timesheet only). Short weeks can’t be submitted (all submit buttons, auto-submit skips and notifies once). Over is allowed and goes to overtime.
+- Overtime in timesheet-only mode = logged (without leave, and without BREAK entries when lunch isn’t included) − day target. With attendance, overtime still comes from attendance.
+- Breaks: one switch for both modules. Attendance breaks become read-only timesheet rows. Attendance hours worked never subtract breaks.
+
 ### Payroll month
 - There is no month lock. Processing payroll only records the month as paid. Anything changed afterwards (leave, timesheets, attendance) is picked up by the next payroll. Loss of pay and retro adjustments are owned by the payroll team.
 - Payroll for a month can only be processed when every timesheet period in it is Approved (when timesheet approval is on).
@@ -295,40 +304,130 @@ Every attendance setting, in one tab.
 <!-- module: timesheet -->
 ## Timesheet module
 
-### ESS · Timesheet entries
-- Entry: { id, date, start|null, end|null, startNext, endNext, mins, description, project|null, location, client|null }. Hours-only entries allowed (parse 1:30, 1.5, 1h 30m).
-- An end earlier than the start means the next morning ("Ends next day"). On an overnight day, a start before check-in means after midnight.
-- Overlaps are blocked, including against breaks and leave/holiday rows.
-- Location per entry (attendance + timesheet and timesheet-only): Office / Home / Client site (+ client name, required). Defaults to the last used.
-- Project codes when HR turns them on: required on every entry.
+Updated for the Timesheet hand-off. Full spec: docs/timesheet/timesheet-module-spec.md. Rules: see Shared platform → Timesheet engine.
 
-### ESS · Rows the system adds (read-only, not stored as entries)
-- Breaks (description editable), approved leave (full shift, or the half for half days), weekday public holidays (skipped if the employee checked in that day).
-- They count towards logged hours, never count as overtime, and never make a period "Saved" or need submitting.
+### ESS → Attendance & Timesheet → Timesheet (Timesheet in timesheet-only mode)
 
-### ESS · Targets and saving
-- Day target = hours worked (full check-in to check-out). Timesheet-only = shift length. Leave or public holiday (no check-in) = shift length. Half-day leave = worked + half shift.
+Where the employee logs what they worked on each day, sees what is still missing and submits the week.
+
+**The four ways a company works**
+
+- Attendance only (timesheet off): no timesheet pages, cards or submission. Check-in to check-out is the day.
+- Timesheet only (attendance off): no check-in. Each working day’s hours to log come from the shift (or a fixed number HR sets). The menu item is “Timesheet”.
+- Attendance + timesheet: attendance gives the day (check-in to check-out, e.g. 9h); the timesheet says what was done in it. With start and end times every minute between check-in and check-out has to be covered.
+- Neither: nothing here.
+
+**Entries (follow Payroll settings → Timesheet for the entry’s week)**
+
+- Start and end time mode: Start time, End time (both required), Duration (read-only, worked out), Project, Sub-project, Location, Description. An end earlier than the start is the next morning.
+- Hours only mode: Hours (1:30, 1.5 or 1h 30m), Project, Sub-project, Location, Description. No times.
+- Overlaps: when “Overlapping times” is off, an entry that overlaps another (including breaks, leave and holiday rows) can’t be saved: “Overlaps with 9:45 AM – 11:15 AM.”. When on, tasks can overlap; the day total counts the time covered once.
+- Project (when project codes are on): one dropdown with two groups, Projects (active ones; archived ones only on entries that already use them) and Non-project (Break, Admin, Training …). Required or optional per the setting (“Pick…” vs “None”).
+- Sub-project (when sub-project codes are on and the chosen project has sub-projects): a second dropdown with that project’s sub-projects; required. Entries show “12301 · 00005” with the names on hover.
+- Location: the work locations from Attendance settings. With attendance on, a new entry defaults to where the employee checked in that day; otherwise the last one used.
+- Entry data: { id, date, start|null, end|null, startNext, endNext, mins, desc, project|null, sub|null, loc, client|null }.
+
+**Breaks**
+
+- Breaks on and attendance + timesheet: each Start / End break from the attendance card appears as a Break row (1:30 PM – 2:30 PM, or “Break · 1h” in hours-only mode). Times are read-only; the employee adds a description such as Lunch.
+- Timesheet only (no break buttons): the employee logs a break as an entry with the BREAK code, or a description like “Lunch break”.
+- Breaks off: no break buttons, no break rows.
+
+**Hours to log and submitting**
+
+- Day target: timesheet only = shift (or fixed hours); attendance + timesheet = check-in to check-out (a missing check-out uses the shift until fixed; half-day leave adds half a shift). Lunch “Not included”: the break minutes (or the recorded breaks) are taken off and break rows don’t count as logged. Leave and weekday holidays fill their hours automatically.
+- Logged = time covered by timed entries (overlaps once) + hours-only entries (+ break rows when lunch is included).
+- Each day line shows “Logged X of Y” and, with start and end times and attendance on, an amber chip for uncovered time: “Not logged: 9:00–9:30 AM (30m) +1”.
+- Short (per day, or across the week when HR sets “Across the week”): the week can’t be submitted. Submit opens “Log the missing time to submit” listing each day (or the week total with its short days) and the uncovered times; only “Review entries”. Days counted: past days, plus today once checked out (or in timesheet-only mode).
+- Over: can be submitted; the extra goes towards overtime (suggested when Overtime is on).
+- Auto-submit skips short weeks and sends the employee an in-app notice once: “Timesheet not submitted … has time that isn’t logged”.
+- The week summary card says “X not logged yet. A week can’t be submitted until its hours are logged.”
+
+**Saving, statuses, screen, download and upload (unchanged)**
+
 - Every change saves immediately; changed dates are tracked (dirty set) and shown as "Saved" until submitted.
 - Submit (view bar) sends every period overlapping the current Day/Week/Month view that is Draft or Update requested. If only edits of already-sent periods are included: "Only your changes will be resubmitted" + the changed dates. Day view notes that the whole filing period goes.
 - Auto-submit at the HR-set day and time sends Draft periods with entries (and their attendance). Anything already sent is left alone.
 - Editing a period after it was sent (even approved) moves it back to Draft with a baseline; reviewers see "What changed".
 - Period statuses: draft → submitted (with Level 1) → with_payroll (with Level 2) → approved; rejected = Update requested.
-
-### ESS · Timesheet screen
 - Calendar 65% / Notices 35% (same height, scrolls inside). Legend: Saved · Submitted · Update requested · Leave · Public holiday · Selected (red outline on the days in view).
 - Notices: the focused week’s status, "Needs your action" across all weeks with Go to day, Unlogged hours, History. No Submit in Notices.
 - Single bar per day (no second meter). The axis stretches past midnight on overnight days.
 - Download timesheet: date range presets + custom, downloads .xlsx (template columns + Status), Copy rows as a fallback.
 - Upload timesheet: .xlsx/.xls/.csv; Download template inside the popup; matches columns by name (synonyms), validates each row (date, times, hours, location, project, description, overlaps), imports only the ready rows as Saved. A downloaded file must upload back cleanly.
 
-### Payroll · Sub-tabs
+**Upload rules (updated)**
+
+- Columns: Date, Start time, End time, Hours, Location, Project code, Sub-project code (optional column), Description.
+- Start and end time mode: rows need a start and end. Project code required only when set to Required; non-project codes accepted; archived projects rejected; sub-project code required (and must belong to the project) when sub-project codes are on. Overlap check only when overlaps are off.
+- Download: Project code column shows “12301 / 00005” when there is a sub-project.
+
+### Payroll settings → Timesheet
+
+Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, approval and approvers.
+
+**Timesheet on / off**
+
+- Switch. With the Attendance switch it sets how the company tracks time (Attendance + timesheet / Timesheet only / Attendance only / Neither).
+
+**How time is logged (applies from next week)**
+
+- Each entry has: Start and end time (default) / Hours only, with an example line.
+- Overlapping times (only with start and end time): off (default) = overlapping entries can’t be saved; on = a task can start before the previous one ends, the day total counts covered time once.
+
+**Hours to log (applies from next week)**
+
+- Check the hours: Every day (default) / Across the week (a short day can be made up on another day that week).
+- Hours each day: with attendance on, always check-in to check-out (info). Timesheet only: Each employee’s shift (default, from the payroll cycle settings) / A fixed number (hours a day).
+- Lunch break: Included in the shift (default, the usual in India: the break is logged as a Break entry and counts) / Not included (break minutes, default 60, taken off the hours to log; recorded breaks are taken off instead when there are any).
+- Example line, e.g. “Checked in 9:00 AM, out 6:00 PM → 9h to log a day. Short: can’t submit. Over: goes towards overtime.”
+- Changing any of these shows “Timesheet rule changes apply from Monday {date} (next week). This week keeps the rules it had.” Stored as tsHist [{ to: Sunday, rules }].
+
+**Project codes (apply straight away)**
+
+- Switch. When on: “On every entry” Required (default) / Optional, and a “Sub-project codes” switch. The codes are managed in the Projects tab, which appears next to Timesheet while project codes are on.
+
+**Breaks (shared with the Attendance tab)**
+
+- Switch “Employees record their breaks” (default on). The text explains what happens in the current mode: buttons on the attendance card; added to the timesheet automatically in attendance + timesheet; logged as a BREAK entry in timesheet only; off = no buttons.
+
+**Approval and approvers (unchanged)**
+
+- Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”. Approvals (Level 1 / Level 2), Extra approval for long weeks, Also email these people. Settings change log at the bottom (new settings have readable names and values).
+
+### Payroll settings → Projects
+
+Projects, sub-projects and non-project codes used on timesheet entries. Shown only while project codes are on.
+
+**Projects**
+
+- Table: Code · Project (editable name) · Sub-projects (count) · Status (Active / Archived) · Sub-projects / Archive or Restore / Remove (only when no entry uses it). “Show archived” checkbox.
+- Add project: code + name. Project codes are unique across projects and non-project codes (“That code is already used. Project codes have to be unique.”). Codes are stored upper-case.
+- Sub-projects (row expands): chips “00001 · Product management” with remove, and an add row (code + name). A code is unique within its project but can repeat under other projects (00005 QA testing under Peko and Zoho). If sub-project codes are off, the panel says employees don’t see them yet.
+- Archive: can’t be picked for new entries; existing entries keep it.
+
+**Non-project codes**
+
+- Chips (BREAK · Break, ADMIN · Admin, TRAINING · Training by default) with remove (BREAK stays) and an add row. For time that isn’t on a project.
+
+**Data**
+
+- settings.projects [{ code, name, archived, subs: [{ code, name }] }], settings.nonProj [{ code, name }]. Settings change log at the bottom (category proj).
+
+### Payroll → Timesheet
+
+Admin view of timesheet.
+
+**Sub-tabs**
+
 - Overview: payroll readiness banner (blocked by N employees / ready / processed), counts of periods (Not submitted, With managers, Waiting for you, Update requested, Approved), department table (people, hours logged, hours worked, statuses).
 - Details: every employee’s timesheets in the same Week/Month browser the manager uses, department filter. Read-only unless the period is waiting for Payroll.
 - Requests: periods waiting for Level 2 (or a team at Level 1). Review opens the shared review screen at that level; "This approval is final."
 - The old Level 2 approvals and Timesheet status pages are retired; redirect their routes here.
 
-### Settings · Timesheet
-- Timesheet approval on/off, auto-submit day and time, project codes (on/off + list), and the Level 1 / Level 2 approvers for timesheets, in Payroll settings → Attendance, timesheet & overtime.
+**Timesheet rules**
+
+- Hours shown use the same counting as ESS (time covered once, lunch per the setting). Approvers only ever see complete weeks, because short weeks can’t be submitted. Entries show project and sub-project codes.
 
 <!-- module: overtime -->
 ## Overtime module
@@ -527,7 +626,7 @@ Every attendance setting, in one tab.
 - Settings drive ESS behaviour directly; changing them affects employees from that moment (items already in flight keep their approvers).
 
 ### Tabs
-- Attendance, Timesheet, Overtime, Leave, Reimbursements, ESS settings (one tab each). The old “Attendance, timesheet & overtime” tab is split into the first three.
+- Attendance, Timesheet, Projects (only while project codes are on), Overtime, Leave, Reimbursements, ESS settings (one tab each). The old “Attendance, timesheet & overtime” tab is split into the first three.
 - Attendance, Timesheet and Overtime each have an on/off switch, Approvals (Level 1 / Level 2), Extra approval and Also email these people, like Leave.
 - Every settings tab ends with a Settings change log (When · Setting · Before · After · Changed by).
 - Leave (Leave types, Public holidays, Configuration, Approvals) → see the Leave module.
@@ -585,13 +684,56 @@ Every attendance setting, in one tab.
 ### Timesheet tab
 #### Payroll settings → Timesheet
 
-Timesheet on/off, hours, projects, approval and approvers.
+Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, approval and approvers.
 
-**Panels**
+**Timesheet on / off**
 
-- Timesheet on/off (with Attendance it sets how the company tracks time). Timesheet hours: break included in each shift (hours to log = shift − break). Project codes. Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”.
-- Approvals (Level 1 / Level 2), Extra approval for long weeks (Every request or weeks with more than N hours logged, default 50; endorser department head or a person; week status “With endorser” between Level 1 and Level 2), Also email these people (up to 4). Greyed out while timesheet approval is off.
-- Settings change log at the bottom.
+- Switch. With the Attendance switch it sets how the company tracks time (Attendance + timesheet / Timesheet only / Attendance only / Neither).
+
+**How time is logged (applies from next week)**
+
+- Each entry has: Start and end time (default) / Hours only, with an example line.
+- Overlapping times (only with start and end time): off (default) = overlapping entries can’t be saved; on = a task can start before the previous one ends, the day total counts covered time once.
+
+**Hours to log (applies from next week)**
+
+- Check the hours: Every day (default) / Across the week (a short day can be made up on another day that week).
+- Hours each day: with attendance on, always check-in to check-out (info). Timesheet only: Each employee’s shift (default, from the payroll cycle settings) / A fixed number (hours a day).
+- Lunch break: Included in the shift (default, the usual in India: the break is logged as a Break entry and counts) / Not included (break minutes, default 60, taken off the hours to log; recorded breaks are taken off instead when there are any).
+- Example line, e.g. “Checked in 9:00 AM, out 6:00 PM → 9h to log a day. Short: can’t submit. Over: goes towards overtime.”
+- Changing any of these shows “Timesheet rule changes apply from Monday {date} (next week). This week keeps the rules it had.” Stored as tsHist [{ to: Sunday, rules }].
+
+**Project codes (apply straight away)**
+
+- Switch. When on: “On every entry” Required (default) / Optional, and a “Sub-project codes” switch. The codes are managed in the Projects tab, which appears next to Timesheet while project codes are on.
+
+**Breaks (shared with the Attendance tab)**
+
+- Switch “Employees record their breaks” (default on). The text explains what happens in the current mode: buttons on the attendance card; added to the timesheet automatically in attendance + timesheet; logged as a BREAK entry in timesheet only; off = no buttons.
+
+**Approval and approvers (unchanged)**
+
+- Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”. Approvals (Level 1 / Level 2), Extra approval for long weeks, Also email these people. Settings change log at the bottom (new settings have readable names and values).
+
+### Projects tab (while project codes are on)
+#### Payroll settings → Projects
+
+Projects, sub-projects and non-project codes used on timesheet entries. Shown only while project codes are on.
+
+**Projects**
+
+- Table: Code · Project (editable name) · Sub-projects (count) · Status (Active / Archived) · Sub-projects / Archive or Restore / Remove (only when no entry uses it). “Show archived” checkbox.
+- Add project: code + name. Project codes are unique across projects and non-project codes (“That code is already used. Project codes have to be unique.”). Codes are stored upper-case.
+- Sub-projects (row expands): chips “00001 · Product management” with remove, and an add row (code + name). A code is unique within its project but can repeat under other projects (00005 QA testing under Peko and Zoho). If sub-project codes are off, the panel says employees don’t see them yet.
+- Archive: can’t be picked for new entries; existing entries keep it.
+
+**Non-project codes**
+
+- Chips (BREAK · Break, ADMIN · Admin, TRAINING · Training by default) with remove (BREAK stays) and an add row. For time that isn’t on a project.
+
+**Data**
+
+- settings.projects [{ code, name, archived, subs: [{ code, name }] }], settings.nonProj [{ code, name }]. Settings change log at the bottom (category proj).
 
 ### Overtime tab
 #### Payroll settings → Overtime

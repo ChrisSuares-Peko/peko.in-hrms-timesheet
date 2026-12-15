@@ -538,8 +538,8 @@
      "Cards",
      [
       "Profile card: unchanged. Edits go to HR for approval (no manager step); one pending update at a time; edited fields are locked while pending.",
-      "Today’s timesheet card: unchanged.",
-      "Quick actions: one row. Managers / approvers also get My team (with a count badge)."
+      "Quick actions: one row. Managers / approvers also get My team (with a count badge).",
+      "Today’s timesheet card: “Today: logged X of Y”, the day bar and the quick entry form (follows the timesheet settings: times or hours, project, sub-project, location defaulting to the check-in location). Submit opens “Log the missing time to submit” when the week is short."
      ]
     ],
     [
@@ -636,50 +636,76 @@
    "prompt": "Build: ESS → Attendance & Timesheet → Attendance\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: The employee’s attendance: today, the month, notes, disputes and the full list of days.\n\nBuild or change:\n- The Attendance tab layout (Today · totals · Notes / calendar · My disputes / My attendance table) with responsive behaviour.\n- The My attendance table Action column (Raise a dispute) and the day details side panel shared by the calendar and the table (Cancel · Raise a dispute).\n- Disputes: popup rules, edit-and-restart, approvals with the optional endorsement, deduction give-back.\n- Download my attendance.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Layout, calendar statuses, table and disputes match the prototype, including weekly-off disputes and no disputes on leave days.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   },
   "ess:time:timesheet": {
-   "title": "ESS → Timesheet",
+   "title": "ESS → Attendance & Timesheet → Timesheet (Timesheet in timesheet-only mode)",
    "module": "Timesheet",
-   "what": "Logging work, submitting and Excel import/export. (Timesheet comes after Attendance.)",
+   "what": "Where the employee logs what they worked on each day, sees what is still missing and submits the week.",
    "sections": [
     [
-     "Timesheet entries",
+     "The four ways a company works",
      [
-      "Entry: { id, date, start|null, end|null, startNext, endNext, mins, description, project|null, location, client|null }. Hours-only entries allowed (parse 1:30, 1.5, 1h 30m).",
-      "An end earlier than the start means the next morning (\"Ends next day\"). On an overnight day, a start before check-in means after midnight.",
-      "Overlaps are blocked, including against breaks and leave/holiday rows.",
-      "Location per entry (attendance + timesheet and timesheet-only): Office / Home / Client site (+ client name, required). Defaults to the last used.",
-      "Project codes when HR turns them on: required on every entry."
+      "Attendance only (timesheet off): no timesheet pages, cards or submission. Check-in to check-out is the day.",
+      "Timesheet only (attendance off): no check-in. Each working day’s hours to log come from the shift (or a fixed number HR sets). The menu item is “Timesheet”.",
+      "Attendance + timesheet: attendance gives the day (check-in to check-out, e.g. 9h); the timesheet says what was done in it. With start and end times every minute between check-in and check-out has to be covered.",
+      "Neither: nothing here."
      ]
     ],
     [
-     "Rows the system adds (read-only, not stored as entries)",
+     "Entries (follow Payroll settings → Timesheet for the entry’s week)",
      [
-      "Breaks (description editable), approved leave (full shift, or the half for half days), weekday public holidays (skipped if the employee checked in that day).",
-      "They count towards logged hours, never count as overtime, and never make a period \"Saved\" or need submitting."
+      "Start and end time mode: Start time, End time (both required), Duration (read-only, worked out), Project, Sub-project, Location, Description. An end earlier than the start is the next morning.",
+      "Hours only mode: Hours (1:30, 1.5 or 1h 30m), Project, Sub-project, Location, Description. No times.",
+      "Overlaps: when “Overlapping times” is off, an entry that overlaps another (including breaks, leave and holiday rows) can’t be saved: “Overlaps with 9:45 AM – 11:15 AM.”. When on, tasks can overlap; the day total counts the time covered once.",
+      "Project (when project codes are on): one dropdown with two groups, Projects (active ones; archived ones only on entries that already use them) and Non-project (Break, Admin, Training …). Required or optional per the setting (“Pick…” vs “None”).",
+      "Sub-project (when sub-project codes are on and the chosen project has sub-projects): a second dropdown with that project’s sub-projects; required. Entries show “12301 · 00005” with the names on hover.",
+      "Location: the work locations from Attendance settings. With attendance on, a new entry defaults to where the employee checked in that day; otherwise the last one used.",
+      "Entry data: { id, date, start|null, end|null, startNext, endNext, mins, desc, project|null, sub|null, loc, client|null }."
      ]
     ],
     [
-     "Targets and saving",
+     "Breaks",
      [
-      "Day target = hours worked (full check-in to check-out). Timesheet-only = shift length. Leave or public holiday (no check-in) = shift length. Half-day leave = worked + half shift.",
+      "Breaks on and attendance + timesheet: each Start / End break from the attendance card appears as a Break row (1:30 PM – 2:30 PM, or “Break · 1h” in hours-only mode). Times are read-only; the employee adds a description such as Lunch.",
+      "Timesheet only (no break buttons): the employee logs a break as an entry with the BREAK code, or a description like “Lunch break”.",
+      "Breaks off: no break buttons, no break rows."
+     ]
+    ],
+    [
+     "Hours to log and submitting",
+     [
+      "Day target: timesheet only = shift (or fixed hours); attendance + timesheet = check-in to check-out (a missing check-out uses the shift until fixed; half-day leave adds half a shift). Lunch “Not included”: the break minutes (or the recorded breaks) are taken off and break rows don’t count as logged. Leave and weekday holidays fill their hours automatically.",
+      "Logged = time covered by timed entries (overlaps once) + hours-only entries (+ break rows when lunch is included).",
+      "Each day line shows “Logged X of Y” and, with start and end times and attendance on, an amber chip for uncovered time: “Not logged: 9:00–9:30 AM (30m) +1”.",
+      "Short (per day, or across the week when HR sets “Across the week”): the week can’t be submitted. Submit opens “Log the missing time to submit” listing each day (or the week total with its short days) and the uncovered times; only “Review entries”. Days counted: past days, plus today once checked out (or in timesheet-only mode).",
+      "Over: can be submitted; the extra goes towards overtime (suggested when Overtime is on).",
+      "Auto-submit skips short weeks and sends the employee an in-app notice once: “Timesheet not submitted … has time that isn’t logged”.",
+      "The week summary card says “X not logged yet. A week can’t be submitted until its hours are logged.”"
+     ]
+    ],
+    [
+     "Saving, statuses, screen, download and upload (unchanged)",
+     [
       "Every change saves immediately; changed dates are tracked (dirty set) and shown as \"Saved\" until submitted.",
       "Submit (view bar) sends every period overlapping the current Day/Week/Month view that is Draft or Update requested. If only edits of already-sent periods are included: \"Only your changes will be resubmitted\" + the changed dates. Day view notes that the whole filing period goes.",
       "Auto-submit at the HR-set day and time sends Draft periods with entries (and their attendance). Anything already sent is left alone.",
       "Editing a period after it was sent (even approved) moves it back to Draft with a baseline; reviewers see \"What changed\".",
-      "Period statuses: draft → submitted (with Level 1) → with_payroll (with Level 2) → approved; rejected = Update requested."
-     ]
-    ],
-    [
-     "Timesheet screen",
-     [
+      "Period statuses: draft → submitted (with Level 1) → with_payroll (with Level 2) → approved; rejected = Update requested.",
       "Calendar 65% / Notices 35% (same height, scrolls inside). Legend: Saved · Submitted · Update requested · Leave · Public holiday · Selected (red outline on the days in view).",
       "Notices: the focused week’s status, \"Needs your action\" across all weeks with Go to day, Unlogged hours, History. No Submit in Notices.",
       "Single bar per day (no second meter). The axis stretches past midnight on overnight days.",
       "Download timesheet: date range presets + custom, downloads .xlsx (template columns + Status), Copy rows as a fallback.",
       "Upload timesheet: .xlsx/.xls/.csv; Download template inside the popup; matches columns by name (synonyms), validates each row (date, times, hours, location, project, description, overlaps), imports only the ready rows as Saved. A downloaded file must upload back cleanly."
      ]
+    ],
+    [
+     "Upload rules (updated)",
+     [
+      "Columns: Date, Start time, End time, Hours, Location, Project code, Sub-project code (optional column), Description.",
+      "Start and end time mode: rows need a start and end. Project code required only when set to Required; non-project codes accepted; archived projects rejected; sub-project code required (and must belong to the project) when sub-project codes are on. Overlap check only when overlaps are off.",
+      "Download: Project code column shows “12301 / 00005” when there is a sub-project."
+     ]
     ]
    ],
-   "prompt": "Build: ESS → Timesheet\n\nContext: we are building the ESS service module by module (Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Timesheet module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules in \"How to use these notes\", and the prototype (docs/prototypes/leave-prototype.html): open it and go to this page.\n\nWhat this page is: Logging work, submitting and Excel import/export. (Timesheet comes after Attendance.)\n\nBuild or change:\n- The Timesheet tab as described.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions, not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Behaviour matches the notes and the prototype on this page.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+   "prompt": "Build: ESS → Attendance & Timesheet → Timesheet (Timesheet in timesheet-only mode)\n\nContext: we are building the ESS service module by module (Leave and Attendance are done; now Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Timesheet module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Timesheet engine rules in \"How to use these notes\", docs/timesheet/timesheet-module-spec.md, and the prototype (docs/prototypes/timesheet-prototype.html): open it and go to this page.\n\nWhat this page is: Where the employee logs what they worked on each day, sees what is still missing and submits the week.\n\nBuild or change:\n- The entry form driven by the timesheet settings of the entry’s week (start/end vs hours only, overlaps, project required/optional, sub-projects, location default).\n- The timesheet rules: day target, logged time (union of timed entries), uncovered gaps, short/over, week vs day check; block submit when short (all submit buttons and auto-submit).\n- Break rows from attendance following the Breaks setting and the lunch setting.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the timesheet rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- All four modes behave as described; a short week can’t be submitted from any submit button; over is allowed and suggests overtime.\n- Unit tests: union of overlapping entries, gaps vs check-in/out, lunch included/excluded, week rule, hours-only, missing check-out.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   },
   "ess:time:overtime": {
    "title": "ESS → Overtime",
@@ -764,6 +790,12 @@
       "Details: every employee’s timesheets in the same Week/Month browser the manager uses, department filter. Read-only unless the period is waiting for Payroll.",
       "Requests: periods waiting for Level 2 (or a team at Level 1). Review opens the shared review screen at that level; \"This approval is final.\"",
       "The old Level 2 approvals and Timesheet status pages are retired; redirect their routes here."
+     ]
+    ],
+    [
+     "Timesheet rules",
+     [
+      "Hours shown use the same counting as ESS (time covered once, lunch per the setting). Approvers only ever see complete weeks, because short weeks can’t be submitted. Entries show project and sub-project codes."
      ]
     ]
    ],
@@ -1130,6 +1162,12 @@
      [
       "At the bottom of each settings tab: When · Setting · Before · After · Changed by (Admin / HR, or System for automatic changes such as attendance switching off on its date). Typing in a field is one entry per minute. Last 8 with Show all."
      ]
+    ],
+    [
+     "Breaks",
+     [
+      "The same “Breaks” switch as the Timesheet tab sits under Working day rules. Off hides Start break / End break on the attendance card. Breaks never reduce attendance hours worked."
+     ]
     ]
    ],
    "prompt": "Build: Payroll settings → Attendance\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Attendance (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Every attendance setting, in one tab.\n\nBuild or change:\n- The Attendance settings tab with every panel above, storing settings with history (rules from the next working day, on/off periods) and the change log.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Each setting changes ESS behaviour as described; rule changes don’t recalculate earlier days; the change log records every change.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
@@ -1137,18 +1175,51 @@
   "pay:settings:ts": {
    "title": "Payroll settings → Timesheet",
    "module": "Timesheet (settings)",
-   "what": "Timesheet on/off, hours, projects, approval and approvers.",
+   "what": "Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, approval and approvers.",
    "sections": [
     [
-     "Panels",
+     "Timesheet on / off",
      [
-      "Timesheet on/off (with Attendance it sets how the company tracks time). Timesheet hours: break included in each shift (hours to log = shift − break). Project codes. Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”.",
-      "Approvals (Level 1 / Level 2), Extra approval for long weeks (Every request or weeks with more than N hours logged, default 50; endorser department head or a person; week status “With endorser” between Level 1 and Level 2), Also email these people (up to 4). Greyed out while timesheet approval is off.",
-      "Settings change log at the bottom."
+      "Switch. With the Attendance switch it sets how the company tracks time (Attendance + timesheet / Timesheet only / Attendance only / Neither)."
+     ]
+    ],
+    [
+     "How time is logged (applies from next week)",
+     [
+      "Each entry has: Start and end time (default) / Hours only, with an example line.",
+      "Overlapping times (only with start and end time): off (default) = overlapping entries can’t be saved; on = a task can start before the previous one ends, the day total counts covered time once."
+     ]
+    ],
+    [
+     "Hours to log (applies from next week)",
+     [
+      "Check the hours: Every day (default) / Across the week (a short day can be made up on another day that week).",
+      "Hours each day: with attendance on, always check-in to check-out (info). Timesheet only: Each employee’s shift (default, from the payroll cycle settings) / A fixed number (hours a day).",
+      "Lunch break: Included in the shift (default, the usual in India: the break is logged as a Break entry and counts) / Not included (break minutes, default 60, taken off the hours to log; recorded breaks are taken off instead when there are any).",
+      "Example line, e.g. “Checked in 9:00 AM, out 6:00 PM → 9h to log a day. Short: can’t submit. Over: goes towards overtime.”",
+      "Changing any of these shows “Timesheet rule changes apply from Monday {date} (next week). This week keeps the rules it had.” Stored as tsHist [{ to: Sunday, rules }]."
+     ]
+    ],
+    [
+     "Project codes (apply straight away)",
+     [
+      "Switch. When on: “On every entry” Required (default) / Optional, and a “Sub-project codes” switch. The codes are managed in the Projects tab, which appears next to Timesheet while project codes are on."
+     ]
+    ],
+    [
+     "Breaks (shared with the Attendance tab)",
+     [
+      "Switch “Employees record their breaks” (default on). The text explains what happens in the current mode: buttons on the attendance card; added to the timesheet automatically in attendance + timesheet; logged as a BREAK entry in timesheet only; off = no buttons."
+     ]
+    ],
+    [
+     "Approval and approvers (unchanged)",
+     [
+      "Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”. Approvals (Level 1 / Level 2), Extra approval for long weeks, Also email these people. Settings change log at the bottom (new settings have readable names and values)."
      ]
     ]
    ],
-   "prompt": "Build: Payroll settings → Timesheet\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Timesheet (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Timesheet on/off, hours, projects, approval and approvers.\n\nBuild or change:\n- The Timesheet settings tab and the timesheet endorsement step (Level 1 → endorser → Level 2 / Payroll).\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Approving a week with the extra step on sends it to the endorser first.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+   "prompt": "Build: Payroll settings → Timesheet\n\nContext: we are building the ESS service module by module (Leave and Attendance are done; now Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Timesheet (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Timesheet engine rules in \"How to use these notes\", docs/timesheet/timesheet-module-spec.md, and the prototype (docs/prototypes/timesheet-prototype.html): open it and go to this page.\n\nWhat this page is: Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, approval and approvers.\n\nBuild or change:\n- The Timesheet settings tab panels above, the dated rules (tsHist) and the shared Breaks setting.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the timesheet rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Each setting changes ESS as described; dated rules start next week; the change log shows readable before/after values.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   },
   "pay:settings:ot": {
    "title": "Payroll settings → Overtime",
@@ -1166,13 +1237,42 @@
     ]
    ],
    "prompt": "Build: Payroll settings → Overtime\n\nContext: we are building the ESS service module by module (Leave is done; now Attendance, then Timesheet, Overtime, Reimbursements, Profile). This page is part of the Overtime (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Attendance engine rules in \"How to use these notes\", docs/attendance/attendance-module-spec.md, and the prototype (docs/prototypes/attendance-prototype.html): open it and go to this page.\n\nWhat this page is: Overtime on/off, rules and approvers.\n\nBuild or change:\n- The Overtime settings tab with on/off, rules and the approval set-up.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the attendance rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Turning overtime off hides suggestions and requests as described.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "pay:settings:proj": {
+   "title": "Payroll settings → Projects",
+   "module": "Timesheet (settings)",
+   "what": "Projects, sub-projects and non-project codes used on timesheet entries. Shown only while project codes are on.",
+   "sections": [
+    [
+     "Projects",
+     [
+      "Table: Code · Project (editable name) · Sub-projects (count) · Status (Active / Archived) · Sub-projects / Archive or Restore / Remove (only when no entry uses it). “Show archived” checkbox.",
+      "Add project: code + name. Project codes are unique across projects and non-project codes (“That code is already used. Project codes have to be unique.”). Codes are stored upper-case.",
+      "Sub-projects (row expands): chips “00001 · Product management” with remove, and an add row (code + name). A code is unique within its project but can repeat under other projects (00005 QA testing under Peko and Zoho). If sub-project codes are off, the panel says employees don’t see them yet.",
+      "Archive: can’t be picked for new entries; existing entries keep it."
+     ]
+    ],
+    [
+     "Non-project codes",
+     [
+      "Chips (BREAK · Break, ADMIN · Admin, TRAINING · Training by default) with remove (BREAK stays) and an add row. For time that isn’t on a project."
+     ]
+    ],
+    [
+     "Data",
+     [
+      "settings.projects [{ code, name, archived, subs: [{ code, name }] }], settings.nonProj [{ code, name }]. Settings change log at the bottom (category proj)."
+     ]
+    ]
+   ],
+   "prompt": "Build: Payroll settings → Projects\n\nContext: we are building the ESS service module by module (Leave and Attendance are done; now Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Timesheet (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Timesheet engine rules in \"How to use these notes\", docs/timesheet/timesheet-module-spec.md, and the prototype (docs/prototypes/timesheet-prototype.html): open it and go to this page.\n\nWhat this page is: Projects, sub-projects and non-project codes used on timesheet entries. Shown only while project codes are on.\n\nBuild or change:\n- The Projects tab with projects, sub-projects, archive, non-project codes and the change log.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the timesheet rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Code rules enforced; archived projects hidden from new entries; the tab shows only while project codes are on.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   }
  },
  "guide": {
   "intro": [
    "These notes follow you: open any page in the prototype, click \"Developer notes\", and you see what that page is, everything on it, its rules and the data it needs. Move to another page (or sub-tab) and the notes switch with you.",
    "At the bottom of every page’s notes is \"Build it with Claude\": a ready prompt for Claude Code that builds that page in the real code base. Copy it, paste it in, and it will read these notes and the prototype.",
-   "We’re building ESS module by module: Leave (done), then Attendance (now), then Timesheet, Overtime, Reimbursements and Profile. Leave and Attendance pages have the most detail."
+   "We’re building ESS module by module: Leave and Attendance (done), then Timesheet (now), Overtime, Reimbursements and Profile."
   ],
   "read": [
    "The prototype has three areas in the left sidebar: ESS - Employee (an employee, Rohan Mehta), ESS - Manager (a manager and approver, Priya Nair) and Payroll (the admin/HR side, opened from the Payroll dashboard’s Quick actions).",
@@ -1183,6 +1283,7 @@
    "Help text: only core information is always on screen. Explanations, rules and examples go in a tooltip: a 13px grey info icon (antd InfoCircleOutlined, #8993A4) next to the field label, panel title or button, showing an antd Tooltip on hover or focus. This is the same pattern the Payroll code already uses (e.g. \"Rollout Salary\")."
   ],
   "order": [
+   "Timesheet module, in this order: Payroll settings → Timesheet (how time is logged, hours to log, project codes, breaks; dated rules) and → Projects tab → the timesheet engine (targets, logged time, gaps, short/over, week rule) → ESS timesheet entry form and day lines → submitting (block when short, auto-submit) → break rows from attendance → upload / download → overview timesheet card → manager and Payroll views (codes, counting).",
    "Attendance module, in this order: Payroll settings → Attendance (on/off with dates, working day rules with history, deductions, locations, editing, auto check-out, how far back, approvals + extra approval + email copies, change log) → the attendance engine (statuses, night shifts, effective-dated shifts and rules, deductions, jobs) → ESS Overview attendance card and popup → ESS Attendance page and disputes → My team (Team today, member summary, Team attendance, approvals) → Payroll → Attendance (daily log, monthly summary, holidays, shift schedule, requests, upload, downloads) → Payroll settings → Timesheet / Overtime approval set-up.",
    "Settings come first because they decide how every other attendance screen behaves.",
    "Leave module (done): Payroll settings → Leave → leave rules → ESS Leave → approver views → Payroll Leave → links to Attendance and Timesheet."
@@ -1238,6 +1339,18 @@
     ]
    ],
    [
+    "Timesheet engine",
+    [
+     "Settings per company, dated from next week: tsEntry (time | hours), tsOverlap, tsRule (day | week), tsHrsFrom (shift | fixed) + tsFixedMin, lunchIncl + breakMin. Immediate: projectsOn, projReq (required | optional), subOn, breaksOn, projects, nonProj. tsRules(date) returns the rules for that date’s week.",
+     "Day target (expectedFor): timesheet only = shift or fixed hours; attendance + timesheet = check-in to check-out (missing check-out → shift; half-day leave + half shift); lunch not included → minus recorded breaks or breakMin. Weekly offs 0. Leave / weekday holidays = the shift, filled by the system rows.",
+     "Logged (tsLoggedMins): union of timed entries (overlaps count once) + hours-only entries; break rows only when lunch is included.",
+     "Gaps (tsGaps): attendance + timesheet with start and end times only: parts of check-in → check-out no entry covers.",
+     "Short (tsShort): per day or across the week; days due = past days + today once checked out (or timesheet only). Short weeks can’t be submitted (all submit buttons, auto-submit skips and notifies once). Over is allowed and goes to overtime.",
+     "Overtime in timesheet-only mode = logged (without leave, and without BREAK entries when lunch isn’t included) − day target. With attendance, overtime still comes from attendance.",
+     "Breaks: one switch for both modules. Attendance breaks become read-only timesheet rows. Attendance hours worked never subtract breaks."
+    ]
+   ],
+   [
     "Payroll month",
     [
      "There is no month lock. Processing payroll only records the month as paid. Anything changed afterwards (leave, timesheets, attendance) is picked up by the next payroll. Loss of pay and retro adjustments are owned by the payroll team.",
@@ -1263,6 +1376,6 @@
     ]
    ]
   ],
-  "kickoff": "Kickoff: Attendance module\n\nLeave is built. Next is Attendance (then Timesheet, Overtime, Reimbursements, Profile). The prototype has changed a lot for Attendance since the Leave hand-off.\n\nBefore writing any code:\n1. Open the new prototype (docs/prototypes/attendance-prototype.html) in a browser. Click through ESS - Employee → Overview and Attendance & Timesheet → Attendance, ESS - Manager → My team (Team today, a team member, Team attendance, Approvals), Payroll → Attendance (all five tabs) and Payroll settings → Attendance / Timesheet / Overtime. On each page open \"Developer notes\", and read \"How to use these notes\" (Shared rules and the Attendance engine).\n2. Read docs/attendance/attendance-module-spec.md (the full list of rules, settings, data and endpoints) and docs/attendance/changes-since-leave.md (what changed in the shared screens).\n3. Find where attendance lives in this code base today (ESS check-in, attendance calendar, Payroll attendance, payroll cycle settings with work days and shifts) and how data is loaded.\n4. Write docs/attendance/plan.md: screens to build or change, the attendance rules to implement as tested functions (statuses, night shifts, effective-dated shifts and rules, deductions, disputes, jobs), the data model changes and endpoints, how existing attendance data maps to it, and the build order (settings → engine → ESS Overview card → ESS Attendance → My team → Payroll Attendance → Timesheet / Overtime approval set-up).\n5. Then build in that order, page by page, using the \"Build it with Claude\" prompt from each page’s notes.\n\nRules: don’t ask me questions (make the reasonable choice and log it in docs/progress.md), work on main, small commits, keep type-check/lint/tests green, write unit tests for every attendance rule (day shift, night shift, half-day leave, rule changes mid-month, attendance switched off and on), and never recalculate days before a settings change."
+  "kickoff": "Kickoff: Timesheet module\n\nLeave and Attendance are built. Next is Timesheet (then Overtime, Reimbursements, Profile).\n\nBefore writing any code:\n1. Open the new prototype (docs/prototypes/timesheet-prototype.html) in a browser. Go to Payroll → Settings → Timesheet and Projects, try each setting, then ESS - Employee → Attendance & Timesheet → Timesheet (and the Overview timesheet card), ESS - Manager → My team → Team timesheets, and Payroll → Timesheet. Use Demo controls to switch between Attendance + timesheet and Timesheet only. On each page open \"Developer notes\", and read \"How to use these notes\" (Shared rules and the Timesheet engine).\n2. Read docs/timesheet/timesheet-module-spec.md (settings, rules, data, endpoints, tests).\n3. Find where timesheets live in this code base today (entries, weeks, submission, approvals, auto-submit, project codes, upload/download) and how attendance breaks are stored.\n4. Write docs/timesheet/plan.md: screens to build or change, the timesheet rules as tested functions (tsRules, day target, logged time, gaps, short/over, week rule), data model changes (entry sub-project, projects with sub-projects and archive, non-project codes, dated settings), endpoints, migration of existing project codes and entries, and the build order (settings → Projects tab → engine → entry form → submit blocking → breaks → upload/download → overview card → manager / Payroll views).\n5. Then build in that order, page by page, using the \"Build it with Claude\" prompt from each page’s notes.\n\nRules: don’t ask me questions (make the reasonable choice and log it in docs/progress.md), work on main, small commits, keep type-check/lint/tests green, write unit tests for every timesheet rule (start/end vs hours only, overlaps on/off, lunch included/excluded, day vs week, timesheet only vs attendance + timesheet, missing check-out, half-day leave), and never apply a dated rule change to the current week."
  }
 }
