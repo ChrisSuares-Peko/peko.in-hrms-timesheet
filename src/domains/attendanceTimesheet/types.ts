@@ -832,7 +832,6 @@ export type TimesheetStatus = 'DRAFT' | 'SUBMITTED' | 'WITH_PAYROLL' | 'APPROVED
 
 /** PROTOTYPE-SETUP (Final batch, Slice 1): where an entry was worked from (timesheet entries and the attendance day). */
 /** PROTOTYPE-SETUP (Attendance module): the built-in locations, or one HR added (its id). */
-// eslint-disable-next-line @typescript-eslint/ban-types
 export type WorkLocation = 'OFFICE' | 'HOME' | 'CLIENT' | (string & {});
 
 /**
