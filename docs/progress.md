@@ -9,9 +9,9 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 1. Plan (`docs/timesheet/plan.md`) — done
 2. Payroll settings → Timesheet (dated rules, Breaks switch, migration, change log) — done (`56e94e9`)
 3. Payroll settings → Projects tab — done (`71983b3`)
-4. Timesheet engine (targets, logged, gaps, short / over, week rule) — done
-5. ESS entry form and day lines — to do
-6. Submit blocking (manual and auto-submit) — to do
+4. Timesheet engine (targets, logged, gaps, short / over, week rule) — done (`c130945`)
+5. ESS entry form and day lines — done (`2e5da0b`, `9926267`)
+6. Submit blocking (manual and auto-submit) — done (`38f568e`)
 7. Break rows from attendance — to do
 8. Upload / download — to do
 9. Overview timesheet card — to do
@@ -41,6 +41,22 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
   rules of the day's week (`tsRulesOn`). An open session carried from an earlier day isn't a missing check-out: its
   target waits for the check-out. Timesheet-only overtime is logged time (no leave rows, and no BREAK entries while
   lunch isn't included) over the day's target.
+- **T10 Entries follow their week.** The server checks an entry with its week's entry mode and "Overlapping times"
+  (overlaps off: another task can't overlap it; breaks, leave and holiday rows never can) and the project settings as
+  they are now (`checkEntryProject`). A code typed while project codes are off isn't saved; an entry keeps the code it
+  had. The older store tests (`ats.test.ts`) add tasks over the seed's, so they run with overlaps on.
+- **T11 Form.** The week view gives each day its fields and rules, the period its project settings, and the attendance
+  day its check-in place. The form shows the grouped Project dropdown ("12301 · Project Peko"; "(archived)" only on an
+  entry that has it) and a Sub-project dropdown; an overlap note turns red and blocks saving when overlaps are off.
+  Older callers with no project settings keep the free code box.
+- **T12 Submitting.** The server refuses a short period with 422 ("Log the missing time to submit: Mon 14 Dec — 30m not
+  logged; …"). There is one submit endpoint; the view's Submit calls it once per period, so every path is covered.
+  The screens get the short list in the review (`PeriodReview.short`): `submissionPrompt` then gives 'issues' → 'short'
+  → nothing. The overlap, gap and unlogged acknowledgements are no longer asked for (overlaps are settled when an entry
+  is saved). Older callers without the short list keep them. Auto-submit skips a short period, lists it in
+  `skipped`, sets `shortNoted` and sends one in-app notice ("Timesheet not submitted", opens the Timesheet tab on the
+  first short day). The week card shows "X not logged yet. A week can't be submitted until its hours are logged."
+  in place of the overlap and gap warnings.
 
 ---
 
