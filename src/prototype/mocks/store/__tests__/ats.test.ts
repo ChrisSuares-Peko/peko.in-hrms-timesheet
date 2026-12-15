@@ -82,7 +82,7 @@ beforeEach(() => {
     resetAllCollections();
     // PROTOTYPE-SETUP (Timesheet module): these tests predate "Overlapping times" (off by default) and add tasks over
     // the seed's; they run with overlaps on. Overlaps off: atsTimesheetEntries.test.ts.
-    atsSettings.update(M, s => ({ ...s, tsOverlap: true }));
+    atsSettings.update(M, cur => ({ ...cur, tsOverlap: true }));
 });
 
 describe('seed scenarios', () => {

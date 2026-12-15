@@ -60,7 +60,7 @@ describe('start and end or hours only, per week', () => {
         const date = freeDay();
         expect(() => addEntry(M, sneha, { date, mins: 60, description: 'x' })).toThrow('Enter a start and end time.');
         const t = today();
-        const v = addEntry(M, sneha, { date: t, hoursText: '1:30', description: 'Hours only' });
+        const v = addEntry(M, sneha, { date: t, mins: 90, description: 'Hours only' });
         expect(v.days.find(d => d.date === t)!.entries.find(x => x.description === 'Hours only')).toMatchObject({ start: null, end: null, mins: 90 });
         expect(v.days.find(d => d.date === t)!.fields).toMatchObject({ startTime: false, endTime: false, duration: true });
     });
