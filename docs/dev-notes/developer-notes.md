@@ -319,11 +319,11 @@ Where the employee logs what they worked on each day, sees what is still missing
 
 **Entries (follow Payroll settings → Timesheet for the entry’s week)**
 
-- Start and end time mode: Start time, End time (both required), Duration (read-only, worked out), Project, Sub-project, Location, Description. An end earlier than the start is the next morning.
-- Hours only mode: Hours (1:30, 1.5 or 1h 30m), Project, Sub-project, Location, Description. No times.
+- Start and end time mode: Start time, End time (both required), Duration (read-only, worked out), Project, Sub code, Location, Description. An end earlier than the start is the next morning.
+- Hours only mode: Hours (1:30, 1.5 or 1h 30m), Project, Sub code, Location, Description. No times.
 - Overlaps: when “Overlapping times” is off, an entry that overlaps another (including breaks, leave and holiday rows) can’t be saved: “Overlaps with 9:45 AM – 11:15 AM.”. When on, tasks can overlap; the day total counts the time covered once.
 - Project (when project codes are on): one dropdown with two groups, Projects (active ones; archived ones only on entries that already use them) and Non-project (Break, Admin, Training …). Required or optional per the setting (“Pick…” vs “None”).
-- Sub-project (when sub-project codes are on and the chosen project has sub-projects): a second dropdown with that project’s sub-projects; required. Entries show “12301 · 00005” with the names on hover.
+- Sub code (when sub codes are on and the chosen project has sub codes): a second dropdown with that project’s sub codes; required. Entries show “12301 · 00005” with the names on hover.
 - Location: the work locations from Attendance settings. With attendance on, a new entry defaults to where the employee checked in that day; otherwise the last one used.
 - Entry data: { id, date, start|null, end|null, startNext, endNext, mins, desc, project|null, sub|null, loc, client|null }.
 
@@ -358,9 +358,9 @@ Where the employee logs what they worked on each day, sees what is still missing
 
 **Upload rules (updated)**
 
-- Columns: Date, Start time, End time, Hours, Location, Project code, Sub-project code (optional column), Description.
-- Start and end time mode: rows need a start and end. Project code required only when set to Required; non-project codes accepted; archived projects rejected; sub-project code required (and must belong to the project) when sub-project codes are on. Overlap check only when overlaps are off.
-- Download: Project code column shows “12301 / 00005” when there is a sub-project.
+- Columns: Date, Start time, End time, Hours, Location, Project code, Sub code (optional column), Description.
+- Start and end time mode: rows need a start and end. Project code required only when set to Required; non-project codes accepted; archived projects rejected; sub code required (and must belong to the project) when sub codes are on. Overlap check only when overlaps are off.
+- Download: Project code column shows “12301 / 00005” when there is a sub code.
 
 ### Payroll settings → Timesheet
 
@@ -385,7 +385,7 @@ Every timesheet setting: on/off, how time is logged, hours to log, project codes
 
 **Project codes (apply straight away)**
 
-- Switch. When on: “On every entry” Required (default) / Optional, and a “Sub-project codes” switch. The codes are managed in the Projects tab, which appears next to Timesheet while project codes are on.
+- Switch, plus a “View project codes” button that opens the Project codes page (Payroll settings → Timesheet → Project codes). When on: “On every entry” Required (default) / Optional, and a “Sub codes” switch. The panel text shows how many active projects there are.
 
 **Breaks (shared with the Attendance tab)**
 
@@ -395,24 +395,35 @@ Every timesheet setting: on/off, how time is logged, hours to log, project codes
 
 - Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”. Approvals (Level 1 / Level 2), Extra approval for long weeks, Also email these people. Settings change log at the bottom (new settings have readable names and values).
 
-### Payroll settings → Projects
+### Payroll settings → Timesheet → Project codes
 
-Projects, sub-projects and non-project codes used on timesheet entries. Shown only while project codes are on.
+Projects, sub codes and non-project codes used on timesheet entries. Opened with “View project codes” in Payroll settings → Timesheet → Project codes (not a tab).
 
-**Projects**
+**How to get here**
 
-- Table: Code · Project (editable name) · Sub-projects (count) · Status (Active / Archived) · Sub-projects / Archive or Restore / Remove (only when no entry uses it). “Show archived” checkbox.
-- Add project: code + name. Project codes are unique across projects and non-project codes (“That code is already used. Project codes have to be unique.”). Codes are stored upper-case.
-- Sub-projects (row expands): chips “00001 · Product management” with remove, and an add row (code + name). A code is unique within its project but can repeat under other projects (00005 QA testing under Peko and Zoho). If sub-project codes are off, the panel says employees don’t see them yet.
-- Archive: can’t be picked for new entries; existing entries keep it.
+- Payroll settings → Timesheet → Project codes panel → “View project codes” (shown whether codes are on or off). The page replaces the tab content; the settings tab bar stays with Timesheet as the context. “‹ Back to Timesheet settings” returns.
+
+**Header**
+
+- Title “Project codes”, one-line explanation, “+ Add project” (primary). State chips: Project codes on/off · Required on every entry / Optional · Sub codes on/off, and a “Change in Timesheet settings” link. While codes are off, a grey banner: employees don’t see the codes yet; HR can set them up in advance.
+- Four tiles: Active projects · Sub codes (on active projects; “Off for employees” when sub codes are off) · Non-project codes · Archived.
+
+**Projects table**
+
+- Toolbar: search (code, project name, sub code or its name) and Show: Active (n) / Archived (n) / All (n).
+- Columns: Code · Project · Sub codes (first 3 codes as chips with the name on hover, “+N”, or “None”) · Used in (number of timesheet entries, or “Not used”) · Status (Active / Archived) · Action.
+- Action: “Sub codes (n)” (expands the row; “Hide sub codes”), Edit (modal: name only, the code can’t change once it exists), Archive / Restore, Remove (only when no entry uses it).
+- Expanded row: a sub code table Sub code · Name · Used in · Action (Remove, or “In use”), with an add row (code + name + Add sub code). A sub code is unique within its project but can repeat under other projects. Note when sub codes are off in settings.
+- Add project modal: Project code (unique across projects and non-project codes, stored upper-case: “That code is already used. Project codes have to be unique.”) and Project name. Sub codes are added after saving.
+- Archived projects can’t be picked for new entries; entries that already use them keep them.
 
 **Non-project codes**
 
-- Chips (BREAK · Break, ADMIN · Admin, TRAINING · Training by default) with remove (BREAK stays) and an add row. For time that isn’t on a project.
+- Table Code · Name · Used in · Action (Remove; BREAK is “Built in”; codes in use show “In use”) with an add row. Shown under “Non-project” in the entry form’s project dropdown.
 
 **Data**
 
-- settings.projects [{ code, name, archived, subs: [{ code, name }] }], settings.nonProj [{ code, name }]. Settings change log at the bottom (category proj).
+- settings.projects [{ code, name, archived, subs: [{ code, name }] }], settings.nonProj [{ code, name }]. Entries store project and sub. Settings change log at the bottom (category proj).
 
 ### Payroll → Timesheet
 
@@ -427,7 +438,7 @@ Admin view of timesheet.
 
 **Timesheet rules**
 
-- Hours shown use the same counting as ESS (time covered once, lunch per the setting). Approvers only ever see complete weeks, because short weeks can’t be submitted. Entries show project and sub-project codes.
+- Hours shown use the same counting as ESS (time covered once, lunch per the setting). Approvers only ever see complete weeks, because short weeks can’t be submitted. Entries show project and sub codes.
 
 <!-- module: overtime -->
 ## Overtime module
@@ -626,7 +637,7 @@ Admin view of timesheet.
 - Settings drive ESS behaviour directly; changing them affects employees from that moment (items already in flight keep their approvers).
 
 ### Tabs
-- Attendance, Timesheet, Projects (only while project codes are on), Overtime, Leave, Reimbursements, ESS settings (one tab each). The old “Attendance, timesheet & overtime” tab is split into the first three.
+- Attendance, Timesheet, Overtime, Leave, Reimbursements, ESS settings (one tab each). Project codes open from Timesheet → View project codes. The old “Attendance, timesheet & overtime” tab is split into the first three.
 - Attendance, Timesheet and Overtime each have an on/off switch, Approvals (Level 1 / Level 2), Extra approval and Also email these people, like Leave.
 - Every settings tab ends with a Settings change log (When · Setting · Before · After · Changed by).
 - Leave (Leave types, Public holidays, Configuration, Approvals) → see the Leave module.
@@ -705,7 +716,7 @@ Every timesheet setting: on/off, how time is logged, hours to log, project codes
 
 **Project codes (apply straight away)**
 
-- Switch. When on: “On every entry” Required (default) / Optional, and a “Sub-project codes” switch. The codes are managed in the Projects tab, which appears next to Timesheet while project codes are on.
+- Switch, plus a “View project codes” button that opens the Project codes page (Payroll settings → Timesheet → Project codes). When on: “On every entry” Required (default) / Optional, and a “Sub codes” switch. The panel text shows how many active projects there are.
 
 **Breaks (shared with the Attendance tab)**
 
@@ -715,25 +726,36 @@ Every timesheet setting: on/off, how time is logged, hours to log, project codes
 
 - Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”. Approvals (Level 1 / Level 2), Extra approval for long weeks, Also email these people. Settings change log at the bottom (new settings have readable names and values).
 
-### Projects tab (while project codes are on)
-#### Payroll settings → Projects
+### Project codes page (from Timesheet → View project codes)
+#### Payroll settings → Timesheet → Project codes
 
-Projects, sub-projects and non-project codes used on timesheet entries. Shown only while project codes are on.
+Projects, sub codes and non-project codes used on timesheet entries. Opened with “View project codes” in Payroll settings → Timesheet → Project codes (not a tab).
 
-**Projects**
+**How to get here**
 
-- Table: Code · Project (editable name) · Sub-projects (count) · Status (Active / Archived) · Sub-projects / Archive or Restore / Remove (only when no entry uses it). “Show archived” checkbox.
-- Add project: code + name. Project codes are unique across projects and non-project codes (“That code is already used. Project codes have to be unique.”). Codes are stored upper-case.
-- Sub-projects (row expands): chips “00001 · Product management” with remove, and an add row (code + name). A code is unique within its project but can repeat under other projects (00005 QA testing under Peko and Zoho). If sub-project codes are off, the panel says employees don’t see them yet.
-- Archive: can’t be picked for new entries; existing entries keep it.
+- Payroll settings → Timesheet → Project codes panel → “View project codes” (shown whether codes are on or off). The page replaces the tab content; the settings tab bar stays with Timesheet as the context. “‹ Back to Timesheet settings” returns.
+
+**Header**
+
+- Title “Project codes”, one-line explanation, “+ Add project” (primary). State chips: Project codes on/off · Required on every entry / Optional · Sub codes on/off, and a “Change in Timesheet settings” link. While codes are off, a grey banner: employees don’t see the codes yet; HR can set them up in advance.
+- Four tiles: Active projects · Sub codes (on active projects; “Off for employees” when sub codes are off) · Non-project codes · Archived.
+
+**Projects table**
+
+- Toolbar: search (code, project name, sub code or its name) and Show: Active (n) / Archived (n) / All (n).
+- Columns: Code · Project · Sub codes (first 3 codes as chips with the name on hover, “+N”, or “None”) · Used in (number of timesheet entries, or “Not used”) · Status (Active / Archived) · Action.
+- Action: “Sub codes (n)” (expands the row; “Hide sub codes”), Edit (modal: name only, the code can’t change once it exists), Archive / Restore, Remove (only when no entry uses it).
+- Expanded row: a sub code table Sub code · Name · Used in · Action (Remove, or “In use”), with an add row (code + name + Add sub code). A sub code is unique within its project but can repeat under other projects. Note when sub codes are off in settings.
+- Add project modal: Project code (unique across projects and non-project codes, stored upper-case: “That code is already used. Project codes have to be unique.”) and Project name. Sub codes are added after saving.
+- Archived projects can’t be picked for new entries; entries that already use them keep them.
 
 **Non-project codes**
 
-- Chips (BREAK · Break, ADMIN · Admin, TRAINING · Training by default) with remove (BREAK stays) and an add row. For time that isn’t on a project.
+- Table Code · Name · Used in · Action (Remove; BREAK is “Built in”; codes in use show “In use”) with an add row. Shown under “Non-project” in the entry form’s project dropdown.
 
 **Data**
 
-- settings.projects [{ code, name, archived, subs: [{ code, name }] }], settings.nonProj [{ code, name }]. Settings change log at the bottom (category proj).
+- settings.projects [{ code, name, archived, subs: [{ code, name }] }], settings.nonProj [{ code, name }]. Entries store project and sub. Settings change log at the bottom (category proj).
 
 ### Overtime tab
 #### Payroll settings → Overtime
