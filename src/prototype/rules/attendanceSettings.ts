@@ -272,13 +272,24 @@ export const SETTING_LABEL: Record<string, string> = {
     'level2.timesheet': 'Timesheets: level 2',
     'level1.overtime': 'Overtime: level 1',
     'level2.overtime': 'Overtime: level 2',
-    breakMinutes: 'Break included in each shift (min)',
+    // PROTOTYPE-SETUP (Timesheet module): the timesheet rules (from next week), project codes and the Breaks switch.
+    breakMinutes: 'Lunch break not logged (min)',
+    tsEntry: 'Each timesheet entry has',
+    tsOverlap: 'Overlapping times',
+    tsRule: 'Check the hours',
+    tsHrsFrom: 'Hours each day come from',
+    tsFixedMin: 'Fixed hours a day',
+    lunchIncl: 'Lunch break',
+    projectsOn: 'Project codes',
+    projReq: 'Project code on every entry',
+    subOn: 'Sub-project codes',
+    breaksOn: 'Employees record their breaks',
+    projects: 'Projects',
+    nonProj: 'Non-project codes',
     'timesheetApproval.enabled': 'Timesheet approval',
     'timesheetApproval.submissionWeekday': 'Timesheet submit day',
     'timesheetApproval.submissionTime': 'Timesheet auto-submit time',
     'timesheetFiling.frequency': 'Timesheet filing',
-    'timesheetFiling.fields': 'Timesheet entry fields',
-    'timesheetFiling.projectCodes': 'Project codes',
     overtimeMinimumMinutes: 'Suggest overtime from (min extra)',
 };
 (['attendance', 'timesheet', 'overtime'] as ApprovalSetupType[]).forEach(t => {
@@ -293,7 +304,9 @@ export const SETTING_LABEL: Record<string, string> = {
 
 /** Which settings tab a path belongs to. */
 export const settingTab = (path: string): SettingsLogEntry['tab'] => {
-    if (/^(timesheetOn|breakMinutes|timesheetApproval|timesheetFiling)/.test(path) || /\.timesheet(\.|$)/.test(path)) return 'ts';
+    if (path === 'breaksOn') return 'breaks';
+    if (/^(projects|nonProj)$/.test(path)) return 'proj';
+    if (/^(timesheetOn|breakMinutes|timesheetApproval|timesheetFiling|ts[A-Z]|lunchIncl|projectsOn|projReq|subOn)/.test(path) || /\.timesheet(\.|$)/.test(path)) return 'ts';
     if (/^(overtimeOn|overtimeMinimumMinutes)/.test(path) || /\.overtime(\.|$)/.test(path)) return 'ot';
     if (/^(attendanceOn|mode|attOff|graceMinutes|halfDayThresholdMinutes|attDeductions|leavePolicy\.lateOrder|punchEdit|autoOut|attWindowDays|locations)/.test(path)) return 'att';
     if (/\.attendance(\.|$)/.test(path)) return 'att';
@@ -311,8 +324,20 @@ const flatten = (o: unknown, prefix: string, out: Flat) => {
 /** A value as the log shows it. */
 export const logValue = (path: string, v: unknown, names: { person: (id: number) => string; leaveType: (id: string) => string }): string => {
     if (v === null || v === undefined || v === '') return '—';
+    if (path === 'lunchIncl') return v ? 'Included in the shift' : 'Not included';
     if (typeof v === 'boolean') return v ? 'On' : 'Off';
-    if (path === 'halfDayThresholdMinutes') return `${Number(v) / 60} h`;
+    if (path === 'halfDayThresholdMinutes' || path === 'tsFixedMin') return `${Number(v) / 60} h`;
+    if (path === 'tsEntry') return v === 'hours' ? 'Hours only' : 'Start and end time';
+    if (path === 'tsRule') return v === 'week' ? 'Across the week' : 'Every day';
+    if (path === 'tsHrsFrom') return v === 'fixed' ? 'A fixed number' : 'Each employee’s shift';
+    if (path === 'projReq') return v === 'optional' ? 'Optional' : 'Required';
+    if ((path === 'projects' || path === 'nonProj') && Array.isArray(v)) {
+        return (
+            (v as { code: string; name: string; archived?: boolean; subs?: unknown[] }[])
+                .map(p => `${p.code} · ${p.name}${p.archived ? ' (archived)' : ''}${p.subs?.length ? ` (${p.subs.length} sub-project${p.subs.length === 1 ? '' : 's'})` : ''}`)
+                .join(', ') || '—'
+        );
+    }
     if (/(\.at|Time)$/.test(path) && typeof v === 'string' && /^\d\d:\d\d$/.test(v)) return displayTime(v);
     if (/\.as$/.test(path)) return v === 'lop' ? 'Loss of pay' : 'Leave';
     if (path === 'attDeductions.runOut') return v === 'lop' ? 'Loss of pay' : 'Negative balance';
@@ -344,7 +369,7 @@ export const logValue = (path: string, v: unknown, names: { person: (id: number)
 };
 
 /** Whole-value paths (compared as one setting, not field by field). */
-const WHOLE = ['locations', 'attOffRanges', 'leavePolicy.lateOrder', 'timesheetFiling.projectCodes', 'timesheetFiling.fields'];
+const WHOLE = ['locations', 'attOffRanges', 'leavePolicy.lateOrder', 'timesheetFiling.projectCodes', 'timesheetFiling.fields', 'projects', 'nonProj'];
 
 /** The changes between two settings objects, as log entries (only settings the log names). */
 export const settingsChanges = (

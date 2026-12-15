@@ -71,6 +71,7 @@ import type {
     TeamReimbursementsView,
     TeamLeaveView,
     WorkLocation,
+    TimesheetFilingSettings,
 } from './types';
 
 export interface AtsScope {
@@ -110,7 +111,10 @@ const call = async <T>(
 // ---- settings & demo ----------------------------------------------------------------------------------
 
 export const getAtsSettings = (s: AtsScope) => call<AtsSettings>(s, 'get', 'settings');
-export const updateAtsSettings = (s: AtsScope, body: Omit<Partial<AtsSettings>, 'leavePolicy'> & { leavePolicy?: Partial<LeavePolicy> }) =>
+export const updateAtsSettings = (
+    s: AtsScope,
+    body: Omit<Partial<AtsSettings>, 'leavePolicy' | 'timesheetFiling'> & { leavePolicy?: Partial<LeavePolicy>; timesheetFiling?: Partial<TimesheetFilingSettings> }
+) =>
     call<AtsSettings>(s, 'put', 'settings', { body });
 /** PROTOTYPE-SETUP (Attendance module): work days and shifts (company and per employee), effective-dated. */
 export const getWorkSchedule = (s: AtsScope) => call<WorkScheduleView>(s, 'get', 'work-schedule');

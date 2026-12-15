@@ -98,6 +98,43 @@ export interface TimesheetFilingSettings {
     projectCodes: string[];
 }
 
+/**
+ * PROTOTYPE-SETUP (Timesheet module): the timesheet rules that apply from next week (Payroll settings → Timesheet →
+ * How time is logged / Hours to log). `breakMinutes` is the lunch break taken off when it isn't included in the shift.
+ */
+export interface TsRules {
+    /** Each entry has a start and end time, or only the hours. */
+    tsEntry: 'time' | 'hours';
+    /** Start and end time only: tasks may overlap (the day counts the time covered once). */
+    tsOverlap: boolean;
+    /** Check the hours every day, or across the week. */
+    tsRule: 'day' | 'week';
+    /** Timesheet only: each day's hours come from the employee's shift, or a fixed number. */
+    tsHrsFrom: 'shift' | 'fixed';
+    tsFixedMin: number;
+    /** The lunch break is part of the hours to log (logged as a Break entry), or taken off them. */
+    lunchIncl: boolean;
+    breakMinutes: number;
+}
+
+/** PROTOTYPE-SETUP (Timesheet module): the rules in force up to `to` (a Sunday) before a change. */
+export interface TsRuleSnapshot {
+    to: string;
+    at: string;
+    rules: TsRules;
+}
+
+/** PROTOTYPE-SETUP (Timesheet module): a project, sub-project or non-project code. */
+export interface TsCode {
+    code: string;
+    name: string;
+}
+
+export interface TsProject extends TsCode {
+    archived: boolean;
+    subs: TsCode[];
+}
+
 /** PROTOTYPE-SETUP (Payroll settings → ESS): which Payroll-owned ESS pages employees see (both off by default). */
 export interface EssShow {
     payslips: boolean;
@@ -324,8 +361,9 @@ export interface SettingsLogEntry {
     id: string;
     /** ISO date-time. */
     at: string;
-    /** Settings tab the change belongs to. */
-    tab: 'att' | 'ts' | 'ot' | 'other';
+    /** Settings tab the change belongs to. PROTOTYPE-SETUP (Timesheet module): 'proj' = the Projects tab; 'breaks' =
+     *  the shared Breaks switch (shown in both the Attendance and Timesheet logs). */
+    tab: 'att' | 'ts' | 'ot' | 'proj' | 'breaks' | 'other';
     /** Setting path, e.g. "graceMinutes", "attDeductions.late.days". */
     key: string;
     label: string;
@@ -384,8 +422,27 @@ export interface AtsSettings {
      * module): HR's leave types, the sandwich rule, comp off and the late-deduction order.
      */
     leavePolicy: LeavePolicy;
-    /** PROTOTYPE-SETUP (Timesheet filing): filing frequency and the task-entry fields. */
+    /**
+     * PROTOTYPE-SETUP (Timesheet filing): filing frequency. PROTOTYPE-SETUP (Timesheet module): `fields` and
+     * `projectCodes` are derived from tsEntry / projectsOn / projects on every read (kept for older readers).
+     */
     timesheetFiling: TimesheetFilingSettings;
+    /** PROTOTYPE-SETUP (Timesheet module): the dated timesheet rules (current values) and the earlier ones. */
+    tsEntry: TsRules['tsEntry'];
+    tsOverlap: boolean;
+    tsRule: TsRules['tsRule'];
+    tsHrsFrom: TsRules['tsHrsFrom'];
+    tsFixedMin: number;
+    lunchIncl: boolean;
+    tsHist: TsRuleSnapshot[];
+    /** PROTOTYPE-SETUP (Timesheet module): project codes (apply straight away). */
+    projectsOn: boolean;
+    projReq: 'required' | 'optional';
+    subOn: boolean;
+    projects: TsProject[];
+    nonProj: TsCode[];
+    /** PROTOTYPE-SETUP (Timesheet module): "Employees record their breaks" — shared by Attendance and Timesheet. */
+    breaksOn: boolean;
     /** PROTOTYPE-SETUP (Settings, Slice 1): level 1 per request type (default: the reporting manager). */
     level1: Record<Level2ConfigurableType, Level1Approver>;
     /** Level 2 per request type. */
@@ -771,6 +828,8 @@ export interface TimesheetEntry {
     description: string;
     /** PROTOTYPE-SETUP (Timesheet filing): the project code, when the company asks for one. */
     projectCode?: string;
+    /** PROTOTYPE-SETUP (Timesheet module): the project's sub-project code (when sub-project codes are on). */
+    subCode?: string;
     /** PROTOTYPE-SETUP (Final batch, Slice 1): where it was worked from (Both / Timesheet-only modes); default Office. */
     location?: WorkLocation;
     /** Required when the location is CLIENT. */
@@ -793,6 +852,8 @@ export interface TimesheetEntryInput {
     description: string;
     /** PROTOTYPE-SETUP (Timesheet filing): required when the company turns project codes on. */
     projectCode?: string | null;
+    /** PROTOTYPE-SETUP (Timesheet module): required when sub-project codes are on and the project has sub-projects. */
+    subCode?: string | null;
     /** PROTOTYPE-SETUP (Final batch, Slice 1): where it was worked from; default Office. */
     location?: WorkLocation | null;
     client?: string | null;
@@ -1075,6 +1136,8 @@ export interface AtsOverview {
     /** "Attendance" / "Attendance & Timesheet" / "Timesheet" */
     title: string;
     tabs: AtsTab[];
+    /** PROTOTYPE-SETUP (Timesheet module): "Employees record their breaks" — off hides Start / End break. */
+    breaksOn: boolean;
     today: AttendanceDay & {
         canCheckIn: boolean;
         canCheckOut: boolean;

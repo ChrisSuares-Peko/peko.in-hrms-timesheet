@@ -85,6 +85,7 @@ import {
     switchesOf,
 } from '@src/prototype/rules/attendanceSettings';
 import { MATERNITY_CHILD_LABEL, daysText, eventDateLabel, eventInfoText, isMaternity, sandwichOf, shortDate, typeLabel } from '@src/prototype/rules/leave';
+import { activeProjectCodes, filingFieldsOf, sameTsRules, snapshotTsRules, tsRulesFrom, tsRulesOf } from '@src/prototype/rules/timesheetEngine';
 import { isAutoSubmitDue, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
 
 import { notifyDispute } from './atsDisputes';
@@ -1271,6 +1272,36 @@ const filingFrom = (b: Partial<TimesheetFilingSettings> | undefined, cur: Timesh
     };
 };
 
+/** PROTOTYPE-SETUP (Timesheet module): a body from an older caller — the entry fields, none of the new settings. */
+const legacyFields = (b: Partial<AtsSettings>) => Boolean(b.timesheetFiling?.fields) && b.tsEntry === undefined && b.projectsOn === undefined;
+
+/**
+ * PROTOTYPE-SETUP (Timesheet module): the timesheet settings from a request body (invalid values keep the current
+ * ones). Projects and non-project codes have their own endpoints (settings/projects), so they're kept here. An older
+ * body with only the entry fields maps them: start + end → start and end times, else hours only; project code → on.
+ */
+const timesheetFrom = (b: Partial<AtsSettings>, cur: AtsSettings) => {
+    const f = b.timesheetFiling?.fields;
+    const legacy = legacyFields(b) && f ? { tsEntry: f.startTime && f.endTime ? ('time' as const) : ('hours' as const), projectsOn: f.projectCode } : {};
+    const rules = tsRulesFrom({ ...b, ...legacy, breakMinutes: b.breakMinutes }, tsRulesOf(cur));
+    return {
+        tsEntry: rules.tsEntry,
+        tsOverlap: rules.tsOverlap,
+        tsRule: rules.tsRule,
+        tsHrsFrom: rules.tsHrsFrom,
+        tsFixedMin: rules.tsFixedMin,
+        lunchIncl: rules.lunchIncl,
+        breakMinutes: rules.breakMinutes,
+        tsHist: cur.tsHist,
+        projectsOn: typeof (legacy.projectsOn ?? b.projectsOn) === 'boolean' ? Boolean(legacy.projectsOn ?? b.projectsOn) : cur.projectsOn,
+        projReq: b.projReq === 'required' || b.projReq === 'optional' ? b.projReq : cur.projReq,
+        subOn: typeof b.subOn === 'boolean' ? b.subOn : cur.subOn,
+        breaksOn: typeof b.breaksOn === 'boolean' ? b.breaksOn : cur.breaksOn,
+        projects: cur.projects,
+        nonProj: cur.nonProj,
+    };
+};
+
 export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | undefined): AtsSettings => {
     const cur = getSettings(mode);
     const b = body ?? {};
@@ -1320,7 +1351,6 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
         extraApproval: { attendance: xa('attendance'), timesheet: xa('timesheet'), overtime: xa('overtime') },
         emailCc: { attendance: cc('attendance'), timesheet: cc('timesheet'), overtime: cc('overtime') },
         shift: { start, end },
-        breakMinutes: int(b.breakMinutes, 0, 180, cur.breakMinutes),
         graceMinutes: int(b.graceMinutes, 0, 120, cur.graceMinutes),
         halfDayThresholdMinutes: int(b.halfDayThresholdMinutes, 60, 600, cur.halfDayThresholdMinutes),
         overtimeMinimumMinutes: int(b.overtimeMinimumMinutes, 0, 600, cur.overtimeMinimumMinutes),
@@ -1342,6 +1372,8 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
         lateDeductionDays: attDeductions.late.on ? attDeductions.late.days : 0,
         leavePolicy: leavePolicyFrom(b.leavePolicy, cur.leavePolicy),
         timesheetFiling: filingFrom(b.timesheetFiling, cur.timesheetFiling),
+        // PROTOTYPE-SETUP (Timesheet module): the dated rules, project codes and the shared Breaks switch.
+        ...timesheetFrom(b, cur),
         // PROTOTYPE-SETUP (Payroll settings → ESS): Payslips and My pay in ESS.
         essShow: {
             payslips: typeof b.essShow?.payslips === 'boolean' ? b.essShow.payslips : cur.essShow.payslips,
@@ -1352,6 +1384,10 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
     // PROTOTYPE-SETUP (Attendance module: settings): rule changes apply from the next working day; the rules before
     // the change stay for every earlier day.
     if (!sameRules(rulesOf(cur), rulesOf(next))) next.ruleHist = snapshotRules(cur.ruleHist, rulesOf(cur), t, d => isCompanyOffDay(mode, d));
+    // PROTOTYPE-SETUP (Timesheet module): timesheet rule changes apply from next week; this week keeps the rules it had.
+    // An older caller that sends only the entry fields sets them straight away (as before).
+    if (!legacyFields(b) && !sameTsRules(tsRulesOf(cur), tsRulesOf(next))) next.tsHist = snapshotTsRules(cur.tsHist, tsRulesOf(cur), t);
+    next.timesheetFiling = { ...next.timesheetFiling, fields: filingFieldsOf(next), projectCodes: activeProjectCodes(next.projects) };
     atsSettings.set(mode, next);
     logSettingsChange(mode, cur, next, 'Admin / HR');
     // PROTOTYPE-SETUP (Timesheet filing): drafts move to the new periods; submitted ones keep their dates.

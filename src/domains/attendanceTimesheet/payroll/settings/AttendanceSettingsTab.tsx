@@ -8,10 +8,10 @@ import dayjs from 'dayjs';
 
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 import { addDays, displayTime } from '@src/prototype/rules/attendance';
-import { attendanceSwitchOn, attendanceWasOn, pendingRuleChange } from '@src/prototype/rules/attendanceSettings';
+import { attendanceSwitchOn, attendanceWasOn, modeOf, pendingRuleChange } from '@src/prototype/rules/attendanceSettings';
 
 import { LeaveOrderList } from './LeaveOrderList';
-import { type ApprovalDraft, ApprovalSetup, CardTitle, ModeLine, SettingsHeader, SettingsLoading, SettingsLogCard, SwitchCard, approvalBody, approvalDraftOf, useSettingsDraft } from './settingsUi';
+import { type ApprovalDraft, ApprovalSetup, BreaksCard, CardTitle, ModeLine, SettingsHeader, SettingsLoading, SettingsLogCard, SwitchCard, approvalBody, approvalDraftOf, useSettingsDraft } from './settingsUi';
 import type { AtsSettings, AttDeductionRule, AttDeductions, WorkLocationSetting } from '../../types';
 
 const { Text } = Typography;
@@ -26,6 +26,8 @@ interface Draft {
     punchEdit: { in: boolean; out: boolean };
     autoOut: { on: boolean; at: string };
     attWindowDays: number;
+    /** PROTOTYPE-SETUP (Timesheet module): shared with the Timesheet tab. */
+    breaksOn: boolean;
     approval: ApprovalDraft;
 }
 
@@ -39,6 +41,7 @@ const pick = (s: AtsSettings): Draft => ({
     punchEdit: { ...s.punchEdit },
     autoOut: { ...s.autoOut },
     attWindowDays: s.attWindowDays,
+    breaksOn: s.breaksOn,
     approval: approvalDraftOf(s, 'attendance'),
 });
 
@@ -52,6 +55,7 @@ const toBody = (d: Draft) => ({
     punchEdit: d.punchEdit,
     autoOut: d.autoOut,
     attWindowDays: d.attWindowDays,
+    breaksOn: d.breaksOn,
     ...approvalBody('attendance', d.approval),
 });
 
@@ -148,6 +152,8 @@ const AttendanceSettingsTab = () => {
                             </Text>
                         </Flex>
                     </Card>
+
+                    <BreaksCard on={draft.breaksOn} mode={modeOf(draft.attendanceOn, settings.timesheetOn)} onChange={breaksOn => set({ breaksOn })} />
 
                     <Card
                         size="small"

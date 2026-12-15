@@ -39,6 +39,8 @@ import type {
     WorkLocation,
 } from '@src/domains/attendanceTimesheet/types';
 
+import { DEFAULT_NON_PROJECT, LEGACY_PROJECT_NAMES, DEMO_PROJECTS, TS_DEFAULT_RULES } from './timesheetDefaults';
+
 // ---- errors -------------------------------------------------------------------------------------------------
 
 /** A rule was broken. `status` is the HTTP status the mock layer answers with. */
@@ -359,6 +361,25 @@ export const DEFAULT_SETTINGS: AtsSettings = {
     leaveEmailCc: { on: false, people: [null, null, null, null] },
     reimbursements: { categories: DEFAULT_REIMBURSEMENT_CATEGORIES, claimWindowDays: 60 },
     timesheetFiling: DEFAULT_FILING,
+    // PROTOTYPE-SETUP (Timesheet module): the dated rules (breakMinutes above is the lunch break when it isn't
+    // included), project codes off (required when on), sub-projects off, breaks recorded; the demo projects plus the
+    // earlier list's codes, and Break · Admin · Training.
+    tsEntry: TS_DEFAULT_RULES.tsEntry,
+    tsOverlap: TS_DEFAULT_RULES.tsOverlap,
+    tsRule: TS_DEFAULT_RULES.tsRule,
+    tsHrsFrom: TS_DEFAULT_RULES.tsHrsFrom,
+    tsFixedMin: TS_DEFAULT_RULES.tsFixedMin,
+    lunchIncl: TS_DEFAULT_RULES.lunchIncl,
+    tsHist: [],
+    projectsOn: false,
+    projReq: 'required',
+    subOn: false,
+    breaksOn: true,
+    projects: [
+        ...DEMO_PROJECTS,
+        ...Object.entries(LEGACY_PROJECT_NAMES).map(([code, name]) => ({ code, name, archived: false, subs: [] })),
+    ],
+    nonProj: DEFAULT_NON_PROJECT,
     updatedAt: '',
     essShow: { payslips: false, mypay: false },
 };

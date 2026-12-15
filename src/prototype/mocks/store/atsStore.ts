@@ -76,6 +76,7 @@ import {
     switchesOf,
 } from '@src/prototype/rules/attendanceSettings';
 import { COMP_OFF, COMP_OFF_NAME, LOP, LOP_NAME, migrateLeavePolicy, typeLabel } from '@src/prototype/rules/leave';
+import { activeProjectCodes, filingFieldsOf, timesheetSettingsOf } from '@src/prototype/rules/timesheetEngine';
 import {
     autoSubmitDateFor,
     canSubmitPeriod,
@@ -150,7 +151,6 @@ export const getSettings = (mode: DataMode): AtsSettings => {
     return {
         ...DEFAULT_SETTINGS,
         ...s,
-        timesheetFiling: s.timesheetFiling ?? DEFAULT_FILING,
         timesheetApproval: { ...DEFAULT_SETTINGS.timesheetApproval, ...s.timesheetApproval },
         level2: { ...DEFAULT_SETTINGS.level2, ...s.level2 },
         // PROTOTYPE-SETUP (Settings, Slices 1, 4, 5): level 1 routing, leave request rules, reimbursement rules.
@@ -169,6 +169,20 @@ export const getSettings = (mode: DataMode): AtsSettings => {
         // PROTOTYPE-SETUP (Payroll settings → ESS): off when never saved.
         essShow: essShowOf(s),
         ...attendanceSettingsOf(s),
+        ...timesheetOf(s),
+    };
+};
+
+/**
+ * PROTOTYPE-SETUP (Timesheet module): the timesheet settings (dated rules, project codes, breaks) from any stored
+ * shape, and the filing fields / project codes older readers use, derived from them.
+ */
+const timesheetOf = (s: AtsSettings) => {
+    const ts = timesheetSettingsOf(s);
+    const filing = s.timesheetFiling ?? DEFAULT_FILING;
+    return {
+        ...ts,
+        timesheetFiling: { frequency: filing.frequency, fields: filingFieldsOf(ts), projectCodes: activeProjectCodes(ts.projects) },
     };
 };
 
@@ -180,7 +194,8 @@ export const atsSettingsLog = createCollection<SettingsLogEntry[]>('ats-settings
 /** The change log for one settings tab (all tabs when none is given). */
 export const settingsLogOf = (mode: DataMode, tab?: string) => {
     getSettings(mode); // runs the attendance-off job first, so its entry is there
-    return atsSettingsLog.get(mode).filter(e => !tab || e.tab === tab);
+    // PROTOTYPE-SETUP (Timesheet module): the shared Breaks switch shows in both the Attendance and Timesheet logs.
+    return atsSettingsLog.get(mode).filter(e => !tab || e.tab === tab || (e.tab === 'breaks' && (tab === 'att' || tab === 'ts')));
 };
 
 /** A company day off for the rule-change date: the company's weekly offs and public holidays. */

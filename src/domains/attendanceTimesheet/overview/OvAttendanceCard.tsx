@@ -200,16 +200,21 @@ export const AttendancePunch = ({
                         {inLabel}
                     </Button>
                 </Tooltip>
-                <Tooltip title={canStart ? undefined : 'Available while checked in and not on a break'}>
-                    <Button block className={ESS_BUTTON} disabled={!canStart || locked} loading={busy === 'start'} onClick={() => breakRun('start')} data-start-break>
-                        Start break
-                    </Button>
-                </Tooltip>
-                <Tooltip title={canEnd ? undefined : 'Available while on a break'}>
-                    <Button block className={ESS_BUTTON} disabled={!canEnd || locked} loading={busy === 'end'} style={canEnd && !locked ? AMBER : undefined} onClick={() => breakRun('end')} data-end-break>
-                        End break
-                    </Button>
-                </Tooltip>
+                {/* PROTOTYPE-SETUP (Timesheet module): no break buttons while breaks aren't recorded (End break stays for one running). */}
+                {(overview.breaksOn !== false || t.onBreak) && (
+                    <>
+                        <Tooltip title={canStart ? undefined : 'Available while checked in and not on a break'}>
+                            <Button block className={ESS_BUTTON} disabled={!canStart || locked} loading={busy === 'start'} onClick={() => breakRun('start')} data-start-break>
+                                Start break
+                            </Button>
+                        </Tooltip>
+                        <Tooltip title={canEnd ? undefined : 'Available while on a break'}>
+                            <Button block className={ESS_BUTTON} disabled={!canEnd || locked} loading={busy === 'end'} style={canEnd && !locked ? AMBER : undefined} onClick={() => breakRun('end')} data-end-break>
+                                End break
+                            </Button>
+                        </Tooltip>
+                    </>
+                )}
                 {previous && t.openFrom ? (
                     <Button block className={`${ESS_BUTTON} col-span-2`} style={locked ? undefined : RED} disabled={locked} loading={busy === 'previous'} onClick={() => setPopup('previous')} data-check-out-previous>
                         Check out from {dayShort(t.openFrom.date)}

@@ -243,11 +243,13 @@ export const overviewOf = (mode: DataMode, e: MockEmployee): AtsOverview => {
         mode: settings.mode,
         title: titleFor(settings.mode),
         tabs: tabsFor(settings.mode),
+        breaksOn: settings.breaksOn,
         today: {
             ...day,
             canCheckIn,
             canCheckOut,
-            canStartBreak: canCheckOut && !day.onBreak,
+            // PROTOTYPE-SETUP (Timesheet module): no new breaks while recording breaks is off (a running one can end).
+            canStartBreak: canCheckOut && !day.onBreak && settings.breaksOn,
             canEndBreak,
             ...(open?.checkIn ? { openFrom: { date: open.date, checkIn: open.checkIn } } : {}),
             ...(hint ? { hint } : {}),
@@ -544,6 +546,8 @@ const todaysOpenRecord = (mode: DataMode, e: MockEmployee) => {
 
 /** Start break: only while checked in. PROTOTYPE-SETUP (Attendance module): a second start while one runs is ignored. */
 export const startBreak = (mode: DataMode, e: MockEmployee) => {
+    // PROTOTYPE-SETUP (Timesheet module): Payroll settings → Breaks is off.
+    if (!getSettings(mode).breaksOn) throw new RuleError('Your company doesn’t record breaks.');
     const rec = todaysOpenRecord(mode, e);
     if ((rec.breaks ?? []).some(b => !b.end)) return overviewOf(mode, e);
     saveRecord(mode, { ...rec, breaks: [...(rec.breaks ?? []), { start: clockNow(), end: null }] });

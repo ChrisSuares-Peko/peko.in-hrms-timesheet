@@ -13,16 +13,17 @@ import StatusTag from '@src/components/peko/StatusTag';
 import { useAppDispatch } from '@src/hooks/store';
 import { normaliseApprover } from '@src/prototype/rules/attendance';
 import { MODE_TEXT, modeOf } from '@src/prototype/rules/attendanceSettings';
+import { breaksLine } from '@src/prototype/rules/timesheetEngine';
 import { showToast } from '@src/slices/apiSlice';
 
 import { getApproverPeople, getEmailCopyPeople, getSettingsLog, updateAtsSettings } from '../../api';
 import { fmtStamp } from '../../components/format';
-import type { ApprovalSetupType, AtsSettings, ExtraApproval, LeaveEmailCc, LeavePolicy, Level1Approver, Level2Approver, SettingsLogEntry } from '../../types';
+import type { ApprovalSetupType, AtsMode, AtsSettings, ExtraApproval, LeaveEmailCc, LeavePolicy, Level1Approver, Level2Approver, SettingsLogEntry, TimesheetFilingSettings } from '../../types';
 import { useAtsSettings, usePayrollScope } from '../usePayrollAts';
 
 const { Text } = Typography;
 
-export type SettingsBody = Omit<Partial<AtsSettings>, 'leavePolicy'> & { leavePolicy?: Partial<LeavePolicy> };
+export type SettingsBody = Omit<Partial<AtsSettings>, 'leavePolicy' | 'timesheetFiling'> & { leavePolicy?: Partial<LeavePolicy>; timesheetFiling?: Partial<TimesheetFilingSettings> };
 type Person = { id: number; name: string; title: string };
 
 // ---- draft ------------------------------------------------------------------------------------------------------
@@ -145,6 +146,26 @@ export const ModeLine = ({ attendanceOn, timesheetOn }: { attendanceOn: boolean;
         How the company tracks time: <Text strong className="text-xs">{MODE_TEXT[modeOf(attendanceOn, timesheetOn)]}</Text>. The Attendance and Timesheet switches
         decide this together.
     </Text>
+);
+
+// ---- breaks (PROTOTYPE-SETUP: Timesheet module) -----------------------------------------------------------------
+
+/** "Employees record their breaks" — one switch shared by the Attendance and Timesheet tabs. */
+export const BreaksCard = ({ on, mode, onChange }: { on: boolean; mode: AtsMode; onChange: (on: boolean) => void }) => (
+    <Card size="small" data-breaks-card>
+        <Flex align="center" gap={12}>
+            <Flex vertical gap={4} className="min-w-0 flex-1">
+                <Text className="inline-flex items-center text-sm font-medium">
+                    Breaks
+                    <InfoTip title="Shared by Attendance and Timesheet. Hours worked are always check-out minus check-in; breaks aren’t taken out of attendance." label="About Breaks" />
+                </Text>
+                <Text type="secondary" className="text-xs">
+                    {breaksLine(on, mode)}
+                </Text>
+            </Flex>
+            <Switch checked={on} onChange={onChange} aria-label="Employees record their breaks" />
+        </Flex>
+    </Card>
 );
 
 // ---- approvals --------------------------------------------------------------------------------------------------
