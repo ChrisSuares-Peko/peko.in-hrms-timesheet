@@ -15,7 +15,7 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 7. Break rows from attendance — done (`c1b45a7`)
 8. Upload / download — done (`495a764`)
 9. Overview timesheet card — done (`b7e470c`)
-10. Manager and Payroll views — done
+10. Manager and Payroll views — done (`0b33090`)
 
 ## Decisions
 
@@ -26,6 +26,11 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
   spec's `breakMin`. `timesheetFiling.fields` / `projectCodes` stay as derived values for older readers.
 - **T3 Baseline.** Before this run 560 tests pass and 2 fail (date-dependent, Leave / Attendance): `ats.test.ts` "late
   day" and `atsRouting.test.ts` "sick leave proof". They are not touched by this run.
+  Final checks: type-check clean; lint clean on every changed file (`--max-warnings 0`); `yarn build:windows`
+  passes; `src/prototype` + `src/domains/attendanceTimesheet`: 640 pass, the same 2 fail. The app-wide run
+  (`src/domains`) has 355 failing tests in 156 files outside this module (for example "No `useAppDispatch` export on
+  the `@src/hooks/store` mock"). None of them cover a file this run changed; they are left alone. Not checked in a
+  browser (no browser in this session).
 - **T4 Codes not in the lists.** Codes already on entries but missing from the project list are not added as
   archived projects. Editing such an entry keeps its code (the check only rejects a *new* unknown or archived code).
 - **T5 Older callers.** A body with only `timesheetFiling.fields` sets `tsEntry` / `projectsOn` straight away, with no
