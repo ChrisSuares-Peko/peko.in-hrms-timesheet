@@ -1,0 +1,169 @@
+// PROTOTYPE-SETUP (Timesheet module): projects, sub-projects and non-project codes (Payroll settings → Projects), and
+// what an entry can pick. Pure: each change returns the new list or throws a RuleError with the message to show.
+// Rules: project codes are unique across projects and non-project codes; a sub-project code is unique within its
+// project (it can repeat under another one); codes are stored upper-case; an archived project can't be picked for new
+// entries (entries that already use it keep it); a project can only be removed while no entry uses it; BREAK stays.
+// Unit tests: ./__tests__/timesheetProjects.test.ts.
+import type { AtsSettings, TsCode, TsProject } from '@src/domains/attendanceTimesheet/types';
+
+import { PROJECT_CODE_RE, RuleError } from './attendance';
+
+export const PROJECT_MESSAGES = {
+    need: 'Add a code and a name.',
+    format: 'Use a code of up to 20 letters, numbers, dots, dashes or slashes.',
+    used: 'That code is already used. Project codes have to be unique.',
+    subUsed: 'This project already has that sub-project code.',
+    nonProjUsed: 'That code is already used.',
+    notFound: 'That project isn’t in the list any more.',
+    inUse: 'Entries use this project, so it can’t be removed. Archive it instead.',
+    breakStays: 'BREAK can’t be removed.',
+    name: 'Give the project a name.',
+} as const;
+
+const fail = (message: string) => {
+    throw new RuleError(message, 400);
+};
+
+/** A code and name as typed: the code upper-case, both trimmed; both needed, the code in the usual format. */
+export const cleanCode = (input: { code?: unknown; name?: unknown } | undefined): TsCode => {
+    const code = String(input?.code ?? '')
+        .trim()
+        .toUpperCase();
+    const name = String(input?.name ?? '').trim();
+    if (!code || !name) fail(PROJECT_MESSAGES.need);
+    if (!PROJECT_CODE_RE.test(code)) fail(PROJECT_MESSAGES.format);
+    return { code, name: name.slice(0, 80) };
+};
+
+const codeTaken = (projects: TsProject[], nonProj: TsCode[], code: string) => projects.some(p => p.code === code) || nonProj.some(x => x.code === code);
+
+const find = (projects: TsProject[], code: string) => {
+    const p = projects.find(x => x.code === String(code ?? '').toUpperCase());
+    if (!p) fail(PROJECT_MESSAGES.notFound);
+    return p!;
+};
+
+const update = (projects: TsProject[], code: string, fn: (p: TsProject) => TsProject) => {
+    const p = find(projects, code);
+    return projects.map(x => (x.code === p.code ? fn(x) : x));
+};
+
+export const addProject = (projects: TsProject[], nonProj: TsCode[], input: { code?: unknown; name?: unknown }): TsProject[] => {
+    const c = cleanCode(input);
+    if (codeTaken(projects, nonProj, c.code)) fail(PROJECT_MESSAGES.used);
+    return [...projects, { ...c, archived: false, subs: [] }];
+};
+
+export const renameProject = (projects: TsProject[], code: string, name: unknown): TsProject[] => {
+    const n = String(name ?? '').trim();
+    if (!n) fail(PROJECT_MESSAGES.name);
+    return update(projects, code, p => ({ ...p, name: n.slice(0, 80) }));
+};
+
+export const setArchived = (projects: TsProject[], code: string, archived: boolean): TsProject[] => update(projects, code, p => ({ ...p, archived }));
+
+/** Only while no entry uses it (`inUse`); otherwise archive it. */
+export const removeProject = (projects: TsProject[], code: string, inUse: boolean): TsProject[] => {
+    const p = find(projects, code);
+    if (inUse) fail(PROJECT_MESSAGES.inUse);
+    return projects.filter(x => x.code !== p.code);
+};
+
+export const addSub = (projects: TsProject[], code: string, input: { code?: unknown; name?: unknown }): TsProject[] => {
+    const c = cleanCode(input);
+    return update(projects, code, p => {
+        if (p.subs.some(s => s.code === c.code)) fail(PROJECT_MESSAGES.subUsed);
+        return { ...p, subs: [...p.subs, c] };
+    });
+};
+
+export const removeSub = (projects: TsProject[], code: string, sub: string): TsProject[] =>
+    update(projects, code, p => ({ ...p, subs: p.subs.filter(s => s.code !== String(sub ?? '').toUpperCase()) }));
+
+export const addNonProj = (projects: TsProject[], nonProj: TsCode[], input: { code?: unknown; name?: unknown }): TsCode[] => {
+    const c = cleanCode(input);
+    if (codeTaken(projects, nonProj, c.code)) fail(PROJECT_MESSAGES.nonProjUsed);
+    return [...nonProj, c];
+};
+
+export const removeNonProj = (nonProj: TsCode[], code: string): TsCode[] => {
+    const c = String(code ?? '').toUpperCase();
+    if (c === 'BREAK') fail(PROJECT_MESSAGES.breakStays);
+    return nonProj.filter(x => x.code !== c);
+};
+
+// ---- on entries ---------------------------------------------------------------------------------------------------
+
+type ProjectSettings = Pick<AtsSettings, 'projectsOn' | 'projReq' | 'subOn' | 'projects' | 'nonProj'>;
+
+export interface ProjectOption {
+    code: string;
+    name: string;
+    /** The project's sub-projects (empty for non-project codes, or while sub-project codes are off). */
+    subs: TsCode[];
+    archived?: boolean;
+}
+
+/**
+ * The entry form's dropdown: Projects (active ones, plus an archived one the entry already uses) and Non-project
+ * (Break, Admin, Training …).
+ */
+export const projectOptions = (s: ProjectSettings, current?: string | null): { projects: ProjectOption[]; nonProject: ProjectOption[] } => ({
+    projects: s.projects
+        .filter(p => !p.archived || p.code === current)
+        .map(p => ({ code: p.code, name: p.name, subs: s.subOn ? p.subs : [], ...(p.archived ? { archived: true } : {}) })),
+    nonProject: s.nonProj.map(x => ({ code: x.code, name: x.name, subs: [] })),
+});
+
+/** "12301 · 00005" (or just the code). */
+export const codeText = (project?: string | null, sub?: string | null) => (project ? `${project}${sub ? ` · ${sub}` : ''}` : '');
+
+/** "Project Peko · QA testing" (the names on hover); the code itself when it isn't in the lists. */
+export const codeNames = (s: Pick<AtsSettings, 'projects' | 'nonProj'>, project?: string | null, sub?: string | null) => {
+    if (!project) return '';
+    const p = s.projects.find(x => x.code === project) ?? s.nonProj.find(x => x.code === project);
+    if (!p) return project;
+    const sb = sub ? (p as TsProject).subs?.find(x => x.code === sub) : undefined;
+    const subName = sb?.name ?? sub;
+    return `${p.name}${subName ? ` · ${subName}` : ''}`;
+};
+
+export const ENTRY_PROJECT_MESSAGES = {
+    required: 'Pick a project, or a non-project code such as Break.',
+    unknown: 'That project code isn’t in the list.',
+    archived: 'That project is archived. Pick another one.',
+    sub: 'Pick a sub-project.',
+    subUnknown: 'That sub-project isn’t one of this project’s.',
+} as const;
+
+/**
+ * An entry's project and sub-project per the settings (straight away). Off: nothing is asked (a code already on the
+ * entry is kept). On: required or optional; the code must be a project or a non-project code; an archived project only
+ * if the entry already had it (`before`); with sub-project codes on, a project that has sub-projects needs one of them.
+ * Returns what to store.
+ */
+export const checkEntryProject = (
+    s: ProjectSettings,
+    input: { projectCode?: string | null; subCode?: string | null },
+    before?: { projectCode?: string; subCode?: string }
+): { projectCode?: string; subCode?: string } => {
+    const code = String(input.projectCode ?? '')
+        .trim()
+        .toUpperCase();
+    const sub = String(input.subCode ?? '')
+        .trim()
+        .toUpperCase();
+    if (!s.projectsOn) return before?.projectCode ? { projectCode: before.projectCode, ...(before.subCode ? { subCode: before.subCode } : {}) } : {};
+    if (!code) {
+        if (s.projReq === 'required') fail(ENTRY_PROJECT_MESSAGES.required);
+        return {};
+    }
+    if (s.nonProj.some(x => x.code === code)) return { projectCode: code };
+    const p = s.projects.find(x => x.code === code);
+    if (!p) fail(ENTRY_PROJECT_MESSAGES.unknown);
+    if (p!.archived && before?.projectCode !== code) fail(ENTRY_PROJECT_MESSAGES.archived);
+    if (!s.subOn || !p!.subs.length) return { projectCode: code };
+    if (!sub) fail(ENTRY_PROJECT_MESSAGES.sub);
+    if (!p!.subs.some(x => x.code === sub)) fail(ENTRY_PROJECT_MESSAGES.subUnknown);
+    return { projectCode: code, subCode: sub };
+};

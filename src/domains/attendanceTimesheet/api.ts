@@ -72,6 +72,7 @@ import type {
     TeamLeaveView,
     WorkLocation,
     TimesheetFilingSettings,
+    ProjectsView,
 } from './types';
 
 export interface AtsScope {
@@ -116,6 +117,15 @@ export const updateAtsSettings = (
     body: Omit<Partial<AtsSettings>, 'leavePolicy' | 'timesheetFiling'> & { leavePolicy?: Partial<LeavePolicy>; timesheetFiling?: Partial<TimesheetFilingSettings> }
 ) =>
     call<AtsSettings>(s, 'put', 'settings', { body });
+/** PROTOTYPE-SETUP (Timesheet module): Payroll settings → Projects (each change saves straight away). */
+export const getProjects = (s: AtsScope) => call<ProjectsView>(s, 'get', 'settings/projects');
+export const addProjectCode = (s: AtsScope, body: { code: string; name: string }) => call<ProjectsView>(s, 'post', 'settings/projects', { body });
+export const changeProjectCode = (s: AtsScope, body: { code: string; name?: string; archived?: boolean }) => call<ProjectsView>(s, 'put', 'settings/projects', { body });
+export const removeProjectCode = (s: AtsScope, code: string) => call<ProjectsView>(s, 'delete', 'settings/projects', { params: { code } });
+export const addSubProject = (s: AtsScope, body: { project: string; code: string; name: string }) => call<ProjectsView>(s, 'post', 'settings/projects/subs', { body });
+export const removeSubProject = (s: AtsScope, project: string, code: string) => call<ProjectsView>(s, 'delete', 'settings/projects/subs', { params: { project, code } });
+export const addNonProjectCode = (s: AtsScope, body: { code: string; name: string }) => call<ProjectsView>(s, 'post', 'settings/non-project-codes', { body });
+export const removeNonProjectCode = (s: AtsScope, code: string) => call<ProjectsView>(s, 'delete', 'settings/non-project-codes', { params: { code } });
 /** PROTOTYPE-SETUP (Attendance module): work days and shifts (company and per employee), effective-dated. */
 export const getWorkSchedule = (s: AtsScope) => call<WorkScheduleView>(s, 'get', 'work-schedule');
 export const addCompanyShift = (s: AtsScope, body: ShiftEntryInput) => call<WorkScheduleView>(s, 'post', 'work-schedule/company', { body });

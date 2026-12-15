@@ -108,6 +108,7 @@ import { leaveEmailLog } from '../store/atsLeaveEmail';
 import { memberSummaryOf } from '../store/atsMemberSummary';
 import { adminAttendanceDay, adminAttendanceExport, adminAttendanceMonth, adminAttendancePeople, adminDayRecord } from '../store/atsPayrollAttendance';
 import { createProfileRequest, myProfileOf, withdrawProfileRequest } from '../store/atsProfile';
+import { changeProject, createNonProj, createProject, createSub, deleteNonProj, deleteProject, deleteSub, projectsView } from '../store/atsProjects';
 import { currentMonth, getSettings, overtimeContext, resetTodayCheckIn, settingsLogOf, today, weekView } from '../store/atsStore';
 import {
     RequestType,
@@ -211,6 +212,15 @@ export const atsRoutes: MockRoute[] = [
     // ---- settings & demo ----------------------------------------------------------------------------------
     route('GET', `${A}/settings`, ctx => run(ctx.mode, () => getSettings(ctx.mode))),
     route('PUT', `${A}/settings`, ctx => run(ctx.mode, () => updateSettings(ctx.mode, ctx.body))),
+    // PROTOTYPE-SETUP (Timesheet module): Payroll settings → Projects (codes go in the body / query: they can hold "/").
+    route('GET', `${A}/settings/projects`, ctx => run(ctx.mode, () => projectsView(ctx.mode))),
+    route('POST', `${A}/settings/projects`, ctx => run(ctx.mode, () => createProject(ctx.mode, ctx.body))),
+    route('PUT', `${A}/settings/projects`, ctx => run(ctx.mode, () => changeProject(ctx.mode, ctx.body))),
+    route('DELETE', `${A}/settings/projects`, ctx => run(ctx.mode, () => deleteProject(ctx.mode, String(ctx.query.code ?? '')))),
+    route('POST', `${A}/settings/projects/subs`, ctx => run(ctx.mode, () => createSub(ctx.mode, ctx.body))),
+    route('DELETE', `${A}/settings/projects/subs`, ctx => run(ctx.mode, () => deleteSub(ctx.mode, String(ctx.query.project ?? ''), String(ctx.query.code ?? '')))),
+    route('POST', `${A}/settings/non-project-codes`, ctx => run(ctx.mode, () => createNonProj(ctx.mode, ctx.body))),
+    route('DELETE', `${A}/settings/non-project-codes`, ctx => run(ctx.mode, () => deleteNonProj(ctx.mode, String(ctx.query.code ?? '')))),
     // PROTOTYPE-SETUP (Attendance module): work days and shifts (company and per employee), effective-dated.
     route('GET', `${A}/work-schedule`, ctx => run(ctx.mode, () => workScheduleView(ctx.mode))),
     route('POST', `${A}/work-schedule/company`, ctx => run(ctx.mode, () => addCompanyShift(ctx.mode, ctx.body))),

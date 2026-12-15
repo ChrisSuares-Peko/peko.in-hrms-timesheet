@@ -135,6 +135,14 @@ export interface TsProject extends TsCode {
     subs: TsCode[];
 }
 
+/** PROTOTYPE-SETUP (Timesheet module): Payroll settings → Projects. `inUse` = an entry uses it (can't be removed). */
+export interface ProjectsView {
+    projectsOn: boolean;
+    subOn: boolean;
+    projects: (TsProject & { inUse: boolean })[];
+    nonProj: TsCode[];
+}
+
 /** PROTOTYPE-SETUP (Payroll settings → ESS): which Payroll-owned ESS pages employees see (both off by default). */
 export interface EssShow {
     payslips: boolean;

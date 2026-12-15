@@ -43,6 +43,7 @@ const KEYS_IN_CODE = [
     'pay:settings:leave:approvals',
     'pay:settings:att',
     'pay:settings:ts',
+    'pay:settings:proj',
     'pay:settings:ot',
     'pay:settings:reimb',
 ];

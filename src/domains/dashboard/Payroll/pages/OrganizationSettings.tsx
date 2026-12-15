@@ -17,8 +17,13 @@ import EssVisibilityTab from '@src/domains/attendanceTimesheet/payroll/EssVisibi
 // key), and Payroll Cycle → Work days and shifts.
 import AttendanceSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/AttendanceSettingsTab';
 import OvertimeSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/OvertimeSettingsTab';
+// PROTOTYPE-SETUP (Timesheet module): Payroll settings → Projects, next to Timesheet while project codes are on.
+import ProjectsSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/ProjectsSettingsTab';
+import { ATS_SETTINGS_SAVED } from '@src/domains/attendanceTimesheet/payroll/settings/settingsUi';
 import TimesheetSettingsTab from '@src/domains/attendanceTimesheet/payroll/settings/TimesheetSettingsTab';
 import WorkScheduleCard from '@src/domains/attendanceTimesheet/payroll/settings/WorkScheduleCard';
+import { useAtsSettings } from '@src/domains/attendanceTimesheet/payroll/usePayrollAts';
+import type { AtsSettings } from '@src/domains/attendanceTimesheet/types';
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 
 import ComplianceSettings from './complianceSettings';
@@ -30,12 +35,20 @@ import SalaryComp from '../components/organizationSettings/SalaryComponents/Sala
 import SubscriptionSettings from '../components/organizationSettings/SubscriptionSettings';
 
 /** Settings tab → notes key (null: the tab sets its own). */
-const SETTINGS_KEY: Record<string, string | null> = { '5': null, '10': null, '14': null, '15': null, '12': 'pay:settings:reimb', '13': 'pay:settings:ess' };
+const SETTINGS_KEY: Record<string, string | null> = { '5': null, '10': null, '14': null, '15': null, '16': null, '12': 'pay:settings:reimb', '13': 'pay:settings:ess' };
 
 const OrganizationSettings = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const [activeTabKey, setActiveTabKey] = useState('1');
+    // PROTOTYPE-SETUP (Timesheet module): the Projects tab shows while project codes are on (follows every save).
+    const { settings: atsSettings, setSettings: setAtsSettings } = useAtsSettings();
+    useEffect(() => {
+        const onSaved = (e: Event) => setAtsSettings((e as CustomEvent<AtsSettings>).detail);
+        window.addEventListener(ATS_SETTINGS_SAVED, onSaved);
+        return () => window.removeEventListener(ATS_SETTINGS_SAVED, onSaved);
+    }, [setAtsSettings]);
+    const projectsTab = Boolean(atsSettings?.timesheetOn && atsSettings.projectsOn);
     // PROTOTYPE-SETUP (Developer notes): Leave Policies sets its own sub-tab key (null here); Attendance, timesheet & overtime and
     // Reimbursements have notes; the other settings tabs have none (empty state).
     useDevPage(SETTINGS_KEY[activeTabKey] === undefined ? 'pay:settings:other' : SETTINGS_KEY[activeTabKey]);
@@ -95,6 +108,15 @@ const OrganizationSettings = () => {
             label: 'Timesheet',
             children: activeTabKey === '14' ? <TimesheetSettingsTab /> : null,
         },
+        ...(projectsTab
+            ? [
+                  {
+                      key: '16',
+                      label: 'Projects',
+                      children: activeTabKey === '16' ? <ProjectsSettingsTab /> : null,
+                  },
+              ]
+            : []),
         {
             key: '15',
             label: 'Overtime',

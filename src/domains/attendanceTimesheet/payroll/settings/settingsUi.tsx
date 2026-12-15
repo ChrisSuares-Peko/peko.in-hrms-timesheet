@@ -23,6 +23,9 @@ import { useAtsSettings, usePayrollScope } from '../usePayrollAts';
 
 const { Text } = Typography;
 
+/** PROTOTYPE-SETUP (Timesheet module): fired with the saved settings after any settings tab saves. */
+export const ATS_SETTINGS_SAVED = 'ats-settings-saved';
+
 export type SettingsBody = Omit<Partial<AtsSettings>, 'leavePolicy' | 'timesheetFiling'> & { leavePolicy?: Partial<LeavePolicy>; timesheetFiling?: Partial<TimesheetFilingSettings> };
 type Person = { id: number; name: string; title: string };
 
@@ -59,6 +62,8 @@ export const useSettingsDraft = <D extends object>(pick: (s: AtsSettings) => D, 
         if (!res) return;
         setSettings(res);
         setLogKey(k => k + 1);
+        // PROTOTYPE-SETUP (Timesheet module): Payroll settings shows the Projects tab while project codes are on.
+        window.dispatchEvent(new CustomEvent(ATS_SETTINGS_SAVED, { detail: res }));
         dispatch(showToast({ variant: 'success', description: savedText }));
     };
     const discard = () => setDraft(saved);
