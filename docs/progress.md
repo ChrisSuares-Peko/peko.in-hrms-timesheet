@@ -18,6 +18,32 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
 10. Manager and Payroll views — done (`0b33090`)
 11. Docs update (Project codes page, "sub codes") — done
 
+### Update (17 Dec 2026): workspace, week rules, submission frequency, approval switches
+
+Source: docs commit `8f8661e`; plan section 7. Steps:
+
+1. Engine: week rule (per-day / fixed total / daily minimum), approval switches, auto-submit switch + tests — done
+   (`2d1f2d8`)
+2. Payroll settings → Timesheet: Hours to log as numbered steps + "In short:", Submission panel, Approval switches
+   — done (`f4827ad`)
+3. Submitting with the switches (approval off allowed), the Submit day / week / month popup — done (`22b2678`)
+4. ESS workspace: day cards, timeline, entry panel, Timeline / List, submit block — done (`22b2678`)
+5. Overview card (same popup) and status lines with approval off — done (`22b2678`); Manager / Payroll views
+   unchanged (one flow already: submissions and changes share the route and the inbox; "What changed" stays)
+6. Docs: API notes, this log — done
+
+Checks: type-check clean; ESLint clean on every changed file (`--max-warnings 0`); `yarn build:windows` passes; `src/prototype` +
+`src/domains/attendanceTimesheet`: 673 pass, 4 fail — the same 4 fail on `8f8661e` without this run's changes
+(T25). Browser (headless Chrome 1440 and 375, dev server): the workspace renders under the calendar and Notices; Mon
+14 shows 5 blocks (project colours, Break grey, the attendance band with "In 9:20 AM" / "Out 8:05 PM"); clicking a
+block opens "Edit entry"; clicking empty time pre-fills 8:30–9:30 PM; the expanded card shows check-in / out,
+location and "+1h 45m overtime · request it"; Submit week → "Submit the week of 14–20 Dec? 3 days · 30h 37m logged.
+It goes to Arjun Mehta for approval."; a week with an entry missing its times → "Some entries need more details";
+settings: Across the week → A fixed total → Minimum each day gives "In short: Each week needs 45h in total. Every
+working day needs at least 8h. …", the chip "Partial · changes only" and the "applies from Monday 21 Dec" banner;
+375px: columns stack, no horizontal overflow. No new console errors (the remaining ones are pre-existing: the
+sidebar's `stringLabel`, external fonts, antd deprecations).
+
 ## Decisions
 
 - **T1 Filing frequency stays.** The prototype is weekly only, but daily / monthly filing exists and the notes keep
@@ -85,6 +111,46 @@ step that isn't **done**. The Attendance run's log is below (and in git history)
   non-project codes: "In use"). Edit changes the name only. "Sub-project" is now "Sub code" everywhere (form, settings,
   messages, the file column "Sub code"). Upload still reads the older "Sub-project code" headers. The API keeps its
   paths and function names (`settings/projects/subs`, `addSubProject`).
+
+Update run (17 Dec 2026):
+
+- **T17 Storage stays per filing period.** The spec keeps weeks as the storage unit with `w.upTo`; this code base
+  already stores one record per day, week or month (T1), which gives the same behaviour: a daily submission is that
+  day's record (later days have their own drafts and stay editable), a monthly one is the month's record. No `upTo`.
+  The submit endpoint keeps its path (`weeks/:periodStart/submit`); the popup sends the selected day's period.
+- **T18 Week rule, working days.** With "A fixed total" each working day in the set gets `tsWeekMin ÷ 5`; "Minimum
+  each day" checks working days only. Weekly offs are never working days (a worked weekend adds its time, not its
+  target). Weekday holidays and full-day leave count as working days, as in the prototype (their rows fill the
+  shift), so in a 58h week a holiday still needs its 11h 36m share and the holiday row covers 9h of it. Worth a
+  product check; changing it is one line in `weekTarget`. The weekly-total input allows up to 168h.
+- **T19 Approval off still submits.** Submit and auto-submit exist whenever timesheets are on; a submission that needs
+  no approval is `APPROVED` straight away with the reason in `decision.comment` and the history ("No approval
+  needed." / "Changes don’t need approval."). A change = a period edited after it was sent (`editedAfter` or a
+  baseline). `timesheetApproval.enabled` stays as "either switch on" for every older reader (payroll blockers, team
+  views, day states). An older body with only `timesheetApproval.enabled` sets both switches (and auto-submit when the
+  old switch changed, since auto-submit used to run only with it on).
+- **T20 Auto-submit.** Its own switch (`tsAuto`, unset → the old approval switch). Daily runs on working days (the
+  company's weekly offs) and sends every due day up to today (today once checked out, or in timesheet-only mode),
+  so a Saturday's day goes on Monday. Weekly and monthly unchanged. History: "Auto-submitted Friday / for the day /
+  for the month at 11:00 PM".
+- **T21 Workspace.** The calendar and the Notices panel stay as they were; the Day / Week / Month view bar is gone
+  (the workspace is always a Monday–Sunday week, `useTimesheetNav({ weekOnly })`). Submit sends the selected day's
+  filing period. Hours-only weeks open in List view. The side panel uses the compact entry form. Copy previous day
+  copies the day before's own entries (not breaks or leave) one at a time and stops at the first one the server
+  refuses (e.g. an overlap). "Logged X of Y" in the submit block counts due days (a fixed weekly total counts its
+  share). The line under Submit is "Log 2h more to submit" (the least time that clears every short item) or the
+  auto-submit text.
+- **T22 Missing check-out (T9 kept).** The spec says a missing check-out uses the shift until fixed. An earlier day
+  that is still open (status "Check-out missing") keeps a target of 0 until checked out, as T9 and the Overview's
+  tests decided ("still checked in from an earlier day: counted once checked out"). A closed day with no check-out
+  uses the shift (tested in the engine). Left for a product decision.
+- **T23 Popup order.** Entries missing details ("Some entries need more details") come before short ("Log the missing
+  time to submit"), as the server checks them first.
+- **T24 Statuses with approval off.** Day cards show the period status only while approval is on. The Notices chip
+  reads "Submitted · no approval", the Overview chip "Week: Submitted (no approval)".
+- **T25 Pre-existing failures.** Four store tests fail on `8f8661e` too and are date / clock dependent: `ats.test.ts`
+  "flows › 1. resubmit…" (the seed puts sick leave on the test's day), `atsLeaveModule.test.ts` "probation" (0.5 day
+  of Sick left), `atsPunch.test.ts` "forgotten check-out" and "night shift" (depend on the time of day). Not touched.
 
 ---
 

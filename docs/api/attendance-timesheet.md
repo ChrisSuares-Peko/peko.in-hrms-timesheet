@@ -388,7 +388,7 @@ Dates: YYYY-MM-DD, DD/MM/YYYY or an Excel date.
 
 ## Timesheet module (PROTOTYPE-SETUP: Timesheet module)
 
-Spec: `docs/timesheet/timesheet-module-spec.md`; plan: `docs/timesheet/plan.md`; decisions: `docs/progress.md` (T1–T15).
+Spec: `docs/timesheet/timesheet-module-spec.md`; plan: `docs/timesheet/plan.md`; decisions: `docs/progress.md` (T1–T25).
 Rules: `src/prototype/rules/timesheetEngine.ts` (dated rules, targets, logged time, gaps, short / over),
 `timesheetProjects.ts` (projects, sub codes, non-project codes, entry checks), `timesheetImport.ts` (files). Store:
 `atsStore.timesheetDay` / `weekView`, `atsEss` (entries, submit), `atsTeam.runSubmissionDay`, `atsProjects.ts`. Tests:
@@ -403,11 +403,16 @@ Rules: `src/prototype/rules/timesheetEngine.ts` (dated rules, targets, logged ti
 | `tsEntry` | `'time'` (start and end) · `'hours'` (hours only) | From next Monday |
 | `tsOverlap` | boolean (default `false`: an entry can't overlap another task) | From next Monday |
 | `tsRule` | `'day'` · `'week'` (hours checked across each Mon–Sun week) | From next Monday |
+| `tsWeekMode` + `tsWeekMin` | across the week: `'perday'` (the day targets added up) · `'total'` (`tsWeekMin` minutes a week, shared ÷ 5 per working day; default 2700) | From next Monday |
+| `tsDayMinOn` + `tsDayMinMin` | across the week: every working day needs at least min(`tsDayMinMin`, its target) (default off, 480) | From next Monday |
 | `tsHrsFrom` + `tsFixedMin` | `'shift'` · `'fixed'` (timesheet only: hours each working day) | From next Monday |
 | `lunchIncl` + `breakMinutes` | lunch included in the shift, or not (the break minutes, or the recorded breaks, come off) | From next Monday |
 | `tsHist` | `[{ to: Sunday, at, rules }]`: the rules each earlier week had | Written by the server |
 | `projectsOn`, `projReq` (`'required'` · `'optional'`), `subOn`, `breaksOn` | — | Straight away |
 | `projects` (`{ code, name, archived?, subs: [{ code, name }] }[]`), `nonProj` (`{ code, name }[]`, BREAK always kept) | — | Straight away (Projects tab) |
+| `timesheetFiling.frequency` (spec `tsFreq`) | `'DAILY'` · `'WEEKLY'` · `'MONTHLY'` | Straight away |
+| `tsAuto` + `timesheetApproval.submissionWeekday / submissionTime` (spec `submitDay` / `submitTime`) | auto-submit on / off; weekly on the day, daily every working day, monthly the month's last day | Straight away |
+| `tsApprSubmit`, `tsApprChange` | "Approval when submitted", "Approval for changes after submission". Unset → the old `timesheetApproval.enabled` (also for `tsAuto`). `timesheetApproval.enabled` is returned as either switch on. A body with only `timesheetApproval.enabled` sets both switches | Straight away |
 
 `PUT settings` that changes a dated key saves the old rules up to this Sunday (`tsHist`). A second change in the same
 week keeps the first snapshot. Rules for a date: the earliest `tsHist` entry with `to >= date`, else the current
@@ -440,7 +445,8 @@ reviewers' baseline; each entry once). Remove is refused while `uses > 0`.
 | | `gaps` | `{ from, to, minutes, text }[]`: attendance + start and end times, once checked out. |
 | | `due` | Past days; today once checked out (or timesheet only). `unloggedMinutes` counts only due days. |
 | `AttendanceDay` | `inPlace` | Where the employee checked in (a new entry starts there). |
-| `TimesheetWeekView` | `short` | `ShortItem[]`: `{ kind: 'day', date, target, logged, gap, gaps }` or `{ kind: 'week', weekStart, target, logged, gap, days }`. |
+| `TimesheetWeekView` | `short` | `ShortItem[]`: `{ kind: 'day', date, target, logged, gap, gaps, min? }` (`min`: below the daily minimum, `target` = the minimum) or `{ kind: 'week', weekStart, target, logged, gap, days }` (`target` = the weekly target: the day targets, or `tsWeekMin ÷ 5` × working days). |
+| `PeriodFiling` | `autoText`, `approval` | "Auto-submits every Friday at 11:00 PM." / "No auto-submit."; `{ submit, change }` (the switches). `autoSubmitOn` is null while auto-submit is off. |
 | `PeriodFiling` | `projects` | `{ projectsOn, projReq, subOn, projects, nonProj }` for the form's dropdowns. |
 | `TimesheetWeek` | `shortNoted` | Auto-submit skipped it and told the employee. |
 | `TimesheetEntry` | `subCode` | The sub code. |
@@ -455,9 +461,14 @@ overtime = logged time (no leave rows; no BREAK entries while lunch isn't includ
   project settings now: required / optional, project or non-project code, archived only if the entry already had it,
   sub code required (and the project's) when `subOn` and the project has some. Codes are ignored while
   `projectsOn` is off; an entry keeps the code it had.
-- `POST timesheet/weeks/:weekStart/submit` on a short period: **422** "Log the missing time to submit: Mon 14 Dec —
-  30m not logged; …". `acknowledged` is no longer needed.
-- Auto-submit (`runSubmissionDay`) skips short periods (`skipped[]` in the result) and sends one in-app notice
-  (`kind: 'timesheet'`, "Timesheet not submitted", link `{ to: 'timesheet', date }`).
+- `POST timesheet/weeks/:weekStart/submit` (the period starting there: a day, week or month record) on a short period:
+  **422** "Log the missing time to submit: Mon 14 Dec — 30m not logged; …". `acknowledged` is no longer needed.
+  Works with approval off. A period edited after it was sent is a change: it goes to the timesheet route when
+  `tsApprChange` is on, a new submission when `tsApprSubmit` is on; otherwise it's `APPROVED` straight away
+  (`decision.comment` "Approval is off: approved when submitted." / "Changes after submission don’t need approval. Kept
+  in the history."). One route for both (Level 1 → endorser → Level 2).
+- Auto-submit (`runSubmissionDay`) runs only with `tsAuto` (approval on or off); daily sends each day once it's due.
+  It skips short periods (`skipped[]` in the result) and sends one in-app notice (`kind: 'timesheet'`, "Timesheet not
+  submitted", link `{ to: 'timesheet', date }`).
 - Upload / download: the Project code cell is "12301 / 00005" with a sub code. Upload also reads an optional
   "Sub code" column, and checks each row with its date's rules and the project settings.
