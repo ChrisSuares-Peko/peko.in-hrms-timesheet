@@ -2289,3 +2289,30 @@ export interface LeaveSettingsView {
 
 /** Add / edit a leave type (the id is generated for a new one). */
 export type LeaveTypeInput = Omit<LeaveTypeConfig, 'id' | 'active'> & { active?: boolean };
+
+/** PROTOTYPE-SETUP (Timesheet update, part 2): Payroll → Timesheet → Hours by project. */
+export interface ProjectHoursRow {
+    key: string;
+    /** null = entries with no project code. */
+    project: string | null;
+    projectName: string | null;
+    /** BREAK, ADMIN, TRAINING … */
+    nonProject: boolean;
+    archived: boolean;
+    /** By sub code only. */
+    sub: string | null;
+    subName: string | null;
+    minutes: number;
+    entries: number;
+    people: { employee: PersonRef; minutes: number }[];
+}
+
+export interface ProjectHoursReport {
+    month: string;
+    monthLabel: string;
+    by: 'project' | 'sub';
+    approvedOnly: boolean;
+    department: string | null;
+    totals: { minutes: number; onProjects: number; onProjectsCount: number; other: number };
+    rows: ProjectHoursRow[];
+}

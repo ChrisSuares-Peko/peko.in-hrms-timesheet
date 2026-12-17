@@ -58,7 +58,7 @@ Source: the docs commit `7cde509`; plan section 8. Steps:
 2. Email notifications on submit / resubmit — done
 3. How far back (`tsWindow`) — done
 4. Reminders — done
-5. Hours by project — pending
+5. Hours by project — done
 6. Week start from the payroll cycle — pending
 7. Docs: API notes, this log — pending
 
@@ -205,6 +205,13 @@ Update run (17 Dec 2026):
   that moves to the endorser or Level 2 starts again; one notice per approver (Admin / HR for a team step). Every
   reminder is an in-app notice with an email. The Approvers row shows only while approval is on, and the job skips
   approver reminders with approval off.
+
+- **T30 Hours by project.** `GET payroll/admin/timesheet/project-hours?month=&by=project|sub&department=&approved=true`
+  (`adminProjectHours`). Counts each entry's own minutes (timed or hours only) from the month's first day up to
+  today; breaks and leave rows are never entries. "Approved only" = entries in periods whose status is Approved (a
+  period edited after approval is a draft again, so its entries drop out until it's re-approved). Rows: "No project
+  code" for entries without one; BREAK / ADMIN / TRAINING … are "non-project"; archived projects are included and
+  marked. Bar colours are a stable colour per project code (the report doesn't depend on the settings' order).
 
 ---
 

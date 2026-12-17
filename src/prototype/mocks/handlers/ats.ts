@@ -24,6 +24,7 @@ import {
     adminRemind,
     adminRequests,
     adminTimesheetOverview,
+    adminProjectHours,
     adminWeekGrid,
 } from '../store/atsAdmin';
 import { attendanceExport } from '../store/atsAttendanceExport';
@@ -408,6 +409,16 @@ export const atsRoutes: MockRoute[] = [
     route('POST', `${A}/payroll/admin/requests/:requestType/:id/ask-for-update`, ctx => run(ctx.mode, () => adminDecide(ctx.mode, adminTypeParam(ctx.params), ctx.params.id!, 'UPDATE_REQUESTED', ctx.body?.comment))),
     route('POST', `${A}/payroll/admin/requests/:requestType/:id/remind`, ctx => run(ctx.mode, () => adminRemind(ctx.mode, adminTypeParam(ctx.params), ctx.params.id!))),
     route('GET', `${A}/payroll/admin/timesheet/overview`, ctx => run(ctx.mode, () => adminTimesheetOverview(ctx.mode, monthParam(ctx.query)))),
+    // PROTOTYPE-SETUP (Timesheet update, part 2): Hours by project.
+    route('GET', `${A}/payroll/admin/timesheet/project-hours`, ctx =>
+        run(ctx.mode, () =>
+            adminProjectHours(ctx.mode, monthParam(ctx.query), {
+                by: String(ctx.query.by ?? 'project'),
+                department: String(ctx.query.department ?? '') || undefined,
+                approved: String(ctx.query.approved ?? '') === 'true',
+            })
+        )
+    ),
     route('GET', `${A}/payroll/admin/timesheet/week`, ctx => run(ctx.mode, () => adminWeekGrid(ctx.mode, dateParam(ctx.query), String(ctx.query.department ?? '') || undefined))),
     route('GET', `${A}/payroll/admin/timesheet/month`, ctx => run(ctx.mode, () => adminMonthSummary(ctx.mode, monthParam(ctx.query), String(ctx.query.department ?? '') || undefined))),
     route('GET', `${A}/payroll/admin/leave/calendar`, ctx => run(ctx.mode, () => adminLeaveCalendar(ctx.mode, monthParam(ctx.query)))),

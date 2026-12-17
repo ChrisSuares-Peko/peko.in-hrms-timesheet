@@ -26,6 +26,7 @@ import type {
     AdminRequestRow,
     AdminRequestType,
     AdminTimesheetOverview,
+    ProjectHoursReport,
     PersonRef,
     ReimbursementRules,
     ApprovalCounts,
@@ -405,6 +406,11 @@ export const remindAdminRequest = (s: AtsScope, type: AdminRequestType, id: stri
     call<{ to: string; message: string }>(s, 'post', `payroll/admin/requests/${type}/${id}/remind`);
 export const getAdminTimesheetOverview = (s: AtsScope, month: string) =>
     call<AdminTimesheetOverview>(s, 'get', 'payroll/admin/timesheet/overview', { params: { month } });
+/** PROTOTYPE-SETUP (Timesheet update, part 2): Payroll → Timesheet → Hours by project. */
+export const getProjectHours = (s: AtsScope, q: { month: string; by: 'project' | 'sub'; department?: string; approved?: boolean }) =>
+    call<ProjectHoursReport>(s, 'get', 'payroll/admin/timesheet/project-hours', {
+        params: { month: q.month, by: q.by, ...(q.department ? { department: q.department } : {}), ...(q.approved ? { approved: 'true' } : {}) },
+    });
 export const getAdminWeek = (s: AtsScope, date: string, department?: string) =>
     call<TeamWeekGrid>(s, 'get', 'payroll/admin/timesheet/week', { params: { date, ...(department ? { department } : {}) } });
 export const getAdminMonth = (s: AtsScope, month: string, department?: string) =>

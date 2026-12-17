@@ -27,6 +27,7 @@ import TeamTimesheets from '../../team/TeamTimesheets';
 import TimesheetReviewDrawer, { ReviewTarget } from '../../team/TimesheetReviewDrawer';
 import type { AdminTimesheetOverview, TimesheetApprovalItem } from '../../types';
 import { usePayrollScope } from '../usePayrollAts';
+import ProjectHoursTab from './ProjectHoursTab';
 
 const { Text } = Typography;
 
@@ -230,7 +231,7 @@ const Requests = ({ onReview, reloadKey }: { onReview: (t: ReviewTarget) => void
 };
 
 const AdminTimesheetPage = () => {
-    const [view, setView] = useAdminView(['overview', 'details', 'requests']);
+    const [view, setView] = useAdminView(['overview', 'details', 'projects', 'requests']);
     // PROTOTYPE-SETUP (Developer notes): Payroll → Timesheet (its sub-tabs fall back to pay:timesheet).
     useDevPage(`pay:timesheet:${view}`);
     const [params, setParams] = useSearchParams();
@@ -247,6 +248,7 @@ const AdminTimesheetPage = () => {
     const options: { value: AdminView; label: string }[] = [
         { value: 'overview', label: 'Overview' },
         { value: 'details', label: 'Details' },
+        { value: 'projects', label: 'Hours by project' },
         { value: 'requests', label: `Requests (${counts?.timesheet ?? 0})` },
     ];
     return (
@@ -256,6 +258,7 @@ const AdminTimesheetPage = () => {
             <AdminSubTabs value={view} onChange={setView} options={options} />
             {view === 'overview' && <Overview month={month} onMonth={setMonth} onSeeWho={() => setView('details')} />}
             {view === 'details' && <Details onReview={setReview} />}
+            {view === 'projects' && <ProjectHoursTab month={month} onMonth={setMonth} />}
             {view === 'requests' && <Requests onReview={setReview} reloadKey={reloadKey} />}
             <TimesheetReviewDrawer
                 target={review}

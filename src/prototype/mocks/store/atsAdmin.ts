@@ -17,6 +17,7 @@ import type {
     AdminRequestType,
     AdminTimesheetOverview,
     Level2Role,
+    ProjectHoursReport,
     RequestItem,
 } from '@src/domains/attendanceTimesheet/types';
 import {
@@ -27,13 +28,16 @@ import {
     isApproverTeam,
     pendingStep,
     approverPersonId,
+    entryMins,
+    monthDates,
 } from '@src/prototype/rules/attendance';
+import { projectHours } from '@src/prototype/rules/timesheetReport';
 
 import { timesheetMonthOf } from './atsEss';
 import { adminLeaveNumbers } from './atsLeave';
 import { atsProfileRequests } from './atsProfile';
 import { atsCompOffs, atsLeaveCancels, atsLeaveChanges, atsLeaveRequests, atsReimbursements } from './atsRequests';
-import { atsCorrections, atsOvertime, employeesFor, getSettings, isProcessed, personRef, today, weeksSummary } from './atsStore';
+import { atsCorrections, atsOvertime, employeesFor, getSettings, isProcessed, personRef, today, weekOf, weeksSummary } from './atsStore';
 import {
     allRequests,
     decideRequest,
@@ -279,3 +283,50 @@ export const adminLeaveCalendar = (mode: DataMode, month: string) => leaveCalend
 /** PROTOTYPE-SETUP (Leave module): Payroll → Leave → Overview's tiles and the Off today strip. */
 export const adminLeaveOverview = (mode: DataMode): AdminLeaveOverview => ({ ...adminLeaveNumbers(mode), waitingForYou: waiting(mode, 'leave') });
 
+
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): Payroll → Timesheet → Hours by project — logged entry time for the month
+ * (up to today), by project or by project + sub code, for a department or everyone, optionally only approved periods.
+ */
+export const adminProjectHours = (mode: DataMode, month: string, opts: { by?: string; department?: string; approved?: boolean } = {}): ProjectHoursReport => {
+    if (!/^\d{4}-\d{2}$/.test(month ?? '')) throw new RuleError('Pick a month.', 400);
+    const by = opts.by === 'sub' ? 'sub' : 'project';
+    const s = getSettings(mode);
+    const t = today();
+    const people = employeesFor(mode).filter(e => !opts.department || e.department === opts.department);
+    const input = people.flatMap(e =>
+        monthDates(month)
+            .filter(d => d <= t)
+            .flatMap(d => {
+                const w = weekOf(mode, e, d);
+                if (opts.approved && w.status !== 'APPROVED') return [];
+                return w.entries.filter(x => x.date === d).map(x => ({ employeeId: e.id, project: x.projectCode ?? null, sub: x.subCode ?? null, minutes: entryMins(x) }));
+            })
+    );
+    const isNon = (code: string) => s.nonProj.some(c => c.code === code);
+    const report = projectHours(input, by, isNon);
+    return {
+        month,
+        monthLabel: monthLabel(month),
+        by,
+        approvedOnly: Boolean(opts.approved),
+        department: opts.department ?? null,
+        totals: report.totals,
+        rows: report.rows.map(r => {
+            const p = r.project ? s.projects.find(x => x.code === r.project) : undefined;
+            const np = r.project ? s.nonProj.find(x => x.code === r.project) : undefined;
+            return {
+                key: r.key,
+                project: r.project,
+                projectName: p?.name ?? np?.name ?? null,
+                nonProject: Boolean(np),
+                archived: Boolean(p?.archived),
+                sub: r.sub,
+                subName: r.sub ? (p?.subs.find(x => x.code === r.sub)?.name ?? null) : null,
+                minutes: r.minutes,
+                entries: r.entries,
+                people: r.people.map(x => ({ employee: personRef(findEmployee(x.employeeId)!), minutes: x.minutes })),
+            };
+        }),
+    };
+};

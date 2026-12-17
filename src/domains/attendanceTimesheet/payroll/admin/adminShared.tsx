@@ -87,7 +87,8 @@ export const ServiceHeader = ({ title, line, actions }: { title: string; line: s
     <PekoPageHeader title={title} description={line} actions={actions} />
 );
 
-export type AdminView = 'overview' | 'details' | 'requests';
+/** PROTOTYPE-SETUP (Timesheet update, part 2): 'projects' = Payroll → Timesheet → Hours by project. */
+export type AdminView = 'overview' | 'details' | 'requests' | 'projects';
 
 /** The sub-tab, kept in ?view= (default: the first one offered). */
 export const useAdminView = (views: AdminView[]): [AdminView, (v: AdminView) => void] => {
