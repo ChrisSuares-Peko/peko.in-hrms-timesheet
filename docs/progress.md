@@ -55,7 +55,7 @@ The Team timesheets and Payroll notes match T19 / T24. Type-check clean; 673 pas
 Source: the docs commit `7cde509`; plan section 8. Steps:
 
 1. Extra approval (Level 1 → With endorser → Level 2, no condition) — done
-2. Email notifications on submit / resubmit — pending
+2. Email notifications on submit / resubmit — done
 3. How far back (`tsWindow`) — pending
 4. Reminders — pending
 5. Hours by project — pending
@@ -177,6 +177,14 @@ Update run (17 Dec 2026):
   decision stays as `managerDecision`; the endorser's approval is "Endorsed, sent to …" in the history. With no
   Level 1 (the CEO) the period starts with the endorser. Payroll's overview counts "With endorser" under "With
   managers".
+
+- **T27 Timesheet emails.** Sent from one place (`sendWeek`) for a manual submit, a resubmit and auto-submit. The
+  target is the step the period now waits at (a person, or Admin / HR for a team step); approved straight away → the
+  reporting manager (Admin / HR with no manager). Every recipient gets the in-app notice and the email (the copies are
+  marked `copy` in the email log); the employee is never one of them, and nobody gets two. Moving on to the next step
+  (Level 1 → endorser → Level 2) sends no new email: the spec asks for one on submit / resubmit only. Notices to a
+  person open My team → Approvals; to Admin / HR they have no link yet (no Payroll notification link exists for
+  timesheets). The card reads "Email notifications" on the Timesheet tab and stays when both approval switches are off.
 
 ---
 

@@ -298,6 +298,15 @@ export const SETTING_LABEL: Record<string, string> = {
     'timesheetApproval.submissionTime': 'Timesheet auto-submit time',
     'timesheetFiling.frequency': 'Timesheet submission',
     overtimeMinimumMinutes: 'Suggest overtime from (min extra)',
+    // PROTOTYPE-SETUP (Timesheet update, part 2): how far back, reminders and the payroll cycle's week.
+    tsWindow: 'How far back employees can log time (days)',
+    remDue: 'Reminder before the deadline',
+    remDueTime: 'Reminder time',
+    remLate: 'Reminder when late',
+    remLateDays: 'Late reminder after (days)',
+    remAppr: 'Approver reminders',
+    remApprDays: 'Approver reminder after (days)',
+    weekStart: 'Payroll cycle: weeks start on',
 };
 (['attendance', 'timesheet', 'overtime'] as ApprovalSetupType[]).forEach(t => {
     const n = { attendance: 'Attendance disputes', timesheet: 'Timesheets', overtime: 'Overtime' }[t];
@@ -308,12 +317,15 @@ export const SETTING_LABEL: Record<string, string> = {
     SETTING_LABEL[`emailCc.${t}.on`] = `${n}: also email these people`;
     SETTING_LABEL[`emailCc.${t}.people`] = `${n}: people copied`;
 });
+// PROTOTYPE-SETUP (Timesheet update, part 2): timesheets have "Email notifications".
+SETTING_LABEL['emailCc.timesheet.on'] = 'Timesheets: email notifications';
+SETTING_LABEL['emailCc.timesheet.people'] = 'Timesheets: people emailed';
 
 /** Which settings tab a path belongs to. */
 export const settingTab = (path: string): SettingsLogEntry['tab'] => {
     if (path === 'breaksOn') return 'breaks';
     if (/^(projects|nonProj)$/.test(path)) return 'proj';
-    if (/^(timesheetOn|breakMinutes|timesheetApproval|timesheetFiling|ts[A-Z]|lunchIncl|projectsOn|projReq|subOn)/.test(path) || /\.timesheet(\.|$)/.test(path)) return 'ts';
+    if (/^(timesheetOn|breakMinutes|timesheetApproval|timesheetFiling|ts[A-Z]|lunchIncl|projectsOn|projReq|subOn|rem[A-Z]|weekStart$)/.test(path) || /\.timesheet(\.|$)/.test(path)) return 'ts';
     if (/^(overtimeOn|overtimeMinimumMinutes)/.test(path) || /\.overtime(\.|$)/.test(path)) return 'ot';
     if (/^(attendanceOn|mode|attOff|graceMinutes|halfDayThresholdMinutes|attDeductions|leavePolicy\.lateOrder|punchEdit|autoOut|attWindowDays|locations)/.test(path)) return 'att';
     if (/\.attendance(\.|$)/.test(path)) return 'att';
@@ -340,6 +352,8 @@ export const logValue = (path: string, v: unknown, names: { person: (id: number)
     if (path === 'tsRule') return v === 'week' ? 'Across the week' : 'Every day';
     if (path === 'tsHrsFrom') return v === 'fixed' ? 'A fixed number' : 'Each employee’s shift';
     if (path === 'projReq') return v === 'optional' ? 'Optional' : 'Required';
+    if (path === 'tsWindow') return Number(v) ? `${v} days` : 'No limit';
+    if (path === 'weekStart') return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][Number(v)] ?? String(v);
     if ((path === 'projects' || path === 'nonProj') && Array.isArray(v)) {
         return (
             (v as { code: string; name: string; archived?: boolean; subs?: unknown[] }[])

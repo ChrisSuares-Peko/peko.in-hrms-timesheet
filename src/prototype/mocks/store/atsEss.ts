@@ -98,6 +98,7 @@ import {
     periodEndOf,
     periodKind,
     periodLabel,
+    submitPeriodPhrase,
     datesBetween,
     dayState,
     markDirty,
@@ -115,6 +116,7 @@ import {
     exportRangeError,
     exportStatus,
 } from '@src/prototype/rules/timesheetImport';
+import { submitNoticeList, submitNoticeTarget, submitNoticeText } from '@src/prototype/rules/timesheetNotify';
 import { checkEntryProject } from '@src/prototype/rules/timesheetProjects';
 
 import { auditDay, notifyDispute, withDisputeEndorsement, withOvertimeEndorsement } from './atsDisputes';
@@ -1032,6 +1034,25 @@ export const submitWeekRecord = (
     return submitted;
 };
 
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): sends a period (by hand or auto-submit) and tells people: "Timesheet
+ * submitted" / "Timesheet changed" (email + in-app) to the step it's waiting at, or the reporting manager when it
+ * needed no approval, plus the "Email notifications" people. Returns the saved record.
+ */
+export const sendWeek = (mode: DataMode, week: TimesheetWeek, e: MockEmployee, auto: boolean, note?: string) => {
+    const change = Boolean(week.editedAfter || week.baselineEntries);
+    const sent = submitWeekRecord(mode, week, e, auto, note);
+    saveWeek(mode, sent);
+    const target = submitNoticeTarget({ status: sent.status, route: sent.route ?? { l1: null, l2: null }, managerId: managerOf(e)?.id ?? null });
+    const cc = getSettings(mode).emailCc.timesheet;
+    const phrase = submitPeriodPhrase(sent.weekStart, periodEndOf(sent), getSettings(mode).timesheetFiling.frequency);
+    const { title, text } = submitNoticeText(e.fullName, phrase, change, sent.status === 'APPROVED');
+    submitNoticeList(target, cc.on ? cc.people : [], e.id).forEach(({ to, copy }) =>
+        pushNote(mode, { to, kind: 'timesheet', title, text, link: to === 'HR' ? null : { to: 'team-approvals', date: sent.weekStart }, email: true, ...(copy ? { copy: true } : {}) })
+    );
+    return sent;
+};
+
 /** PROTOTYPE-SETUP (Timesheet module): "Log the missing time to submit: Mon 14 Dec — 30m not logged; …". */
 export const shortError = (items: ShortItem[]) =>
     `Log the missing time to submit: ${items
@@ -1068,7 +1089,7 @@ export const submitWeek = (mode: DataMode, e: MockEmployee, periodStart: string,
     if (view.short.length) throw new RuleError(shortError(view.short), 422);
     const ack = body?.acknowledged ?? {};
     const acknowledged = reviewSummary({ ...review, overlaps: ack.overlaps ? review.overlaps : [], gaps: ack.gaps ? review.gaps : [] });
-    saveWeek(mode, submitWeekRecord(mode, week, e, false, acknowledged || undefined));
+    sendWeek(mode, week, e, false, acknowledged || undefined);
     return weekView(mode, e, week.weekStart);
 };
 

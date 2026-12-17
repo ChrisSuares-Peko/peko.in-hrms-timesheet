@@ -88,7 +88,7 @@ import { type ShortItem, activeProjectCodes, filingFieldsOf, sameTsRules, snapsh
 import { autoSubmitOn, isAutoSubmitDue, nextAfterApproval, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
 
 import { notifyDispute } from './atsDisputes';
-import { attendanceMonthOf, autoSubmitNote, submitWeekRecord, timesheetMonthOf } from './atsEss';
+import { attendanceMonthOf, autoSubmitNote, sendWeek, timesheetMonthOf } from './atsEss';
 import { pushNote } from './atsInbox';
 import { applyLeaveDecision, changeBalanceLine, leaveBalanceLine } from './atsLeave';
 import { applyApprovedProfile, atsProfileRequests } from './atsProfile';
@@ -1186,8 +1186,7 @@ export const runSubmissionDay = (mode: DataMode): SubmissionRunResult => {
                     }
                     return;
                 }
-                const next = submitWeekRecord(mode, w, e, true, autoSubmitNote(mode, e, w));
-                saveWeek(mode, next);
+                const next = sendWeek(mode, w, e, true, autoSubmitNote(mode, e, w));
                 result.submitted.push({ employeeId: e.id, name: e.fullName, weekStart: w.weekStart, periodEnd: periodEndOf(w), ...(next.status === 'APPROVED' ? { autoApproved: true } : {}) });
             });
     });
