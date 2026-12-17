@@ -121,6 +121,27 @@ export const periodLabel = (start: string, end: string) => {
     return `${a.d}–${b.d} ${MONTHS_SHORT[b.m - 1]} ${b.y}`;
 };
 
+/**
+ * PROTOTYPE-SETUP (Timesheet update): the workspace's submit block title for a period — "Mon 14 Dec" (a day), "Week
+ * of 14 Dec" (a Monday–Sunday week), "December 2026" (a month), else its dates — and the popup's phrase ("Mon 14 Dec",
+ * "the week of 14–20 Dec", "December 2026").
+ */
+export const submitPeriodTitle = (start: string, end: string, fallback: FilingFrequency) => {
+    const kind = periodKind(start, end, fallback);
+    const a = parts(start);
+    if (start === end) return `${DAYS_SHORT[a.dow]} ${a.d} ${MONTHS_SHORT[a.m - 1]}`;
+    if (kind === 'WEEKLY' && start === weekStartOf(start) && end === addDays(start, 6)) return `Week of ${a.d} ${MONTHS_SHORT[a.m - 1]}`;
+    return periodLabel(start, end);
+};
+
+export const submitPeriodPhrase = (start: string, end: string, fallback: FilingFrequency) => {
+    const title = submitPeriodTitle(start, end, fallback);
+    if (!title.startsWith('Week of')) return title;
+    const a = parts(start);
+    const b = parts(end);
+    return a.m === b.m ? `the week of ${a.d}–${b.d} ${MONTHS_SHORT[b.m - 1]}` : `the week of ${a.d} ${MONTHS_SHORT[a.m - 1]} – ${b.d} ${MONTHS_SHORT[b.m - 1]}`;
+};
+
 // ---- automatic submission ------------------------------------------------------------------------------------
 
 type FilingSchedule = Pick<AtsSettings, 'timesheetApproval' | 'timesheetFiling'> & Partial<Pick<AtsSettings, 'tsAuto' | 'weeklyOff'>>;

@@ -20,6 +20,7 @@ import {
     hoursRuleLine,
     missingMinutes,
     needsApproval,
+    periodProgress,
     weekTarget,
     gapChip,
     isDue,
@@ -299,6 +300,13 @@ describe('short and over', () => {
         expect(missingMinutes(shortList(weekOf([780, 780, 780, 720, 420], MIN)))).toBe(60);
         // Without the minimum, the short day is made up on the others.
         expect(shortList(weekOf([780, 780, 780, 780, 420], { ...MIN, tsDayMinOn: false }))).toEqual([]);
+    });
+
+    it('period progress ("Logged X of Y"): due days only; a fixed weekly total counts its share', () => {
+        expect(periodProgress([d('2026-12-14', 540, 500), d('2026-12-15', 540, 540), d('2026-12-16', 540, 0, { due: false })])).toEqual({ days: 2, logged: 1040, target: 1080 });
+        const T58 = { ...WK, tsWeekMode: 'total' as const, tsWeekMin: 3480 };
+        // A month spanning two weeks: each week by its own share.
+        expect(periodProgress([...weekOf([700, 700], T58), d('2026-12-21', 540, 700, { rules: T58 })]).target).toBe(3 * 696);
     });
 
     it('day cards: the tag by rule', () => {

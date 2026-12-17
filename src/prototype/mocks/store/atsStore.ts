@@ -80,6 +80,7 @@ import { COMP_OFF, COMP_OFF_NAME, LOP, LOP_NAME, migrateLeavePolicy, typeLabel }
 import { type TsRow, activeProjectCodes, dayGaps, dayTarget, filingFieldsOf, isDue, loggedMins, shortList, timesheetSettingsOf, tsOvertimeMins, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
 import {
     autoSubmitDateFor,
+    autoSubmitText,
     canSubmitPeriod,
     clipPeriod,
     datesBetween,
@@ -907,6 +908,8 @@ export const weekView = (
             period: { start, end, label: periodLabel(start, end) },
             autoSubmitOn: tracked && week.status === 'DRAFT' ? autoSubmitDateFor({ start, end }, settings, t) : null,
             autoSubmitAt: settings.timesheetApproval.submissionTime,
+            autoText: autoSubmitText(settings),
+            approval: { submit: settings.tsApprSubmit, change: settings.tsApprChange },
         },
     };
 };

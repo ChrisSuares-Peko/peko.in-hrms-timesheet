@@ -95,7 +95,7 @@ const LeaveLine = ({ row }: { row: TimesheetLeaveRow }) => (
 );
 
 /** PROTOTYPE-SETUP (Timesheet module): in an hours-only week a break reads "Break · 1h" (no times). */
-const BreakLine = ({
+export const BreakLine = ({
     day,
     brk,
     editable,

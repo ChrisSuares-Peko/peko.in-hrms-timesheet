@@ -1128,10 +1128,14 @@ export interface PeriodFiling {
     projects: Pick<AtsSettings, 'projectsOn' | 'projReq' | 'subOn' | 'projects' | 'nonProj'>;
     /** The period's first and last day, and "12–18 Oct 2026" / "Thu, 15 Oct 2026" / "October 2026". */
     period: { start: string; end: string; label: string };
-    /** A draft's automatic submission date (null when approval is off or it isn't a draft). */
+    /** A draft's automatic submission date (null when auto-submit is off or it isn't a draft). */
     autoSubmitOn: string | null;
     /** PROTOTYPE-SETUP (Final batch, Slice 1): and its time ("23:00"). */
     autoSubmitAt: string;
+    /** PROTOTYPE-SETUP (Timesheet update): "Auto-submits every Friday at 11:00 PM." / "No auto-submit.". */
+    autoText: string;
+    /** PROTOTYPE-SETUP (Timesheet update): the approval switches (a change = a period edited after it was sent). */
+    approval: { submit: boolean; change: boolean };
 }
 
 /** A filing period in a list (month views, payroll status, team grids). */

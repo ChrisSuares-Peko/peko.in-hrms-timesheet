@@ -1,28 +1,24 @@
-// PROTOTYPE-SETUP: ESS Service 1 — the employee's Timesheet tab (modes 'both' and 'timesheet'), V2 layout from
-// docs/prototypes/attendance-timesheet.html:
-//   1. top area  — three-month calendar (65%); the Notices panel (35%, same height, scrolls inside): the focused week,
-//                  "Needs your action" across all weeks, unlogged hours, history (HR rules, Slice 3)
-//   2. view bar  — Day / Week / Month, period arrows and label, "Logged X of Y worked" (Week view by default)
-//   3. day rows  — a shared hour axis (past midnight when needed); per day the date, a meta line, the bar, the meter
-//                  and the entries panel with the day's breaks (always open in Day view; one at a time in Week / Month).
-// Entries can be timed or hours-only. PROTOTYPE-SETUP (Final batch, Slice 1): every change saves straight away (no
-// draft copies, no change requests); editing a period that's with the manager, with Payroll or approved moves it back
-// to Draft. 'both' mode flags time logged outside check-in hours and offers a correction;
-// past days with extra time offer overtime.
-// PROTOTYPE-SETUP (Timesheet filing): the status card is the company's filing period (day / week / month) with ‹ ›,
-// a summary and its warnings. Submit (or Resubmit) runs the period's checks first (submissionPrompt): entries missing
-// a required field stop it ("Review entries"); overlaps, then gaps over 5 minutes, warn ("Review entries" /
-// "Continue anyway" / "Submit anyway"). The toast only shows once the server has accepted it; a second click can't
-// submit twice. Automatic submission happens on the server and never shows these warnings.
+// PROTOTYPE-SETUP: ESS Service 1 — the employee's Timesheet tab (modes 'both' and 'timesheet').
+//   1. top area  — three-month calendar (65%); the Notices panel (35%, same height, scrolls inside): the focused
+//                  period, "Needs your action" across all periods, unlogged hours, history (HR rules, Slice 3)
+//   2. workspace — PROTOTYPE-SETUP (Timesheet update, design option 5): ‹ week › with Timeline / List, Copy previous
+//                  day, Download, Upload; the week's day cards with the submit block; the selected day's timeline (or
+//                  list); the entry panel (TimesheetWorkspace).
+// Every change saves straight away (PROTOTYPE-SETUP: Final batch, Slice 1); editing a period that's with the manager,
+// with Payroll or approved moves it back to Draft. 'both' mode flags time logged outside check-in hours and offers a
+// correction; past days with extra time offer overtime.
+// PROTOTYPE-SETUP (Timesheet update): Submit day / week / month sends the selected day's filing period through one
+// popup (SubmitPeriodModal): nothing due yet, short ("Log the missing time to submit"), missing details, already
+// submitted, or the confirmation ("Submit for approval" / "Submit" per the approval switches). The toast only shows
+// once the server has accepted it; a second click can't submit twice.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
-import { Button, Skeleton } from 'antd';
+import { Skeleton } from 'antd';
 
 import { ESS_CARD } from '@src/components/ess/essTokens';
 import { useAppDispatch } from '@src/hooks/store';
-import { DEFAULT_SETTINGS } from '@src/prototype/rules/attendance';
-import { PERIOD_NOUN, SubmissionAcknowledgement, SubmissionPrompt, periodKind, reviewPeriod, submissionPrompt } from '@src/prototype/rules/timesheetFiling';
+import { DEFAULT_SETTINGS, addDays, displayTime, isDerivedRow } from '@src/prototype/rules/attendance';
+import { reviewPeriod } from '@src/prototype/rules/timesheetFiling';
 import { exampleCode } from '@src/prototype/rules/timesheetProjects';
 import { showToast } from '@src/slices/apiSlice';
 
@@ -44,18 +40,17 @@ import OvertimeRequestModal from '../components/OvertimeRequestModal';
 import { useAtsScope } from '../hooks/useAtsScope';
 import type { AtsTab, CorrectionTimes, FilingFrequency, OvertimeView, TimesheetDay, TimesheetNotices, TimesheetWeekView } from '../types';
 import Calendar3, { inRangeFor } from './Calendar3';
-import DayRows from './DayRows';
-import EntriesPanel from './EntriesPanel';
 import type { EntryFormValue } from './EntryForm';
 import { DownloadModal, UploadModal } from './ImportModals';
 import NoticesPanel from './NoticesPanel';
-import SubmitReviewModal from './SubmitReviewModal';
+import SubmitPeriodModal from './SubmitPeriodModal';
+import { submitPopupOf } from './submitPopup';
 import './timesheet.css';
+import TimesheetWorkspace from './TimesheetWorkspace';
 import { useCalendarMonths } from './useCalendarMonths';
 import { isListedDay, useTimesheetNav } from './useTimesheetNav';
-import ViewBar from './ViewBar';
-import ViewSubmitModal, { periodsToSubmit, submitKind } from './ViewSubmitModal';
 import WeekStatusCard from './WeekStatusCard';
+import { fmtDay } from '../components/format';
 
 export interface TimesheetTabProps {
     /** Called after anything changes (entries, upload, submit, correction) so the section can refresh counts. */
@@ -79,7 +74,7 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
     const loadRange = useCallback((from: string, to: string) => getTimesheetPeriods(scope, from, to), [scope]);
     const loadMonth = useCallback((m: string) => getTimesheetMonth(scope, m), [scope]);
     const [frequency, setFrequency] = useState<FilingFrequency | undefined>();
-    const nav = useTimesheetNav({ loadRange, initialDate, frequency });
+    const nav = useTimesheetNav({ loadRange, initialDate, frequency, weekOnly: true });
     const { today, focusWeek, setWeek, reload } = nav;
 
     const [busy, setBusy] = useState(false);
@@ -90,20 +85,13 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
     const [overtime, setOvertime] = useState<OvertimeView | null>(null);
     const [notices, setNotices] = useState<TimesheetNotices | null>(null);
     const [shift, setShift] = useState(DEFAULT_SETTINGS.shift);
-    /** PROTOTYPE-SETUP (Timesheet filing): the submission warning showing, and what was acknowledged so far. */
-    const [prompt, setPrompt] = useState<{ kind: Exclude<SubmissionPrompt, null>; ack: SubmissionAcknowledgement } | null>(null);
     /** "Review entries": the entries outlined in their day's panel. */
     const [highlight, setHighlight] = useState<Set<string>>(new Set());
     /** PROTOTYPE-SETUP (Final batch, Slice 3): the template / upload modals. */
     const [fileModal, setFileModal] = useState<'download' | 'upload' | null>(null);
+    /** PROTOTYPE-SETUP (Timesheet update): the Submit day / week / month popup (the period it is for). */
+    const [submitFor, setSubmitFor] = useState<TimesheetWeekView | null>(null);
     const submitting = useRef(false);
-    /**
-     * PROTOTYPE-SETUP (Timesheet v6, Slice 3): Submit in the view bar — the confirmation (the periods in scope), then the
-     * queue of periods still to send (each runs its checks first; the head is the one being checked / sent).
-     */
-    const [viewSubmit, setViewSubmit] = useState<TimesheetWeekView[] | null>(null);
-    const [queue, setQueue] = useState<TimesheetWeekView[]>([]);
-    const sentKind = useRef<'changes' | 'full'>('full');
 
     useEffect(() => {
         getAtsSettings(scope).then(s => {
@@ -141,27 +129,26 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
         [setWeek, toast, changed]
     );
 
-    // ---- the period's days -----------------------------------------------------------------------------
+    // ---- the week's days ---------------------------------------------------------------------------------
 
     const atsMode = focusWeek?.mode ?? nav.periodWeeks[0]?.mode ?? 'both';
-    const { from: rangeFrom, to: rangeTo } = nav.range;
-    const periodDays = useMemo(() => {
+    /** The selected day (the workspace's day; the cursor until a day is picked). */
+    const date = nav.selected ?? nav.date;
+    const dayOf = useCallback((d: string) => nav.viewFor(d)?.days.find(x => x.date === d) ?? null, [nav]);
+    /** The week's listed days (Notices' unlogged hours). */
+    const weekDays = useMemo(() => {
         if (!nav.periodReady) return null;
-        const all = nav.periodWeeks
+        const { from, to } = nav.range;
+        return nav.periodWeeks
             .flatMap(w => w.days.map(d => ({ d, join: w.employee.dateOfJoin })))
-            .filter(x => x.d.date >= rangeFrom && x.d.date <= rangeTo);
-        if (nav.mode === 'day') return all.filter(x => x.d.date === nav.date).map(x => x.d);
-        return all.filter(x => isListedDay(x.d, x.join)).map(x => x.d);
-    }, [nav.periodReady, nav.periodWeeks, nav.mode, nav.date, rangeFrom, rangeTo]);
-    const logged = (periodDays ?? []).reduce((s, d) => s + d.loggedMinutes, 0);
-    const expected = (periodDays ?? []).reduce((s, d) => s + d.expectedMinutes, 0);
+            .filter(x => x.d.date >= from && x.d.date <= to && isListedDay(x.d, x.join))
+            .map(x => x.d);
+    }, [nav.periodReady, nav.periodWeeks, nav.range]);
 
     // ---- editing --------------------------------------------------------------------------------------
 
-    const weekOfDay = (day: TimesheetDay) => nav.viewFor(day.date);
-
     const isEditable = (day: TimesheetDay) => {
-        const w = weekOfDay(day);
+        const w = nav.viewFor(day.date);
         if (!w || day.locked) return false;
         return w.editMode === 'direct';
     };
@@ -178,75 +165,70 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
     const saveBreakDescription = (day: TimesheetDay, index: number, description: string) =>
         apply(() => updateBreakDescription(scope, day.date, index, description), 'Break description saved');
 
+    /** PROTOTYPE-SETUP (Timesheet update): Copy previous day — the day before's own entries (not breaks or leave). */
+    const copyPrevious = async (day: TimesheetDay) => {
+        const prev = addDays(day.date, -1);
+        let source = dayOf(prev);
+        if (!source) {
+            const res = await getTimesheetPeriods(scope, prev, prev);
+            source = res ? res.flatMap(v => v.days).find(d => d.date === prev) ?? null : null;
+        }
+        const list = (source?.entries ?? []).filter(e => !isDerivedRow(e.id));
+        if (!list.length) {
+            toast(`Nothing to copy from ${fmtDay(prev)}`);
+            return;
+        }
+        let copied = 0;
+        setBusy(true);
+        // eslint-disable-next-line no-restricted-syntax -- one at a time: each is checked against the ones before it
+        for (const e of list) {
+            const copy = { date: day.date, start: e.start, end: e.end, startNext: e.startNext, endNext: e.endNext, mins: e.mins, description: e.description, projectCode: e.projectCode, subCode: e.subCode, location: e.location, client: e.client };
+            // eslint-disable-next-line no-await-in-loop
+            const res = await addEntry(scope, copy);
+            if (!res) break;
+            setWeek(res);
+            copied += 1;
+        }
+        setBusy(false);
+        if (copied) {
+            toast(`${copied} ${copied === 1 ? 'entry' : 'entries'} copied from ${fmtDay(prev)}`);
+            changed();
+        }
+    };
+
     /** Notices: open another filing period (its first day). */
     const openWeek = (weekStart: string) => nav.pick(weekStart);
 
-    // ---- submission (PROTOTYPE-SETUP: Timesheet filing) ---------------------------------------------------
+    // ---- submission (PROTOTYPE-SETUP: Timesheet update) ---------------------------------------------------
 
     const reviewOf = (v: TimesheetWeekView | null | undefined) => (v ? { ...reviewPeriod({ days: v.days, fields: v.filing.fields, mode: v.mode, today }), short: v.short } : null);
-    /** The focused period's checks (the card's warnings). */
+    /** The focused period's checks (the Notices card's warnings). */
     const focusReview = useMemo(() => reviewOf(focusWeek), [focusWeek, today]); // eslint-disable-line react-hooks/exhaustive-deps
-    /** The period being submitted (the queue's head). */
-    const current = queue[0] ?? null;
-    const review = useMemo(() => reviewOf(current), [current, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    /** Opens the confirmation for the periods in the current view. */
-    const openSubmit = () => setViewSubmit(periodsToSubmit(nav.periodWeeks, today));
-
-    /** Sends the queue's periods one by one; a warning pauses it until acknowledged (or the entries are reviewed). */
-    const runQueue = async (list: TimesheetWeekView[], ack: SubmissionAcknowledgement) => {
-        const [head, ...rest] = list;
-        if (!head) {
-            setQueue([]);
-            const to = focusWeek?.employee.managerName ?? 'Payroll';
-            toast(sentKind.current === 'changes' ? `Changes resubmitted to ${to}` : `Sent to ${to} for approval`);
-            changed();
-            return;
-        }
-        setQueue(list);
-        const kind = submissionPrompt(reviewOf(head)!, 'manual', ack);
-        if (kind) {
-            setPrompt({ kind, ack });
-            return;
-        }
+    /** The popup confirmed: send the period (once), then show the fresh view. */
+    const confirmSubmit = async (v: TimesheetWeekView) => {
         if (submitting.current) return;
         submitting.current = true;
-        setPrompt(null);
+        const { toast: done } = submitPopupOf(v);
         setBusy(true);
-        const res = await submitWeek(scope, head.week.weekStart, ack);
+        const res = await submitWeek(scope, v.week.weekStart);
         setBusy(false);
         submitting.current = false;
-        if (!res) {
-            setQueue([]);
-            return;
-        }
+        if (!res) return;
+        setSubmitFor(null);
         setWeek(res);
-        await runQueue(rest, {});
+        toast(done);
+        changed();
     };
 
-    const confirmSubmit = () => {
-        if (!viewSubmit) return;
-        sentKind.current = submitKind(viewSubmit) === 'changes' ? 'changes' : 'full';
-        const list = viewSubmit;
-        setViewSubmit(null);
-        runQueue(list, {});
-    };
-
-    /** A warning was acknowledged ("… anyway"): carry on with the same period. */
-    const advance = (ack: SubmissionAcknowledgement) => {
-        if (queue.length) runQueue(queue, ack);
-    };
-
-    /** "Review entries": open the day with the entries outlined; the submission waits for another click. */
-    const reviewEntries = (date: string, ids: string[]) => {
-        setPrompt(null);
-        setQueue([]);
+    /** "Review entries": open the day with the entries outlined. */
+    const reviewEntries = (d: string, ids: string[]) => {
+        setSubmitFor(null);
         setHighlight(new Set(ids));
-        if (nav.mode === 'day') nav.setDate(date);
-        else nav.pick(date);
+        nav.pick(d);
     };
 
-    /** The card's warnings link: the first thing to look at. */
+    /** The Notices card's warnings link: the first thing to look at. */
     const reviewFirst = () => {
         if (!focusReview) return;
         const issue = focusReview.issues[0];
@@ -269,14 +251,11 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
 
     const minimum = overtime?.minimumMinutes ?? DEFAULT_SETTINGS.overtimeMinimumMinutes;
     const overtimeOf = (day: TimesheetDay) => dayOvertime(day, today, minimum);
-    const overtimeRequestOn = (date: string) =>
-        overtime?.requests.find(r => r.date === date && r.trail.status !== 'REJECTED' && r.trail.status !== 'CANCELLED') ?? null;
+    const overtimeRequestOn = (d: string) =>
+        overtime?.requests.find(r => r.date === d && r.trail.status !== 'REJECTED' && r.trail.status !== 'CANCELLED') ?? null;
 
-    /** Unlogged / calendar: open a day (Day view: that day; Week / Month: open its panel). */
-    const openDay = (date: string) => {
-        if (nav.mode === 'day') nav.setDate(date);
-        else nav.pick(date);
-    };
+    /** Unlogged / Notices' "Go to day": open the day in the workspace. */
+    const openDay = (d: string) => nav.pick(d);
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-4">
@@ -286,8 +265,8 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
                     month={nav.month}
                     months={calendarMonths}
                     today={today}
-                    selected={nav.mode === 'day' ? nav.date : nav.selected}
-                    inRange={inRangeFor(nav.mode, nav.date)}
+                    selected={date}
+                    inRange={inRangeFor('week', date)}
                     approvalEnabled={focusWeek?.approvalEnabled ?? true}
                     onPick={nav.pick}
                     onShift={nav.shiftMonths}
@@ -296,109 +275,51 @@ const TimesheetTab = ({ onChanged, initialDate, onGoTab }: TimesheetTabProps) =>
                 <NoticesPanel
                     focusWeekStart={nav.focusWeekStart}
                     notices={notices}
-                    unlogged={periodDays}
+                    unlogged={weekDays}
                     today={today}
-                    period={nav.mode}
+                    period="week"
                     history={focusWeek?.approvalEnabled ? focusWeek.week.history : null}
                     onOpenWeek={openWeek}
                     onGoTab={onGoTab}
                     onPickDay={openDay}
-                    onGoDay={nav.openDay}
+                    onGoDay={openDay}
                     week={<WeekStatusCard bare view={focusWeek} today={today} review={focusReview} onStepPeriod={nav.stepPeriod} onReview={reviewFirst} />}
                 />
             </div>
 
-            {/* 2. view bar */}
-            <ViewBar
-                mode={nav.mode}
-                label={nav.label}
-                logged={logged}
-                expected={expected}
-                ofWord={atsMode === 'timesheet' ? 'shift' : 'worked'}
-                onMode={nav.changeMode}
-                onStep={nav.step}
-                submit={
-                    focusWeek?.approvalEnabled !== false && (
-                        <Button size="small" type="primary" onClick={openSubmit} loading={busy && queue.length > 0} data-view-submit-btn>
-                            Submit
-                        </Button>
-                    )
-                }
-                actions={
-                    <>
-                        <Button size="small" icon={<DownloadOutlined />} onClick={() => setFileModal('download')}>
-                            Download timesheet
-                        </Button>
-                        <Button size="small" icon={<UploadOutlined />} onClick={() => setFileModal('upload')}>
-                            Upload timesheet
-                        </Button>
-                    </>
+            {/* 2. the workspace */}
+            <TimesheetWorkspace
+                weekStart={nav.weekStart}
+                date={date}
+                today={today}
+                mode={atsMode}
+                shiftText={`Shift ${displayTime(shift.start)} – ${displayTime(shift.end)}`}
+                busy={busy}
+                dayOf={dayOf}
+                viewOf={nav.viewFor}
+                editable={isEditable}
+                onPick={nav.pick}
+                onStepWeek={nav.step}
+                onSave={save}
+                onDelete={remove}
+                onBreakDescription={saveBreakDescription}
+                onCopyPrevious={copyPrevious}
+                onDownload={() => setFileModal('download')}
+                onUpload={() => setFileModal('upload')}
+                onSubmit={setSubmitFor}
+                onFix={onFix}
+                onOvertime={(d, minutes) => setOvertimeAsk({ date: d.date, minutes })}
+                overtimeOf={overtimeOf}
+                overtimeRequestOf={overtimeRequestOn}
+                highlight={highlight}
+                loading={
+                    <div className={ESS_CARD}>
+                        <Skeleton active paragraph={{ rows: 6 }} />
+                    </div>
                 }
             />
 
-            {/* 3. day rows */}
-            {periodDays ? (
-                <DayRows
-                    days={periodDays}
-                    mode={atsMode}
-                    today={today}
-                    shift={shift}
-                    view={nav.mode}
-                    selected={nav.selected}
-                    overtimeOf={overtimeOf}
-                    onToggle={nav.toggleDay}
-                    panel={day => (
-                        <EntriesPanel
-                            day={day}
-                            mode={atsMode}
-                            today={today}
-                            editable={isEditable(day)}
-                            busy={busy}
-                            overtime={overtimeOf(day)}
-                            overtimeRequest={overtimeRequestOn(day.date)}
-                            onSave={save}
-                            onDelete={remove}
-                            onRequestOvertime={(d, minutes) => setOvertimeAsk({ date: d.date, minutes })}
-                            onFix={onFix}
-                            onBreakDescription={saveBreakDescription}
-                            fields={weekOfDay(day)?.filing.fields}
-                            projectCodes={weekOfDay(day)?.filing.projectCodes}
-                            projects={weekOfDay(day)?.filing.projects}
-                            highlight={highlight}
-                        />
-                    )}
-                />
-            ) : (
-                <div className={ESS_CARD}>
-                    <Skeleton active paragraph={{ rows: 6 }} />
-                </div>
-            )}
-
-            <ViewSubmitModal
-                open={Boolean(viewSubmit)}
-                mode={nav.mode}
-                rangeLabel={nav.label}
-                frequency={frequency}
-                scope={viewSubmit ?? []}
-                managerName={focusWeek?.employee.managerName ?? null}
-                busy={busy}
-                onConfirm={confirmSubmit}
-                onClose={() => setViewSubmit(null)}
-            />
-            <SubmitReviewModal
-                kind={prompt?.kind ?? null}
-                review={review}
-                entries={current?.week.entries ?? []}
-                busy={busy}
-                managerName={current?.employee.managerName}
-                periodWord={PERIOD_NOUN[current ? periodKind(current.filing.period.start, current.filing.period.end, current.filing.frequency) : 'WEEKLY']}
-                onReview={reviewEntries}
-                onContinue={() => prompt && advance({ ...prompt.ack, [prompt.kind]: true })}
-                onClose={() => {
-                    setPrompt(null);
-                    setQueue([]);
-                }}
-            />
+            <SubmitPeriodModal view={submitFor} busy={busy} onConfirm={confirmSubmit} onReview={d => reviewEntries(d, [])} onClose={() => setSubmitFor(null)} />
             <DownloadModal open={fileModal === 'download'} today={today} onClose={() => setFileModal(null)} />
             <UploadModal
                 open={fileModal === 'upload'}

@@ -26,6 +26,11 @@ export interface UseTimesheetNavInput {
     initialDate?: string;
     /** The company's filing frequency, once known: the first view matches it (unless a day was deep-linked). */
     frequency?: FilingFrequency;
+    /**
+     * PROTOTYPE-SETUP (Timesheet update): stay in Week view whatever the frequency (the workspace always shows a
+     * Monday–Sunday week; Submit sends the selected day's period).
+     */
+    weekOnly?: boolean;
 }
 
 /** Days that get a row: working days, plus weekends / holidays with attendance or logged time. */
@@ -38,7 +43,7 @@ const VIEW_FOR: Record<FilingFrequency, TimesheetViewMode> = { DAILY: 'day', WEE
 
 const covers = (v: TimesheetWeekView, date: string) => v.week.weekStart <= date && periodEndOf(v.week) >= date;
 
-export const useTimesheetNav = ({ loadRange, initialDate, frequency }: UseTimesheetNavInput) => {
+export const useTimesheetNav = ({ loadRange, initialDate, frequency, weekOnly }: UseTimesheetNavInput) => {
     const today = useMemo(todayIso, []);
     const screens = Grid.useBreakpoint();
     const isMobile = !screens.md;
@@ -56,10 +61,10 @@ export const useTimesheetNav = ({ loadRange, initialDate, frequency }: UseTimesh
     // The first view matches the filing frequency (a deep link keeps Week view with that day open).
     const sized = useRef(false);
     useEffect(() => {
-        if (!frequency || sized.current) return;
+        if (!frequency || sized.current || weekOnly) return;
         sized.current = true;
         if (!initialDate) setMode(VIEW_FOR[frequency]);
-    }, [frequency, initialDate]);
+    }, [frequency, initialDate, weekOnly]);
 
     const month = monthOf(date);
     const weekStart = weekStartOf(date);

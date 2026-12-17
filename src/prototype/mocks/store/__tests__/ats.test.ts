@@ -2,7 +2,7 @@
 // (the same functions the endpoints call). Dates are relative to the real today.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { periodsToSubmit, submitKind } from '@src/domains/attendanceTimesheet/timesheet/ViewSubmitModal';
+import { isChange, submitPopupOf } from '@src/domains/attendanceTimesheet/timesheet/submitPopup';
 import { DEFAULT_FILING, addDays, addMonths, daysBetween, startTrail, toMinutes, weekStartOf } from '@src/prototype/rules/attendance';
 import { findOverlaps, periodEndOf, reviewPeriod, submissionPrompt } from '@src/prototype/rules/timesheetFiling';
 import { toCsv } from '@src/prototype/rules/timesheetImport';
@@ -1299,22 +1299,21 @@ describe('timesheet v6: saved days', () => {
     });
 });
 
-describe('timesheet v6: submit from the view bar', () => {
-    it('an approved week with one edit is a "changes" resubmit; a fresh draft is a full submit; sent periods are out of scope', () => {
+// PROTOTYPE-SETUP (Timesheet update): Submit week (the workspace / Overview popup) replaced the view bar's Submit.
+describe('timesheet v6: submitting the selected day\'s period', () => {
+    it('an approved week is "already submitted"; with one edit it is a change; the notice goes to the edited day', () => {
         let ws = weekStartOf(s.today);
         let { week } = weekView(M, sneha, ws);
         for (let i = 0; i < 10 && !(week.status === 'APPROVED' && week.entries.length && !weekView(M, sneha, ws).days.some(d => d.locked)); i += 1) {
             ws = addDays(ws, -7);
             ({ week } = weekView(M, sneha, ws));
         }
-        const end = addDays(ws, 6);
-        expect(periodsToSubmit(timesheetPeriodsOf(M, sneha, ws, end), s.today)).toEqual([]);
-        expect(submitKind([])).toBe('none');
+        expect(submitPopupOf(weekView(M, sneha, ws)).kind).toBe('sent');
         const target = week.entries[0];
         editEntry(M, sneha, target.id, { ...target, description: `${target.description} (fixed)` });
-        const scope = periodsToSubmit(timesheetPeriodsOf(M, sneha, ws, end), s.today);
-        expect(scope.map(v => v.week.weekStart)).toEqual([ws]);
-        expect(submitKind(scope)).toBe('changes');
+        const edited = weekView(M, sneha, ws);
+        expect(isChange(edited)).toBe(true);
+        expect(submitPopupOf(edited).note).toBe('These are changes to a submitted timesheet. They go to the approvers again.');
         const notice = timesheetNoticesOf(M, sneha).weeks.find(w => w.weekStart === ws);
         expect(notice?.goTo).toBe(target.date);
     });

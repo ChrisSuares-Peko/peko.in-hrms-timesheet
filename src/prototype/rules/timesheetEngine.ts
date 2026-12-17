@@ -464,6 +464,22 @@ export const shortList = (days: TsDayCheck[]): ShortItem[] => {
     return out.sort((a, b) => key(a).localeCompare(key(b)) || (a.kind === 'week' ? -1 : 0) - (b.kind === 'week' ? -1 : 0));
 };
 
+/**
+ * PROTOTYPE-SETUP (Timesheet update): "Logged X of Y" for a submission period, over its due days: X = logged time;
+ * Y = the day targets, except a week under "a fixed total", which counts its weekly target (weekTarget).
+ */
+export const periodProgress = (days: TsDayCheck[]) => {
+    const due = days.filter(d => d.due);
+    const weeks = new Map<string, TsDayCheck[]>();
+    due.forEach(d => weeks.set(weekStartOf(d.date), [...(weeks.get(weekStartOf(d.date)) ?? []), d]));
+    let target = 0;
+    weeks.forEach(list => {
+        const r = list[0].rules;
+        target += r.tsRule === 'week' ? weekTarget(list, r) : list.reduce((t, d) => t + d.target, 0);
+    });
+    return { days: due.length, logged: due.reduce((t, d) => t + d.logged, 0), target };
+};
+
 /** "3h short in total (55h of 58h)" · "1h below the 8h daily minimum" · "30m not logged" · "Gaps in the day". */
 export const shortText = (x: ShortItem) => {
     if (x.kind === 'week') return `${hoursText(x.gap)} short in total (${hoursText(x.logged)} of ${hoursText(x.target)})`;

@@ -72,6 +72,8 @@ export interface EntryFormProps {
     defaultPlace?: { location: WorkLocation; client?: string } | null;
     /** Quick-add row at the bottom of a day (resets after saving). */
     quick?: boolean;
+    /** PROTOTYPE-SETUP (Timesheet update): a new entry's times from the timeline (a gap, or a click on empty time). */
+    prefill?: { start: string; end: string } | null;
     /** PROTOTYPE-SETUP (Overview, Slice 2): the narrow layout at every width (the description gets its own line). */
     compact?: boolean;
     /** PROTOTYPE-SETUP (Overview v2, Slice 2): leave out the hint line (the Overview card). */
@@ -113,6 +115,7 @@ const EntryForm = ({
     projectSettings,
     defaultPlace,
     quick,
+    prefill,
     compact,
     hideHint,
     multilineDescription,
@@ -121,8 +124,8 @@ const EntryForm = ({
     onCancel,
 }: EntryFormProps) => {
     const times = usesTimes(fields);
-    const [start, setStart] = useState(times ? initial?.start ?? '' : '');
-    const [end, setEnd] = useState(times ? initial?.end ?? '' : '');
+    const [start, setStart] = useState(times ? initial?.start ?? prefill?.start ?? '' : '');
+    const [end, setEnd] = useState(times ? initial?.end ?? prefill?.end ?? '' : '');
     const [hours, setHours] = useState(initial ? formatHoursInput(initial.mins) : '');
     const [code, setCode] = useState(initial?.projectCode ?? '');
     const [sub, setSub] = useState(initial?.subCode ?? '');

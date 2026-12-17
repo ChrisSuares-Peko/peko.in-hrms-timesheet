@@ -19,6 +19,8 @@ import {
     isAutoSubmitDay,
     isAutoSubmitDue,
     submittedStatus,
+    submitPeriodPhrase,
+    submitPeriodTitle,
     naturalPeriod,
     periodLabel,
     periodsDueForSubmission,
@@ -134,6 +136,18 @@ describe('filing periods', () => {
         expect(periodLabel('2026-09-28', '2026-10-04')).toBe('28 Sep – 4 Oct 2026');
         expect(periodLabel('2026-10-01', '2026-10-31')).toBe('October 2026');
         expect(periodLabel('2026-12-28', '2027-01-03')).toBe('28 Dec 2026 – 3 Jan 2027');
+    });
+});
+
+describe('PROTOTYPE-SETUP (Timesheet update): the submit block\'s period', () => {
+    it('day / week / month, and a clipped period by its dates', () => {
+        expect(submitPeriodTitle('2026-12-14', '2026-12-14', 'DAILY')).toBe('Mon 14 Dec');
+        expect(submitPeriodTitle('2026-12-14', '2026-12-20', 'WEEKLY')).toBe('Week of 14 Dec');
+        expect(submitPeriodTitle('2026-12-01', '2026-12-31', 'MONTHLY')).toBe('December 2026');
+        expect(submitPeriodTitle('2026-12-12', '2026-12-31', 'MONTHLY')).toBe('12–31 Dec 2026');
+        expect(submitPeriodPhrase('2026-12-14', '2026-12-20', 'WEEKLY')).toBe('the week of 14–20 Dec');
+        expect(submitPeriodPhrase('2026-12-28', '2027-01-03', 'WEEKLY')).toBe('the week of 28 Dec – 3 Jan');
+        expect(submitPeriodPhrase('2026-12-14', '2026-12-14', 'DAILY')).toBe('Mon 14 Dec');
     });
 });
 

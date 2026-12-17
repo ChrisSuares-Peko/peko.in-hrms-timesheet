@@ -12,11 +12,12 @@
 // PROTOTYPE-SETUP (Timesheet module): today's numbers come from the engine (its week's rules); the amber
 // "Not logged: …" chip under the bar; entry lines show their codes ("12301 · 00005", names on hover) while project
 // codes are on; Submit on a short period opens "Log the missing time to submit".
-import { useMemo, useRef, useState } from 'react';
-
+// PROTOTYPE-SETUP (Timesheet update): "Submit day / week / month" opens the same popup as the workspace
+// (SubmitPeriodModal) — with approval off too (the period is then approved straight away).
+import { useRef, useState } from 'react';
 
 import { PlusOutlined } from '@ant-design/icons';
-import { Button, Modal, Tooltip, Typography } from 'antd';
+import { Button, Modal, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 
@@ -25,7 +26,7 @@ import StatusTag from '@src/components/peko/StatusTag';
 import { useAppDispatch } from '@src/hooks/store';
 import { entryMins, entryTimeText, formatDuration, isTimed, locationChip, usesTimes } from '@src/prototype/rules/attendance';
 import { gapChip } from '@src/prototype/rules/timesheetEngine';
-import { PERIOD_NOUN, SubmissionAcknowledgement, SubmissionPrompt, periodKind, reviewPeriod, submissionPrompt } from '@src/prototype/rules/timesheetFiling';
+import { PERIOD_NOUN, periodKind } from '@src/prototype/rules/timesheetFiling';
 import { codeNames, codeText } from '@src/prototype/rules/timesheetProjects';
 import { showToast } from '@src/slices/apiSlice';
 
@@ -34,7 +35,8 @@ import { WEEK_STATUS } from '../components/format';
 import { useAtsScope } from '../hooks/useAtsScope';
 import { BarTrack } from '../timesheet/DayRows';
 import EntryForm, { EntryFormValue } from '../timesheet/EntryForm';
-import SubmitReviewModal from '../timesheet/SubmitReviewModal';
+import SubmitPeriodModal from '../timesheet/SubmitPeriodModal';
+import { periodWord, submitPopupOf } from '../timesheet/submitPopup';
 import { statusLine, submitNote } from '../timesheet/WeekStatusCard';
 import type { AtsMode, TimesheetWeekView } from '../types';
 
@@ -47,8 +49,9 @@ export const weekChip = (week: TimesheetWeekView): { text: string; color?: strin
     const { period, frequency } = week.filing;
     const noun = PERIOD_NOUN[periodKind(period.start, period.end, frequency)];
     const name = noun.charAt(0).toUpperCase() + noun.slice(1);
-    if (!week.approvalEnabled) return { text: `${name}: recorded (no approval)` };
     const { status } = week.week;
+    // PROTOTYPE-SETUP (Timesheet update): approval off — submitted periods are approved straight away.
+    if (!week.approvalEnabled && status !== 'DRAFT') return { text: `${name}: Submitted (no approval)` };
     if (status === 'DRAFT') {
         const on = week.filing.autoSubmitOn;
         return { text: `${name}: Draft${on ? ` · auto-submits ${dayjs(on).format('ddd D MMM')}` : ''}` };
@@ -77,36 +80,31 @@ const OvTimesheetCard = ({
     const dispatch = useAppDispatch();
     const [busy, setBusy] = useState(false);
     const [adding, setAdding] = useState(false);
-    const [prompt, setPrompt] = useState<{ kind: Exclude<SubmissionPrompt, null>; ack: SubmissionAcknowledgement } | null>(null);
+    const [asking, setAsking] = useState(false);
     const submitting = useRef(false);
     const navigate = useNavigate();
-    const review = useMemo(() => ({ ...reviewPeriod({ days: week.days, fields: week.filing.fields, mode: week.mode, today }), short: week.short }), [week, today]);
     const day = week.days.find(d => d.date === today);
     if (!day) return null;
 
     const open = week.week.status === 'DRAFT' || week.week.status === 'SENT_BACK';
-    const canSubmit = week.approvalEnabled && week.editMode !== 'locked' && week.filing.period.start <= today;
+    const canSubmit = week.editMode !== 'locked' && week.filing.period.start <= today;
 
-    const send = async (ack: SubmissionAcknowledgement) => {
+    const send = async (v: TimesheetWeekView) => {
         if (submitting.current) return;
         submitting.current = true;
-        setPrompt(null);
+        const { toast } = submitPopupOf(v);
         setBusy(true);
-        const res = await submitWeek(scope, week.week.weekStart, ack);
+        const res = await submitWeek(scope, v.week.weekStart);
         setBusy(false);
         submitting.current = false;
         if (!res) return;
+        setAsking(false);
         onWeek(res);
-        dispatch(showToast({ description: `Sent to ${week.employee.managerName ?? 'Payroll'} for approval`, variant: 'success' }));
-    };
-    const advance = (ack: SubmissionAcknowledgement) => {
-        const kind = submissionPrompt(review, 'manual', ack);
-        if (kind) setPrompt({ kind, ack });
-        else send(ack);
+        dispatch(showToast({ description: toast, variant: 'success' }));
     };
     /** "Review entries": the full timesheet on that day. */
     const reviewDay = (date: string) => {
-        setPrompt(null);
+        setAsking(false);
         navigate(`${fullPath.split('?')[0]}?date=${date}`);
     };
 
@@ -193,11 +191,9 @@ const OvTimesheetCard = ({
             <div className="flex flex-wrap items-center gap-2">
                 {addArea}
                 {canSubmit && (
-                    <Tooltip title={open ? undefined : 'Already sent for approval'}>
-                        <Button type="primary" disabled={!open || !week.canSubmit || busy} loading={busy && !adding} onClick={() => advance({})} data-ov-submit>
-                            Submit
-                        </Button>
-                    </Tooltip>
+                    <Button type="primary" disabled={busy} loading={busy && !adding} onClick={() => setAsking(true)} data-ov-submit>
+                        Submit {periodWord(week)}
+                    </Button>
                 )}
             </div>
             <div className="flex flex-col gap-1">
@@ -207,19 +203,9 @@ const OvTimesheetCard = ({
                 <Text className="text-xs text-[var(--peko-muted)]" data-ov-status-line>
                     {statusLine(week, today)}
                 </Text>
-                {canSubmit && <Text className="text-[11px] leading-4 text-[var(--peko-muted)]">{submitNote(!open)}</Text>}
+                {canSubmit && <Text className="text-[11px] leading-4 text-[var(--peko-muted)]">{submitNote(!open, week.approvalEnabled)}</Text>}
             </div>
-            <SubmitReviewModal
-                kind={prompt?.kind ?? null}
-                review={review}
-                entries={week.week.entries}
-                busy={busy}
-                managerName={week.employee.managerName}
-                periodWord={PERIOD_NOUN[periodKind(week.filing.period.start, week.filing.period.end, week.filing.frequency)]}
-                onReview={reviewDay}
-                onContinue={() => prompt && advance({ ...prompt.ack, [prompt.kind]: true })}
-                onClose={() => setPrompt(null)}
-            />
+            <SubmitPeriodModal view={asking ? week : null} busy={busy} onConfirm={send} onReview={reviewDay} onClose={() => setAsking(false)} />
             <Modal
                 open={adding && editable}
                 title={`Add entry · Today, ${dayjs(today).format('ddd D MMM')}`}

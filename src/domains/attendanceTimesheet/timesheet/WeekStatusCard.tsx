@@ -11,7 +11,9 @@
 //   With Payroll ..... "Approved by {manager}, now with Payroll. Editing moves it back to draft."
 //   Approved ......... "Approved. You can still edit it until payroll is processed; edits need submitting again."
 //   Update requested . "{manager} asked for an update: {comment} Update it, then submit again." (My team, Slice 1)
-//   Approval off / payroll processed: an explanation, no action.
+//   Payroll processed: an explanation, no action.
+// PROTOTYPE-SETUP (Timesheet update): with both approval switches off a period is still submitted (approved straight
+// away): "Draft. … Submitting records it straight away (no approval)." / "Submitted. No approval needed. …".
 // PROTOTYPE-SETUP (Timesheet module): a short period says "{X} not logged yet. A week can't be submitted until its
 // hours are logged." (click to review); overlaps and gaps are no longer listed as warnings (they block or are fine).
 import { LeftOutlined, RightOutlined, WarningOutlined } from '@ant-design/icons';
@@ -28,7 +30,7 @@ import { WEEK_STATUS } from '../components/format';
 import type { TimesheetWeekView } from '../types';
 
 export const WeekChip = ({ view }: { view: TimesheetWeekView }) => {
-    if (!view.approvalEnabled) return <StatusTag className="!m-0">No approval needed</StatusTag>;
+    if (!view.approvalEnabled) return <StatusTag className="!m-0">{view.week.status === 'DRAFT' ? 'Draft' : 'Submitted · no approval'}</StatusTag>;
     const chip = WEEK_STATUS[view.week.status];
     return (
         <StatusTag color={chip.color} className="!m-0">
@@ -38,20 +40,27 @@ export const WeekChip = ({ view }: { view: TimesheetWeekView }) => {
 };
 
 /** "Every change saves automatically. …" / "Sent for approval. …" — under the Submit button. */
-export const submitNote = (sent: boolean) =>
-    sent
+export const submitNote = (sent: boolean, approvalOn = true) => {
+    if (!approvalOn)
+        return sent ? 'Submitted. Editing an entry moves it back to draft.' : 'Every change saves automatically. It’s only submitted when you submit, or at auto-submit.';
+    return sent
         ? 'Sent for approval. Editing an entry moves it back to draft.'
         : 'Every change saves automatically. It’s only sent for approval when you submit, or at auto-submit.';
+};
 
 /** The status line for the period, per the prototype. */
 export const statusLine = (view: TimesheetWeekView, today: string) => {
     const { week, filing } = view;
     const mgr = view.employee.managerName ?? 'HR';
-    if (!view.approvalEnabled) return `Approval is off. ${view.employee.managerName ?? 'Your manager'} can see your timesheet, and you can edit it until payroll is processed.`;
     if (view.editMode === 'locked') return 'Payroll is processed for this period, so it can’t be changed.';
     const auto = filing.autoSubmitOn
         ? ` Auto-submits ${filing.frequency === 'WEEKLY' ? dayjs(filing.autoSubmitOn).format('dddd') : dayjs(filing.autoSubmitOn).format('ddd, D MMM')} at ${displayTime(filing.autoSubmitAt)}.`
         : '';
+    if (!view.approvalEnabled) {
+        if (week.status !== 'DRAFT') return 'Submitted. No approval needed. You can still edit it until payroll is processed; edits need submitting again.';
+        if (filing.period.start > today) return `This period starts on ${dayjs(filing.period.start).format('ddd, D MMM')}. You can log planned work now and submit it once it has started.`;
+        return `Draft. Changes save automatically. Submitting records it straight away (no approval).${auto}`;
+    }
     switch (week.status) {
         case 'SENT_BACK': {
             const by = week.sentBackBy === 'PAYROLL' ? 'Payroll' : week.decision?.by.name ?? mgr;
