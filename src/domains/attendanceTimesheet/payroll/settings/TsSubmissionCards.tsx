@@ -1,6 +1,8 @@
 // PROTOTYPE-SETUP (Timesheet update): Payroll settings → Timesheet → Submission (how often, and auto-submit) and
 // Approval (two switches, one approval flow), from the prototype's TsSubmitPanel and TsApprovalPanel. Both apply
 // straight away once saved (not dated).
+import type { ReactNode } from 'react';
+
 import { Button, Card, Flex, InputNumber, Select, Switch, TimePicker, Typography } from 'antd';
 import dayjs from 'dayjs';
 
@@ -207,3 +209,98 @@ export const WindowCard = ({ value, onChange }: { value: number; onChange: (tsWi
         </Flex>
     </Card>
 );
+
+/** PROTOTYPE-SETUP (Timesheet update, part 2): Reminders (apply straight away once saved). */
+export interface RemindersDraft {
+    remDue: boolean;
+    remDueTime: string;
+    remLate: boolean;
+    remLateDays: number;
+    remAppr: boolean;
+    remApprDays: number;
+}
+
+export const RemindersCard = ({
+    value: v,
+    onChange,
+    frequency,
+    autoOn,
+    approvalOn,
+    onRunNow,
+    running,
+}: {
+    value: RemindersDraft;
+    onChange: (patch: Partial<RemindersDraft>) => void;
+    frequency: FilingFrequency;
+    autoOn: boolean;
+    approvalOn: boolean;
+    /** "Run reminders now (demo)" — prototype only. */
+    onRunNow: () => void;
+    running: boolean;
+}) => {
+    const per = PERIOD_NOUN[frequency];
+    const days = (k: 'remLateDays' | 'remApprDays', label: string) => (
+        <InputNumber min={1} max={60} precision={0} value={v[k]} onChange={n => onChange({ [k]: Math.max(1, Math.round(Number(n ?? 1))) })} className="!w-[64px]" size="small" aria-label={label} />
+    );
+    const row = (k: 'remDue' | 'remLate' | 'remAppr', label: string, title: string, line: ReactNode) => (
+        <Flex gap={12} align="flex-start" className="border-t border-[var(--peko-border)] pt-3 first:border-t-0 first:pt-0">
+            <Switch checked={v[k]} onChange={on => onChange({ [k]: on })} aria-label={label} />
+            <Flex vertical gap={4} className="min-w-0 flex-1">
+                <Text className="text-sm font-medium">{title}</Text>
+                <Flex align="center" gap={6} wrap="wrap" className="text-xs text-[var(--peko-muted)]">
+                    {line}
+                </Flex>
+            </Flex>
+        </Flex>
+    );
+    return (
+        <Card size="small" title={<CardTitle title="Reminders" tip={`Each reminder is an in-app notice and an email. Nothing is sent for a ${per} that’s already submitted.`} />} data-ts-reminders>
+            <Flex vertical gap={12}>
+                {row(
+                    'remDue',
+                    'Remind employees before the deadline',
+                    'Before the deadline',
+                    <>
+                        On the last working day of each {per}, at
+                        <TimePicker
+                            value={dayjs(v.remDueTime, 'HH:mm')}
+                            onChange={t => t && onChange({ remDueTime: t.format('HH:mm') })}
+                            format="h:mm A"
+                            use12Hours
+                            minuteStep={15}
+                            allowClear={false}
+                            size="small"
+                            disabled={!v.remDue}
+                            className="!w-[110px]"
+                            aria-label="Reminder time"
+                        />
+                        {autoOn ? ', before auto-submit' : ''}, if it isn’t submitted yet.
+                    </>
+                )}
+                {row(
+                    'remLate',
+                    'Remind employees when it’s late',
+                    'When it’s late',
+                    <>
+                        {days('remLateDays', 'Days after the period ends')} days after the {per} ends, and every {v.remLateDays} days after that, until it’s submitted.
+                    </>
+                )}
+                {approvalOn &&
+                    row(
+                        'remAppr',
+                        'Remind approvers',
+                        'Approvers',
+                        <>
+                            When a timesheet has waited {days('remApprDays', 'Days waiting')} days for them, and every {v.remApprDays} days after that. One email lists everything
+                            waiting.
+                        </>
+                    )}
+                <Flex justify="flex-end">
+                    <Button onClick={onRunNow} loading={running}>
+                        Run reminders now (demo)
+                    </Button>
+                </Flex>
+            </Flex>
+        </Card>
+    );
+};

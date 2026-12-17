@@ -136,6 +136,8 @@ export const getSettingsLog = (s: AtsScope, tab: SettingsLogEntry['tab']) => cal
 /** Demo control: every open week goes to the manager now, as if today were the submission day. */
 /** PROTOTYPE-SETUP (Final batch, Slice 1): "Run auto-submit now" (demo). */
 export const runAutoSubmitNow = (s: AtsScope) => call<SubmissionRunResult>(s, 'post', 'demo/run-auto-submit');
+/** PROTOTYPE-SETUP (Timesheet update, part 2): "Run reminders now (demo)" — how many reminders went. */
+export const runTimesheetRemindersNow = (s: AtsScope) => call<{ sent: number }>(s, 'post', 'demo/run-timesheet-reminders');
 /** PROTOTYPE-SETUP (Final batch, Slice 1): the persona's joining and leaving dates, for the leave demo. */
 export const setEmployeeLife = (s: AtsScope, body: { dateOfJoin?: string | null; exitDate?: string | null; status?: 'PROBATION' | 'ACTIVE' }) =>
     call<LeaveView>(s, 'put', 'demo/employee-life', { body });

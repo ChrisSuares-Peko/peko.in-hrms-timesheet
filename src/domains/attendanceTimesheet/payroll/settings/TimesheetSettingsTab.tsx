@@ -33,8 +33,8 @@ import {
     approvalDraftOf,
     useSettingsDraft,
 } from './settingsUi';
-import { ApprovalCard, SubmissionCard, type SubmissionDraft, WindowCard } from './TsSubmissionCards';
-import { runAutoSubmitNow } from '../../api';
+import { ApprovalCard, RemindersCard, type RemindersDraft, SubmissionCard, type SubmissionDraft, WindowCard } from './TsSubmissionCards';
+import { runAutoSubmitNow, runTimesheetRemindersNow } from '../../api';
 import type { AtsSettings, TsRules } from '../../types';
 import { usePayrollScope } from '../usePayrollAts';
 
@@ -51,6 +51,7 @@ interface Draft {
     tsApprSubmit: boolean;
     tsApprChange: boolean;
     tsWindow: number;
+    reminders: RemindersDraft;
     approvers: ApprovalDraft;
 }
 
@@ -70,6 +71,7 @@ const pick = (s: AtsSettings): Draft => ({
     tsApprSubmit: s.tsApprSubmit,
     tsApprChange: s.tsApprChange,
     tsWindow: s.tsWindow,
+    reminders: { remDue: s.remDue, remDueTime: s.remDueTime, remLate: s.remLate, remLateDays: s.remLateDays, remAppr: s.remAppr, remApprDays: s.remApprDays },
     approvers: approvalDraftOf(s, 'timesheet'),
 });
 
@@ -87,6 +89,7 @@ const toBody = (d: Draft) => ({
     tsApprSubmit: d.tsApprSubmit,
     tsApprChange: d.tsApprChange,
     tsWindow: d.tsWindow,
+    ...d.reminders,
     timesheetApproval: {
         enabled: d.tsApprSubmit || d.tsApprChange,
         submissionWeekday: d.submission.submissionWeekday,
@@ -123,6 +126,7 @@ const TimesheetSettingsForm = ({ hidden, activeProjects, onViewCodes }: { hidden
     const dispatch = useAppDispatch();
     const scope = usePayrollScope();
     const [running, setRunning] = useState(false);
+    const [remRunning, setRemRunning] = useState(false);
     const { settings, draft, set, save, discard, dirty, saving, loading, logKey } =
         useSettingsDraft(pick, toBody, 'Timesheet settings saved.');
     if (!settings || !draft) return <SettingsLoading loading={loading} />;
@@ -144,6 +148,12 @@ const TimesheetSettingsForm = ({ hidden, activeProjects, onViewCodes }: { hidden
     const span = shiftSpan(settings.shift);
     const shiftText = `${hoursText(span.length)} for ${displayTime(settings.shift.start)} – ${displayTime(settings.shift.end)}`;
     const approvalOn = draft.tsApprSubmit || draft.tsApprChange;
+    const runReminders = async () => {
+        setRemRunning(true);
+        const res = await runTimesheetRemindersNow(scope);
+        setRemRunning(false);
+        if (res) dispatch(showToast({ variant: 'success', description: res.sent ? `${res.sent} reminder${res.sent === 1 ? '' : 's'} sent` : 'No reminders due right now' }));
+    };
     const runAutoSubmit = async () => {
         setRunning(true);
         const res = await runAutoSubmitNow(scope);
@@ -337,6 +347,16 @@ const TimesheetSettingsForm = ({ hidden, activeProjects, onViewCodes }: { hidden
                         onChange={patch => set(d => ({ ...d, submission: { ...d.submission, ...patch } }))}
                         onRunNow={runAutoSubmit}
                         running={running}
+                    />
+
+                    <RemindersCard
+                        value={draft.reminders}
+                        onChange={patch => set(d => ({ ...d, reminders: { ...d.reminders, ...patch } }))}
+                        frequency={draft.submission.frequency}
+                        autoOn={draft.submission.tsAuto}
+                        approvalOn={approvalOn}
+                        onRunNow={runReminders}
+                        running={remRunning}
                     />
 
                     <WindowCard value={draft.tsWindow} onChange={tsWindow => set({ tsWindow })} />

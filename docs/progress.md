@@ -57,7 +57,7 @@ Source: the docs commit `7cde509`; plan section 8. Steps:
 1. Extra approval (Level 1 → With endorser → Level 2, no condition) — done
 2. Email notifications on submit / resubmit — done
 3. How far back (`tsWindow`) — done
-4. Reminders — pending
+4. Reminders — done
 5. Hours by project — pending
 6. Week start from the payroll cycle — pending
 7. Docs: API notes, this log — pending
@@ -194,6 +194,17 @@ Update run (17 Dec 2026):
   timeline, Overview card) keep using `locked`; a period whose days are only past the window can still be submitted.
   Managers and HR have no entry-editing endpoints in this code base, so "not limited" needs no code. Break
   descriptions (on the attendance record) aren't limited.
+
+- **T29 Reminders.** A job (`runTimesheetReminders`) run on read at most every 5 minutes (the prototype's "every few
+  minutes", like auto-submit) and from "Run reminders now (demo)" (`POST demo/run-timesheet-reminders`). Sent keys
+  are kept in `atsReminders` (the spec's `remSent`). "Owed" = a working day (employed, not a weekly off, holiday or
+  full-day leave) up to today whose filing period is a draft or sent back. Before the deadline: on the period's last
+  working day once the reminder time has passed (the prototype sends whenever it runs; the server waits for the
+  time). Late: periods that ended N, 2N, … days ago (looking back 45 days), skipped once the whole period is past the
+  how-far-back window (0 = no limit). Approvers: counted from `sentAt` (set on submit and at each step), so a period
+  that moves to the endorser or Level 2 starts again; one notice per approver (Admin / HR for a team step). Every
+  reminder is an in-app notice with an email. The Approvers row shows only while approval is on, and the job skips
+  approver reminders with approval off.
 
 ---
 

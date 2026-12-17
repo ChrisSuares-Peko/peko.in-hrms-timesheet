@@ -144,6 +144,7 @@ import {
     updateSettings,
     teamOf,
 } from '../store/atsTeam';
+import { autoRunTimesheetReminders, runTimesheetReminders } from '../store/atsTimesheetReminders';
 import { addCompanyShift, addEmployeeShift, removeShiftChange, workScheduleView } from '../store/atsWorkSchedule';
 
 const A = ':type/:uid/payroll/ats';
@@ -152,6 +153,8 @@ const A = ':type/:uid/payroll/ats';
 const run = <T>(mode: DataMode, fn: () => T): T => {
     try {
         autoRunSubmissionDay(mode);
+        // PROTOTYPE-SETUP (Timesheet update, part 2): the timesheet reminders (every few minutes).
+        autoRunTimesheetReminders(mode);
         // PROTOTYPE-SETUP (Attendance module): auto check-out, missing check-out reminders, deduction notices.
         runAttendanceJobs(mode);
         return fn();
@@ -231,6 +234,8 @@ export const atsRoutes: MockRoute[] = [
     // PROTOTYPE-SETUP (Final batch, Slice 1): "Run auto-submit now".
     route('POST', `${A}/demo/simulate-submission-day`, ctx => run(ctx.mode, () => runSubmissionDay(ctx.mode))),
     route('POST', `${A}/demo/run-auto-submit`, ctx => run(ctx.mode, () => runSubmissionDay(ctx.mode))),
+    // PROTOTYPE-SETUP (Timesheet update, part 2): "Run reminders now (demo)".
+    route('POST', `${A}/demo/run-timesheet-reminders`, ctx => run(ctx.mode, () => runTimesheetReminders(ctx.mode))),
     route('PUT', `${A}/demo/employee-life`, ess((ctx, me) => setEmployeeLife(ctx.mode, me, ctx.body))),
     route('POST', `${A}/demo/reset-today-check-in`, ctx => run(ctx.mode, () => resetTodayCheckIn(ctx.mode))),
 
