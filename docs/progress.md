@@ -60,7 +60,7 @@ Source: the docs commit `7cde509`; plan section 8. Steps:
 4. Reminders — done
 5. Hours by project — done
 6. Week start from the payroll cycle — done
-7. Docs: API notes, this log — pending
+7. Docs: API notes, this log — done
 
 ## Decisions
 

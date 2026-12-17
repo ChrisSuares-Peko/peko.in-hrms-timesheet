@@ -388,7 +388,7 @@ Dates: YYYY-MM-DD, DD/MM/YYYY or an Excel date.
 
 ## Timesheet module (PROTOTYPE-SETUP: Timesheet module)
 
-Spec: `docs/timesheet/timesheet-module-spec.md`; plan: `docs/timesheet/plan.md`; decisions: `docs/progress.md` (T1–T25).
+Spec: `docs/timesheet/timesheet-module-spec.md`; plan: `docs/timesheet/plan.md`; decisions: `docs/progress.md` (T1–T31).
 Rules: `src/prototype/rules/timesheetEngine.ts` (dated rules, targets, logged time, gaps, short / over),
 `timesheetProjects.ts` (projects, sub codes, non-project codes, entry checks), `timesheetImport.ts` (files). Store:
 `atsStore.timesheetDay` / `weekView`, `atsEss` (entries, submit), `atsTeam.runSubmissionDay`, `atsProjects.ts`. Tests:
@@ -400,21 +400,21 @@ Rules: `src/prototype/rules/timesheetEngine.ts` (dated rules, targets, logged ti
 
 | Field | Values | Applies |
 |---|---|---|
-| `tsEntry` | `'time'` (start and end) · `'hours'` (hours only) | From next Monday |
-| `tsOverlap` | boolean (default `false`: an entry can't overlap another task) | From next Monday |
-| `tsRule` | `'day'` · `'week'` (hours checked across each Mon–Sun week) | From next Monday |
-| `tsWeekMode` + `tsWeekMin` | across the week: `'perday'` (the day targets added up) · `'total'` (`tsWeekMin` minutes a week, shared ÷ 5 per working day; default 2700) | From next Monday |
-| `tsDayMinOn` + `tsDayMinMin` | across the week: every working day needs at least min(`tsDayMinMin`, its target) (default off, 480) | From next Monday |
-| `tsHrsFrom` + `tsFixedMin` | `'shift'` · `'fixed'` (timesheet only: hours each working day) | From next Monday |
-| `lunchIncl` + `breakMinutes` | lunch included in the shift, or not (the break minutes, or the recorded breaks, come off) | From next Monday |
-| `tsHist` | `[{ to: Sunday, at, rules }]`: the rules each earlier week had | Written by the server |
+| `tsEntry` | `'time'` (start and end) · `'hours'` (hours only) | From next week |
+| `tsOverlap` | boolean (default `false`: an entry can't overlap another task) | From next week |
+| `tsRule` | `'day'` · `'week'` (hours checked across each week, from the payroll cycle's first weekday) | From next week |
+| `tsWeekMode` + `tsWeekMin` | across the week: `'perday'` (the day targets added up) · `'total'` (`tsWeekMin` minutes a week, shared ÷ 5 per working day; default 2700) | From next week |
+| `tsDayMinOn` + `tsDayMinMin` | across the week: every working day needs at least min(`tsDayMinMin`, its target) (default off, 480) | From next week |
+| `tsHrsFrom` + `tsFixedMin` | `'shift'` · `'fixed'` (timesheet only: hours each working day) | From next week |
+| `lunchIncl` + `breakMinutes` | lunch included in the shift, or not (the break minutes, or the recorded breaks, come off) | From next week |
+| `tsHist` | `[{ to: the week's last day, at, rules }]`: the rules each earlier week had | Written by the server |
 | `projectsOn`, `projReq` (`'required'` · `'optional'`), `subOn`, `breaksOn` | — | Straight away |
 | `projects` (`{ code, name, archived?, subs: [{ code, name }] }[]`), `nonProj` (`{ code, name }[]`, BREAK always kept) | — | Straight away (Projects tab) |
 | `timesheetFiling.frequency` (spec `tsFreq`) | `'DAILY'` · `'WEEKLY'` · `'MONTHLY'` | Straight away |
 | `tsAuto` + `timesheetApproval.submissionWeekday / submissionTime` (spec `submitDay` / `submitTime`) | auto-submit on / off; weekly on the day, daily every working day, monthly the month's last day | Straight away |
 | `tsApprSubmit`, `tsApprChange` | "Approval when submitted", "Approval for changes after submission". Unset → the old `timesheetApproval.enabled` (also for `tsAuto`). `timesheetApproval.enabled` is returned as either switch on. A body with only `timesheetApproval.enabled` sets both switches | Straight away |
 
-`PUT settings` that changes a dated key saves the old rules up to this Sunday (`tsHist`). A second change in the same
+`PUT settings` that changes a dated key saves the old rules up to the end of this week (`tsHist`; Sunday with a Monday week, Saturday with a Sunday week). A second change in the same
 week keeps the first snapshot. Rules for a date: the earliest `tsHist` entry with `to >= date`, else the current
 values. `timesheetFiling.fields` / `projectCodes` are still returned and derived (older readers). A body with only
 `timesheetFiling.fields` sets `tsEntry` / `projectsOn` straight away.
@@ -472,3 +472,61 @@ overtime = logged time (no leave rows; no BREAK entries while lunch isn't includ
   submitted", link `{ to: 'timesheet', date }`).
 - Upload / download: the Project code cell is "12301 / 00005" with a sub code. Upload also reads an optional
   "Sub code" column, and checks each row with its date's rules and the project settings.
+
+### Update part 2 (17 Dec 2026): extra approval, emails, reminders, how far back, hours by project, week start
+
+Decisions T26–T31 in `docs/progress.md`. Tests: `mocks/store/__tests__/atsTimesheetEndorser.test.ts`,
+`atsTimesheetEmails.test.ts`, `atsTimesheetWindow.test.ts`, `atsTimesheetReminders.test.ts`, `atsProjectHours.test.ts`,
+`atsTimesheetWeekStart.test.ts`; `rules/__tests__/timesheetReminders.test.ts`, `timesheetReport.test.ts`.
+
+**Settings (new keys, all straight away)**
+
+| Field | Values | Notes |
+|---|---|---|
+| `extraApproval.timesheet` | `{ on, by: 'head' \| employee id }` (`when` / `threshold` ignored) | No condition: every submission and change goes Level 1 → endorser → Level 2. The endorser is skipped when it's the employee or the Level 1 approver. |
+| `emailCc.timesheet` | `{ on, people }` | "Email notifications": copied on every submit / resubmit. Shown and used with approval off. |
+| `tsWindow` | days, 0–3650 (default 30; 0 = no limit) | How far back employees can log or change time. |
+| `remDue` + `remDueTime` | boolean (default on) + `'HH:MM'` (default `'17:00'`) | Reminder on the period's last working day while time is still owed. |
+| `remLate` + `remLateDays` | boolean (on) + 1–60 (2) | Late: every N days while a period is unsubmitted (Draft or Sent back). |
+| `remAppr` + `remApprDays` | boolean (on) + 1–60 (2) | Approvers: every N days a timesheet waits, one grouped notice per approver. Only while approval is on. |
+| `weekStart` | 0 (Sunday) … 6 (Saturday), default 1 | The payroll cycle's first weekday. Every timesheet week starts on it (ranges, the week rule, dated rules, weekly submission, auto-submit, calendars). A change regroups drafts; sent periods keep their dates. |
+
+**Statuses and records**
+
+- New status `WITH_ENDORSER` (export / UI "With endorser"): `DRAFT → SUBMITTED → WITH_ENDORSER → WITH_PAYROLL →
+  APPROVED`; steps that don't apply are skipped. `SENT_BACK` at any step.
+- `TimesheetWeek.route` gains `lx` (the endorser step, `endorsement: true`), fixed on submit like `l1` / `l2`.
+  `TimesheetWeek.sentAt`: when it reached its current step (reminders count from it). `editedAfter` may be
+  `'WITH_ENDORSER'` ("with the endorser").
+- The endorser approves or sends back from My team → Approvals (`team/approvals/...`, the same endpoints as Level 1;
+  403 for anyone else). History: "Approved, sent to …" / "Endorsed, sent to …".
+
+**Emails** (in-app notice + email, `kind: 'timesheet'`)
+
+- Every submit and resubmit (by the employee or auto-submit): "Timesheet submitted" / "Timesheet changed" to the
+  approver of the first step, or to the reporting manager when no approval is needed, plus each `emailCc.timesheet`
+  person (`copy: true`). Never to the employee; each person once.
+
+**How far back** (`tsWindow`, employees only; managers and HR are not limited)
+
+- `POST / PUT / DELETE timesheet/entries…` on a day more than `tsWindow` days back: **400** "Time can only be logged
+  or changed for the last 30 days. Contact HR to change this day."
+- Upload: the row fails with "Older than 30 days: can’t be changed".
+- `TimesheetDay.windowLocked: true` with `locked` and that `lockReason`; the period can still be submitted.
+
+**Reminders**
+
+- A server job, run on reads (at most every 5 minutes per mode), sends each reminder once per step
+  (`ats-ts-reminders` keys: `due|emp|date`, `late|emp|start|step`, `appr|period|step`).
+- Demo: `POST demo/run-timesheet-reminders` → `{ sent }` ("Run reminders now (demo)" on the Reminders card).
+
+**Hours by project**
+
+| Method | Path | Query | Returns |
+|---|---|---|---|
+| GET | `payroll/admin/timesheet/project-hours` | `month`, `by=project\|sub`, `department?`, `approved=true?` | `ProjectHoursReport`: `{ month, monthLabel, by, approvedOnly, department, totals: { minutes, onProjects, onProjectsCount, other }, rows: [{ key, project, projectName, nonProject, archived, sub, subName, minutes, entries, people: [{ employee, minutes }] }] }` (`project: null` = no project code) |
+
+**Week start**
+
+- `GET …/timesheet/week` returns `weekStartDay`; the client starts its timesheet calendars on it. Demo controls →
+  "Payroll cycle: weeks start on" sends `PUT settings` with `weekStart`.

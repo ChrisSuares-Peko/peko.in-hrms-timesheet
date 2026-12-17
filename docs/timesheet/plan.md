@@ -279,12 +279,12 @@ The docs changed again (spec, notes, prototype). Sections 1–7 stay; this is th
 - `POST …/timesheet/entries`, `PUT/DELETE …/entries/:id`, `POST …/timesheet/import[/preview]`: 400 "Time can only be
   logged or changed for the last 30 days. Contact HR to change this day." / row "Older than 30 days: can’t be changed".
 - `GET …/timesheet/week`: days outside the window are `locked` with that reason (`windowLocked: true`, so the period
-  can still be submitted); the view gains `weekStart`.
+  can still be submitted); the view gains `weekStartDay`.
 - Approve at Level 1 → WITH_ENDORSER when there's an endorser; the endorser's approve → Level 2 / approved; send back
   at any step. The endorser finds it in My team → Approvals.
-- `POST …/payroll/timesheet/reminders/run` (demo) and the reminder job on read (like auto-submit).
+- `POST …/demo/run-timesheet-reminders` (demo) and the reminder job on read (like auto-submit).
 - `GET …/payroll/admin/timesheet/project-hours?month=&by=project|sub&department=&approved=`.
-- `PUT …/payroll/demo/week-start` (Demo controls).
+- Week start: `PUT settings` with `weekStart` (0–6), from Demo controls; no separate endpoint (T31).
 
 ### Build order for this update
 
