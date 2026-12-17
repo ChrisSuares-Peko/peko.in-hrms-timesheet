@@ -12,9 +12,11 @@ Everything the Timesheet module needs, in one place. Prototype: docs/prototypes/
 
 ## 2. ESS (employee)
 
+The page is the 3-month calendar with the workspace under it: day cards (left), the day timeline (middle), the entry panel (right). Design reference: the “Combined” option (5) of the timesheet redesign.
+
 ### ESS → Attendance & Timesheet → Timesheet (Timesheet in timesheet-only mode)
 
-Where the employee logs what they worked on each day, sees what is still missing and submits the week.
+Where the employee logs what they worked on each day, sees what is still missing and submits their timesheet (daily, weekly or monthly, as HR sets).
 
 **The four ways a company works**
 
@@ -22,6 +24,18 @@ Where the employee logs what they worked on each day, sees what is still missing
 - Timesheet only (attendance off): no check-in. Each working day’s hours to log come from the shift (or a fixed number HR sets). The menu item is “Timesheet”.
 - Attendance + timesheet: attendance gives the day (check-in to check-out, e.g. 9h); the timesheet says what was done in it. With start and end times every minute between check-in and check-out has to be covered.
 - Neither: nothing here.
+
+**Page layout (workspace)**
+
+- Top: the 3-month calendar (unchanged). Below it the workspace: a bar with ‹ week › (the week range), “Show the day as” Timeline / List, Copy previous day (editable days only), Download, Upload.
+- Three columns (250px | flexible | 330px): day cards for the week on the left, the selected day in the middle, the entry panel on the right (Timeline view only; List view uses the old inline list and hides the right panel). On narrow screens they stack.
+- Day card (one per day, Mon–Sun): “Mon 14”, a tag (“2h to log”, “Gaps to fill”, “Logged”, “Leave”, “Holiday”, “Weekly off”; under the weekly rule “Logged”, “Nothing logged” or “1h below minimum”), a progress bar (amber while short, blue when done), “7h of 9h” and the status when approval is on (“· With manager”).
+- The selected day card expands: check-in / check-out and location (attendance + timesheet) or the shift (timesheet only), one “Not logged 9:00–9:30 AM · fill” button per gap, “Entries outside check-in/out · fix attendance” when entries fall outside the attendance times, and “+1h overtime · request it” when overtime is suggested (or the overtime request status).
+- Under the day cards: the submission period (“Week of 14 Dec”, “Mon 14 Dec” or “December 2026”), “Logged X of Y”, the primary “Submit day / week / month” button and a line under it: “Log 2h more to submit” when short, otherwise the auto-submit text (“Auto-submits every Friday at 11:00 PM.” / “No auto-submit.”).
+- Timeline (middle): an hour grid (44px per hour, 8 AM–6 PM at least, widened to fit entries and attendance). The check-in to check-out window is a light band with “In 9:00 AM” / “Out 6:00 PM (auto)” marks (attendance + timesheet only). Entries are coloured blocks by project (Break grey, Leave purple, default blue), showing time, description and code; overlapping entries sit side by side. Gaps are striped amber blocks “Not logged 9:00–9:30 AM · click to fill”. Hours-only entries sit under the grid as chips (“No set time: 1h 30m · Report”).
+- Clicking: a block opens it in the right panel to edit; a gap or empty time (snapped to 15 minutes) starts a new entry with those times filled in (empty time = a 1-hour slot). Leave blocks can’t be edited.
+- Right panel (sticky): “New entry” with the date, the entry form (same fields and rules as before), and a tip line; “Edit entry” with Save / Cancel and “Delete entry”; a Break shows its read-only times and a description field; a non-editable day shows “Read-only.”.
+- ESS Overview timesheet card: the submit bar shows “Submit day / week / month” and opens the same submit popup.
 
 **Entries (follow Payroll settings → Timesheet for the entry’s week)**
 
@@ -43,22 +57,20 @@ Where the employee logs what they worked on each day, sees what is still missing
 
 - Day target: timesheet only = shift (or fixed hours); attendance + timesheet = check-in to check-out (a missing check-out uses the shift until fixed; half-day leave adds half a shift). Lunch “Not included”: the break minutes (or the recorded breaks) are taken off and break rows don’t count as logged. Leave and weekday holidays fill their hours automatically.
 - Logged = time covered by timed entries (overlaps once) + hours-only entries (+ break rows when lunch is included).
-- Each day line shows “Logged X of Y” and, with start and end times and attendance on, an amber chip for uncovered time: “Not logged: 9:00–9:30 AM (30m) +1”.
-- Short (per day, or across the week when HR sets “Across the week”): the week can’t be submitted. Submit opens “Log the missing time to submit” listing each day (or the week total with its short days) and the uncovered times; only “Review entries”. Days counted: past days, plus today once checked out (or in timesheet-only mode).
+- Every day rule: each working day must reach its target, and (start and end times with attendance on) have no uncovered gaps.
+- Across the week rule: the total for the days being submitted must reach the weekly target: either the daily hours × working days, or HR’s fixed weekly total (e.g. 58h) shared evenly over 5 working days (11.6h a day when checking a single day or a part week). With “Minimum each day” on, every working day must also reach that minimum (e.g. 8h), capped at the day’s own target. Without it, a short day can be made up on another day.
+- Short: can’t be submitted. The submit popup becomes “Log the missing time to submit”, listing each short day (“2h not logged”, “1h below the 8h daily minimum”), the total (“3h short in total (55h of 58h)”) and gaps; only “Review entries”. Days counted: past days, plus today once checked out (or in timesheet-only mode).
 - Over: can be submitted; the extra goes towards overtime (suggested when Overtime is on).
-- Auto-submit skips short weeks and sends the employee an in-app notice once: “Timesheet not submitted … has time that isn’t logged”.
-- The week summary card says “X not logged yet. A week can’t be submitted until its hours are logged.”
+- Auto-submit skips short periods and sends the employee an in-app notice once: “Timesheet not submitted … has time that isn’t logged”.
 
-**Saving, statuses, screen, download and upload (unchanged)**
+**Submitting, statuses, saving, download and upload**
 
 - Every change saves immediately; changed dates are tracked (dirty set) and shown as "Saved" until submitted.
-- Submit (view bar) sends every period overlapping the current Day/Week/Month view that is Draft or Update requested. If only edits of already-sent periods are included: "Only your changes will be resubmitted" + the changed dates. Day view notes that the whole filing period goes.
-- Auto-submit at the HR-set day and time sends Draft periods with entries (and their attendance). Anything already sent is left alone.
-- Editing a period after it was sent (even approved) moves it back to Draft with a baseline; reviewers see "What changed".
-- Period statuses: draft → submitted (with Level 1) → with_payroll (with Level 2) → approved; rejected = Update requested.
-- Calendar 65% / Notices 35% (same height, scrolls inside). Legend: Saved · Submitted · Update requested · Leave · Public holiday · Selected (red outline on the days in view).
-- Notices: the focused week’s status, "Needs your action" across all weeks with Go to day, Unlogged hours, History. No Submit in Notices.
-- Single bar per day (no second meter). The axis stretches past midnight on overnight days.
+- Submit sends the current period (the day, week or month of the selected day, per HR’s frequency). The popup: “Submit the week of 14–20 Dec?”, “5 days · 45h logged.”, who it goes to (or “Approval is off …”), button “Submit for approval” or “Submit”. Already submitted: “… is already submitted. Editing an entry in it means submitting it again.” Nothing due yet: “Days are submitted once they’ve happened and you’ve checked out.”
+- Auto-submit at the HR-set time sends fully logged periods that aren’t submitted yet (and their attendance). Anything already sent is left alone.
+- Editing a period after it was sent (even approved) moves it back to Draft with a baseline; resubmitting it is a change and goes through the same approvers when “Approval for changes after submission” is on (otherwise it’s saved and kept in the history). Reviewers see “What changed”.
+- Statuses: draft → submitted (with Level 1) → with_endorser (optional) → with_payroll (with Level 2) → approved; rejected = Update requested. With approval off, submitting goes straight to approved.
+- Storage: weeks stay the storage and approval unit. Daily and monthly submissions set w.upTo (the last day sent); days after upTo stay editable without changing the week’s status. A month spanning several weeks submits each week up to the month’s last due day.
 - Download timesheet: date range presets + custom, downloads .xlsx (template columns + Status), Copy rows as a fallback.
 - Upload timesheet: .xlsx/.xls/.csv; Download template inside the popup; matches columns by name (synonyms), validates each row (date, times, hours, location, project, description, overlaps), imports only the ready rows as Saved. A downloaded file must upload back cleanly.
 
@@ -72,7 +84,7 @@ Where the employee logs what they worked on each day, sees what is still missing
 
 ### Payroll settings → Timesheet
 
-Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, approval and approvers.
+Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, submission frequency and auto-submit, approval and approvers.
 
 **Timesheet on / off**
 
@@ -85,10 +97,12 @@ Every timesheet setting: on/off, how time is logged, hours to log, project codes
 
 **Hours to log (applies from next week)**
 
-- Check the hours: Every day (default) / Across the week (a short day can be made up on another day that week).
-- Hours each day: with attendance on, always check-in to check-out (info). Timesheet only: Each employee’s shift (default, from the payroll cycle settings) / A fixed number (hours a day).
-- Lunch break: Included in the shift (default, the usual in India: the break is logged as a Break entry and counts) / Not included (break minutes, default 60, taken off the hours to log; recorded breaks are taken off instead when there are any).
-- Example line, e.g. “Checked in 9:00 AM, out 6:00 PM → 9h to log a day. Short: can’t submit. Over: goes towards overtime.”
+- Laid out as numbered steps; step 2 changes with step 1. A blue “In short:” line at the bottom says the rule in plain words, e.g. “Each week needs 58h in total. Every working day needs at least 8h. Short: can’t submit. Over: goes towards overtime.”
+- 1. How are hours checked? Every day (default: “Each working day is checked on its own.”) / Across the week (“The week’s total is checked. Days can be longer or shorter.”).
+- Every day → 2. Hours each day: with attendance on, info “a day’s hours are the time from check-in to check-out”. Timesheet only: “Hours each day come from” Each employee’s shift (default, from the payroll cycle settings) / A fixed number (Hours a day, e.g. 9).
+- Across the week → 2. Weekly total: Hours a day × working days (then the same shift / fixed choice, e.g. 9h × 5 = 45h) / A fixed total (Hours a week, e.g. 58, “shared over the working days”). 3. Minimum each day: switch + “At least 8 hours every working day”; off = “any day can be short, as long as the week adds up”.
+- Lunch break (step 3 or 4): Included in the hours (default: logged as a Break entry and counts) / Not included (break minutes, default 60, taken off the hours to log; recorded breaks are taken off instead when there are any).
+- Settings keys: tsRule (day | week), tsHrsFrom (shift | fixed), tsFixedMin, tsWeekMode (perday | total), tsWeekMin (minutes, e.g. 3480), tsDayMinOn, tsDayMinMin (default 480), lunchIncl, breakMin.
 - Changing any of these shows “Timesheet rule changes apply from Monday {date} (next week). This week keeps the rules it had.” Stored as tsHist [{ to: Sunday, rules }].
 
 **Project codes (apply straight away)**
@@ -99,9 +113,19 @@ Every timesheet setting: on/off, how time is logged, hours to log, project codes
 
 - Switch “Employees record their breaks” (default on). The text explains what happens in the current mode: buttons on the attendance card; added to the timesheet automatically in attendance + timesheet; logged as a BREAK entry in timesheet only; off = no buttons.
 
-**Approval and approvers (unchanged)**
+**Submission (applies straight away)**
 
-- Timesheet approval switch with submit day / time and “Run auto-submit now (demo)”. Approvals (Level 1 / Level 2), Extra approval for long weeks, Also email these people. Settings change log at the bottom (new settings have readable names and values).
+- Submit timesheets: Daily / Weekly (default) / Monthly, with a line: “Each working day is submitted on its own, once it’s fully logged.” / “One submission a week, covering Monday to Sunday.” / “One submission a month, covering every working day in it.”
+- Auto-submit switch. On: weekly = “Every {day}” + time; daily = every working day at a time; monthly = the last day of the month at a time. Note: “Auto-submit sends every {day/week/month} that’s fully logged and not yet submitted. A {period} with time missing isn’t sent; the employee gets a notice to finish it.” Off: “Employees submit with the Submit button.”
+- “Run auto-submit now (demo)” is prototype-only.
+- Settings keys: tsFreq (daily | weekly | monthly), tsAuto, submitDay, submitTime.
+
+**Approval**
+
+- Two switches: “Approval when submitted” (each submitted day/week/month goes to the approvers before it counts for payroll; off = approved straight away) and “Approval for changes after submission” (a change to a submitted timesheet goes to the same approvers again; off = the change is saved and kept in the history, no approval).
+- A chip shows the level: Full approval (both) · Partial · submissions only / Partial · changes only · No approval (neither).
+- One approval flow: “Who approves timesheets” below is the generic Approvals block (Level 1 / Level 2, Extra approval for long weeks, Also email these people). Submissions and changes both use it; there is no separate approver set for changes. Greyed out with an “Off” chip only when both switches are off.
+- Settings keys: tsApprSubmit, tsApprChange (fall back to the old single tsApproval when unset). Settings change log at the bottom (new settings have readable names and values).
 
 ### Payroll settings → Timesheet → Project codes
 
@@ -148,31 +172,34 @@ Admin view of timesheet.
 
 **Timesheet rules**
 
-- Hours shown use the same counting as ESS (time covered once, lunch per the setting). Approvers only ever see complete weeks, because short weeks can’t be submitted. Entries show project and sub codes.
+- Hours shown use the same counting as ESS (time covered once, lunch per the setting). Approvers only ever see complete periods, because short ones can’t be submitted. Entries show project and sub codes.
+- Submissions and changes after submission arrive in the same Requests list and approval inbox (one flow); a change shows “What changed”. With daily or monthly frequency the item covers the days sent so far.
 
 ## 5. Timesheet engine (backend rules)
 
-- Settings per company, dated from next week: tsEntry (time | hours), tsOverlap, tsRule (day | week), tsHrsFrom (shift | fixed) + tsFixedMin, lunchIncl + breakMin. Immediate: projectsOn, projReq (required | optional), subOn, breaksOn, projects, nonProj. tsRules(date) returns the rules for that date’s week.
+- Settings per company, dated from next week: tsEntry (time | hours), tsOverlap, tsRule (day | week), tsHrsFrom (shift | fixed) + tsFixedMin, tsWeekMode (perday | total) + tsWeekMin, tsDayMinOn + tsDayMinMin, lunchIncl + breakMin. Immediate: projectsOn, projReq (required | optional), subOn, breaksOn, projects, nonProj, tsFreq (daily | weekly | monthly), tsAuto + submitDay + submitTime, tsApprSubmit, tsApprChange. tsRules(date) returns the rules for that date’s week.
 - Day target (expectedFor): timesheet only = shift or fixed hours; attendance + timesheet = check-in to check-out (missing check-out → shift; half-day leave + half shift); lunch not included → minus recorded breaks or breakMin. Weekly offs 0. Leave / weekday holidays = the shift, filled by the system rows.
 - Logged (tsLoggedMins): union of timed entries (overlaps count once) + hours-only entries; break rows only when lunch is included.
 - Gaps (tsGaps): attendance + timesheet with start and end times only: parts of check-in → check-out no entry covers.
-- Short (tsShort): per day or across the week; days due = past days + today once checked out (or timesheet only). Short weeks can’t be submitted (all submit buttons, auto-submit skips and notifies once). Over is allowed and goes to overtime.
+- Short (shortFor(days) / tsShort(week)): day rule = each due day below target or with gaps. Week rule = total of the days below the weekly target (sum of day targets for perday; tsWeekMin ÷ 5 × working days in the set for total) plus, with tsDayMinOn, each working day below min(tsDayMinMin, day target). Days due = past days + today once checked out (or timesheet only). Short can’t be submitted (all submit buttons; auto-submit skips and notifies once). Over is allowed and goes to overtime.
+- Submission periods (periodDays): daily = the day; weekly = Mon–Sun; monthly = the calendar month; only days due and employed. submitPeriod submits each week touched, setting w.upTo for daily / monthly.
+- Approval (submitWeek): a resubmission of a week with a baseline is a change. Needs approval = tsApprChange for changes, tsApprSubmit for new submissions; otherwise straight to approved. Both use the single timesheet approval route (Level 1 → optional endorser → Level 2), with no separate route for changes.
 - Overtime in timesheet-only mode = logged (without leave, and without BREAK entries when lunch isn’t included) − day target. With attendance, overtime still comes from attendance.
 - Breaks: one switch for both modules. Attendance breaks become read-only timesheet rows. Attendance hours worked never subtract breaks.
 
 ## 6. Data model
 
 - Entry: { id, empId, date, start|null, end|null, startNext, endNext, mins, desc, project|null, sub|null, loc, client|null }. Hours-only entries have start/end null.
-- Week: { status: draft | submitted | with_endorser | with_payroll | approved | rejected, entries by date, approved snapshot, baseline, history, dirty dates, shortNoted }.
-- Settings: tsEntry, tsOverlap, tsRule, tsHrsFrom, tsFixedMin, lunchIncl, breakMin (dated: tsHist [{ to: Sunday, rules }]); projectsOn, projReq, subOn, breaksOn (immediate).
+- Week (storage and approval unit, whatever the frequency): { status: draft | submitted | with_endorser | with_payroll | approved | rejected, entries by date, approved snapshot, baseline (set when edited after sending; a resubmission with a baseline is a change), upTo (last day sent, daily / monthly frequency), route (always timesheet), history, dirty dates, shortNoted }.
+- Settings, dated (tsHist [{ to: Sunday, rules }]): tsEntry, tsOverlap, tsRule (day | week), tsHrsFrom (shift | fixed), tsFixedMin, tsWeekMode (perday | total), tsWeekMin, tsDayMinOn, tsDayMinMin, lunchIncl, breakMin. Immediate: projectsOn, projReq, subOn, breaksOn, tsFreq (daily | weekly | monthly), tsAuto, submitDay, submitTime, tsApprSubmit, tsApprChange (fallback: old tsApproval).
 - Projects: [{ code (unique, also vs non-project codes), name, archived, subs: [{ code (unique within the project), name }] }]. Non-project codes: [{ code, name }] (BREAK, ADMIN, TRAINING by default).
 - Break rows are not stored as entries: they come from the attendance record’s breaks (description saved on the break).
 
 ## 7. Endpoints (suggested)
 
 - GET /timesheet/week?emp=&ws= (entries + system rows + target, logged, gaps, short) · POST/PUT/DELETE /timesheet/entries (validate against the week’s rules: mode, overlap, project/sub, location).
-- POST /timesheet/weeks/:ws/submit → 422 with the short list when short. Auto-submit job skips short weeks and notifies once.
-- GET/PUT /settings/timesheet (dated keys snapshot to tsHist) · GET/POST/PUT /settings/projects (+ /:code/subs, archive) · GET/PUT /settings/non-project-codes · PUT /settings/breaks.
+- POST /timesheet/submit { emp, date } → submits the period containing date per tsFreq (day / week / month); 422 with the short list when short; response says whether it went for approval or was approved straight away. Auto-submit job runs at submitDay / submitTime (weekly), every working day (daily) or the last day of the month (monthly), skips short periods and notifies once.
+- GET/PUT /settings/timesheet (dated keys snapshot to tsHist; approvals for submissions and changes use the one timesheet approval set-up) · GET/POST/PUT /settings/projects (+ /:code/subs, archive) · GET/PUT /settings/non-project-codes · PUT /settings/breaks.
 - GET /timesheet/export?from=&to= · POST /timesheet/upload (validate → review → commit) with the Sub code column.
 
 ## 8. Tests to write
@@ -182,6 +209,10 @@ Admin view of timesheet.
 - Targets: timesheet only shift vs fixed; lunch included vs not included (with and without recorded breaks); attendance + timesheet check-in to check-out; missing check-out; half-day leave; weekly off worked.
 - Gaps: first task late, last task early, gap mid-day; none when hours-only.
 - Short/over: daily vs weekly rule; short blocks every submit path and auto-submit; over allowed and feeds overtime.
+- Week rule: per-day × working days (9h × 5 = 45h); fixed total 58h (57h blocked, 58h passes); minimum each day 8h (60h week with a 7h day blocked); a part week or single day gets 58 ÷ 5 per working day.
+- Frequency: daily submits one day (w.upTo set), later days stay editable; monthly submits every week in the month up to the last due day; weekly unchanged. Auto-submit for each.
+- Approval switches: submit on / change off → changes go straight to approved with history; both off → submissions approved straight away; both on → changes go through the same Level 1 / Level 2 as submissions.
+- Workspace: clicking a gap or empty time pre-fills the entry times (15-minute snap); clicking a block edits it; overlapping blocks side by side.
 - Projects: unique codes, sub codes repeat across projects, archived hidden for new entries, required vs optional, sub code required when the project has sub codes.
 - Dated settings: a change this week applies from Monday; this week keeps the old rules.
 
