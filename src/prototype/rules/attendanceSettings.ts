@@ -279,6 +279,10 @@ export const SETTING_LABEL: Record<string, string> = {
     tsRule: 'Check the hours',
     tsHrsFrom: 'Hours each day come from',
     tsFixedMin: 'Fixed hours a day',
+    tsWeekMode: 'Weekly total',
+    tsWeekMin: 'Hours a week',
+    tsDayMinOn: 'Minimum each day',
+    tsDayMinMin: 'Minimum hours each day',
     lunchIncl: 'Lunch break',
     projectsOn: 'Project codes',
     projReq: 'Project code on every entry',
@@ -286,10 +290,13 @@ export const SETTING_LABEL: Record<string, string> = {
     breaksOn: 'Employees record their breaks',
     projects: 'Projects',
     nonProj: 'Non-project codes',
-    'timesheetApproval.enabled': 'Timesheet approval',
+    // PROTOTYPE-SETUP (Timesheet update): the two approval switches (timesheetApproval.enabled is derived from them).
+    tsApprSubmit: 'Timesheet approval when submitted',
+    tsApprChange: 'Timesheet approval for changes',
+    tsAuto: 'Timesheet auto-submit',
     'timesheetApproval.submissionWeekday': 'Timesheet submit day',
     'timesheetApproval.submissionTime': 'Timesheet auto-submit time',
-    'timesheetFiling.frequency': 'Timesheet filing',
+    'timesheetFiling.frequency': 'Timesheet submission',
     overtimeMinimumMinutes: 'Suggest overtime from (min extra)',
 };
 (['attendance', 'timesheet', 'overtime'] as ApprovalSetupType[]).forEach(t => {
@@ -324,9 +331,11 @@ const flatten = (o: unknown, prefix: string, out: Flat) => {
 /** A value as the log shows it. */
 export const logValue = (path: string, v: unknown, names: { person: (id: number) => string; leaveType: (id: string) => string }): string => {
     if (v === null || v === undefined || v === '') return '—';
-    if (path === 'lunchIncl') return v ? 'Included in the shift' : 'Not included';
+    if (path === 'lunchIncl') return v ? 'Included in the hours' : 'Not included';
     if (typeof v === 'boolean') return v ? 'On' : 'Off';
-    if (path === 'halfDayThresholdMinutes' || path === 'tsFixedMin') return `${Number(v) / 60} h`;
+    if (['halfDayThresholdMinutes', 'tsFixedMin', 'tsWeekMin', 'tsDayMinMin'].includes(path)) return `${Number(v) / 60} h`;
+    if (path === 'tsWeekMode') return v === 'total' ? 'A fixed total' : 'Hours a day × working days';
+    if (path === 'timesheetFiling.frequency') return { DAILY: 'Daily', WEEKLY: 'Weekly', MONTHLY: 'Monthly' }[String(v)] ?? String(v);
     if (path === 'tsEntry') return v === 'hours' ? 'Hours only' : 'Start and end time';
     if (path === 'tsRule') return v === 'week' ? 'Across the week' : 'Every day';
     if (path === 'tsHrsFrom') return v === 'fixed' ? 'A fixed number' : 'Each employee’s shift';

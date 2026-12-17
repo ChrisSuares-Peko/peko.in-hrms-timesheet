@@ -31,6 +31,10 @@ export const tsRulesFrom = (
     tsRule: v?.tsRule === 'day' || v?.tsRule === 'week' ? v.tsRule : base.tsRule,
     tsHrsFrom: v?.tsHrsFrom === 'shift' || v?.tsHrsFrom === 'fixed' ? v.tsHrsFrom : base.tsHrsFrom,
     tsFixedMin: num(v?.tsFixedMin, 30, 24 * 60, base.tsFixedMin),
+    tsWeekMode: v?.tsWeekMode === 'perday' || v?.tsWeekMode === 'total' ? v.tsWeekMode : base.tsWeekMode,
+    tsWeekMin: num(v?.tsWeekMin, 60, 7 * 24 * 60, base.tsWeekMin),
+    tsDayMinOn: typeof v?.tsDayMinOn === 'boolean' ? v.tsDayMinOn : base.tsDayMinOn,
+    tsDayMinMin: num(v?.tsDayMinMin, 30, 24 * 60, base.tsDayMinMin),
     lunchIncl: typeof v?.lunchIncl === 'boolean' ? v.lunchIncl : base.lunchIncl,
     breakMinutes: num(v?.breakMinutes, 0, 180, base.breakMinutes),
 });
@@ -135,6 +139,43 @@ type StoredTs = Partial<AtsSettings> & {
 };
 
 /**
+ * PROTOTYPE-SETUP (Timesheet update): "Approval when submitted", "Approval for changes after submission" and
+ * "Auto-submit", each falling back to the old single Timesheet approval switch (auto-submit only ran with it on).
+ */
+export const approvalSwitchesOf = (s: Partial<Pick<AtsSettings, 'tsApprSubmit' | 'tsApprChange' | 'tsAuto' | 'timesheetApproval'>>) => {
+    const old = s.timesheetApproval?.enabled !== false;
+    return {
+        tsApprSubmit: typeof s.tsApprSubmit === 'boolean' ? s.tsApprSubmit : old,
+        tsApprChange: typeof s.tsApprChange === 'boolean' ? s.tsApprChange : old,
+        tsAuto: typeof s.tsAuto === 'boolean' ? s.tsAuto : old,
+    };
+};
+
+/** Full approval (both switches) · Partial (one of them) · No approval. */
+export type ApprovalLevel = 'full' | 'submit' | 'change' | 'none';
+
+export const approvalLevel = (s: Pick<AtsSettings, 'tsApprSubmit' | 'tsApprChange'>): ApprovalLevel => {
+    if (s.tsApprSubmit && s.tsApprChange) return 'full';
+    if (s.tsApprSubmit) return 'submit';
+    return s.tsApprChange ? 'change' : 'none';
+};
+
+export const APPROVAL_LEVEL_TEXT: Record<ApprovalLevel, string> = {
+    full: 'Full approval',
+    submit: 'Partial · submissions only',
+    change: 'Partial · changes only',
+    none: 'No approval',
+};
+
+/**
+ * Whether a submission goes to the approvers: a resubmission of a timesheet edited after it was sent is a change
+ * (`tsApprChange`), anything else a new submission (`tsApprSubmit`). Otherwise it's approved straight away. Both use
+ * the one timesheet approval route.
+ */
+export const needsApproval = (s: Pick<AtsSettings, 'tsApprSubmit' | 'tsApprChange'>, change: boolean) =>
+    change ? s.tsApprChange : s.tsApprSubmit;
+
+/**
  * The timesheet settings from any stored shape. Older settings had the entry fields (start / end / duration and
  * project code) and a flat list of suggested project codes: start + end → start and end times, else hours only;
  * the project-code field → project codes on (required); the codes → projects (with readable names).
@@ -151,6 +192,9 @@ export const timesheetSettingsOf = (s: StoredTs) => {
                   .filter(h => typeof h?.to === 'string')
                   .map(h => ({ to: h.to, at: h.at, rules: tsRulesFrom(h.rules) }))
             : [],
+        // PROTOTYPE-SETUP (Timesheet update): the two approval switches and auto-submit replace the one "Timesheet
+        // approval" switch; a company that never saved them keeps what that switch did (on = both, and auto-submit).
+        ...approvalSwitchesOf(s),
         projectsOn: typeof s.projectsOn === 'boolean' ? s.projectsOn : f?.projectCode === true,
         projReq: s.projReq === 'optional' ? ('optional' as const) : ('required' as const),
         subOn: s.subOn === true,
@@ -188,20 +232,28 @@ const hoursText = (mins: number) => {
     return m ? `${h}h ${m}m` : `${h}h`;
 };
 
+export { hoursText };
+
 /**
- * Payroll settings → Timesheet → Hours to log, the example line: "Checked in 9:00 AM, out 6:00 PM → 9h to log a day.
- * Short: can’t submit. Over: goes towards overtime." (a 9h day; lunch not included takes the break off).
+ * PROTOTYPE-SETUP (Timesheet update): Payroll settings → Timesheet → Hours to log, the blue "In short:" line, e.g.
+ * "Each week needs 58h in total. Every working day needs at least 8h. Short: can’t submit. Over: goes towards
+ * overtime." `shift` describes the default shift ("9h for 9:00 AM – 6:00 PM").
  */
-export const tsExampleLine = (
-    r: Pick<TsRules, 'tsHrsFrom' | 'tsFixedMin' | 'lunchIncl' | 'breakMinutes' | 'tsRule'>,
-    attendanceOn: boolean
-) => {
-    let from = 'Shift 9:00 AM – 6:00 PM';
-    if (attendanceOn) from = 'Checked in 9:00 AM, out 6:00 PM';
-    else if (r.tsHrsFrom === 'fixed') from = `Fixed ${hoursText(r.tsFixedMin)} a day`;
-    const base = attendanceOn || r.tsHrsFrom === 'shift' ? 540 : r.tsFixedMin;
-    const mins = Math.max(0, base - (r.lunchIncl ? 0 : r.breakMinutes));
-    return `${from} → ${hoursText(mins)} to log a day${r.tsRule === 'week' ? ', checked across the week' : ''}. Short: can’t submit. Over: goes towards overtime.`;
+export const hoursRuleLine = (r: TsRules, attendanceOn: boolean, shift = '9h for 9:00 AM – 6:00 PM') => {
+    const fixed = !attendanceOn && r.tsHrsFrom === 'fixed';
+    let perDay = `the shift (${shift})`;
+    if (attendanceOn) perDay = 'each day’s check-in to check-out';
+    else if (fixed) perDay = hoursText(r.tsFixedMin);
+    const lunchOut = r.lunchIncl ? '' : `, minus a ${hoursText(r.breakMinutes)} lunch`;
+    let rule = `Every working day needs ${perDay}${lunchOut} logged.`;
+    if (r.tsRule === 'week') {
+        rule =
+            r.tsWeekMode === 'total'
+                ? `Each week needs ${hoursText(r.tsWeekMin)} in total.`
+                : `Each week needs ${perDay}${lunchOut} × the working days${fixed ? ` (${hoursText(Math.max(0, r.tsFixedMin - (r.lunchIncl ? 0 : r.breakMinutes)) * 5)} for a 5-day week)` : ''}.`;
+        rule += r.tsDayMinOn ? ` Every working day needs at least ${hoursText(r.tsDayMinMin)}.` : ' A short day can be made up on another day that week.';
+    }
+    return `${rule} Short: can’t submit. Over: goes towards overtime.`;
 };
 
 /** Payroll settings → Breaks: what the switch does in the company's mode. */
@@ -345,6 +397,9 @@ export const isDue = (input: { date: string; today: string; mode: AtsMode; check
 
 // ---- short / over -------------------------------------------------------------------------------------------------
 
+/** The rules a short check needs (the day's week's). */
+export type TsWeekRule = Pick<TsRules, 'tsRule' | 'tsWeekMode' | 'tsWeekMin' | 'tsDayMinOn' | 'tsDayMinMin'>;
+
 export interface TsDayCheck {
     date: string;
     target: number;
@@ -352,20 +407,37 @@ export interface TsDayCheck {
     gaps: TsGap[];
     due: boolean;
     /** The day's rules (its week's). */
-    rule: TsRules['tsRule'];
+    rules: TsWeekRule;
+    /**
+     * A weekly off or a weekday public holiday: never a working day for the weekly total or the daily minimum (a
+     * worked weekly off still adds its target in "hours a day × working days").
+     */
+    offDay?: boolean;
 }
 
+/** A working day for the week rule: not an off day, and something to log. */
+const isWorkingDay = (d: TsDayCheck) => !d.offDay && d.target > 0;
+
 /**
- * What's still short (the prototype's tsShort), over the due days. "Every day": each day with time not logged, or
- * (attendance + start and end times) gaps. "Across the week": each Monday–Sunday week whose total is short, with its
- * short days. A short period can't be submitted. Over is fine (it goes towards overtime).
+ * PROTOTYPE-SETUP (Timesheet update): the weekly target for the due days of one Monday–Sunday week (a part week, a
+ * single day or the days inside a month): the sum of their day targets ("hours a day × working days"), or HR's fixed
+ * weekly total shared evenly over 5 working days, times the working days in the set (58h → 11h 36m a day).
+ */
+export const weekTarget = (days: TsDayCheck[], r: TsWeekRule) =>
+    r.tsWeekMode === 'total' ? Math.round((days.filter(isWorkingDay).length * r.tsWeekMin) / 5) : days.reduce((t, d) => t + d.target, 0);
+
+/**
+ * What's still short (the prototype's shortFor / weekShort), over the due days. "Every day": each day with time not
+ * logged, or (attendance + start and end times) gaps. "Across the week": each Monday–Sunday week whose total is below
+ * the weekly target (weekTarget), with its short days, plus — with "Minimum each day" on — each working day below
+ * min(daily minimum, its own target) (`min`). A short period can't be submitted. Over is fine (it goes to overtime).
  */
 export const shortList = (days: TsDayCheck[]): ShortItem[] => {
     const due = days.filter(d => d.due);
     const out: ShortItem[] = [];
     const weeks = new Map<string, TsDayCheck[]>();
     due.forEach(d => {
-        if (d.rule === 'week') {
+        if (d.rules.tsRule === 'week') {
             const ws = weekStartOf(d.date);
             weeks.set(ws, [...(weeks.get(ws) ?? []), d]);
         } else if (d.target - d.logged > 0 || d.gaps.length) {
@@ -373,20 +445,88 @@ export const shortList = (days: TsDayCheck[]): ShortItem[] => {
         }
     });
     weeks.forEach((list, weekStart) => {
-        const target = list.reduce((t, d) => t + d.target, 0);
+        // The week's rules are the same for every day in it (dated rules change on Mondays).
+        const r = list[0].rules;
+        const target = weekTarget(list, r);
         const logged = list.reduce((t, d) => t + d.logged, 0);
         if (target - logged > 0) {
             const short = list.filter(d => d.target - d.logged > 0).map(d => ({ date: d.date, target: d.target, logged: d.logged, gap: d.target - d.logged }));
             out.push({ kind: 'week', weekStart, target, logged, gap: target - logged, days: short });
         }
+        if (r.tsDayMinOn)
+            list.filter(isWorkingDay).forEach(d => {
+                const need = Math.min(r.tsDayMinMin, d.target);
+                if (d.logged < need) out.push({ kind: 'day', date: d.date, target: need, logged: d.logged, gap: need - d.logged, gaps: [], min: true });
+            });
     });
-    return out.sort((a, b) => (a.kind === 'day' ? a.date : a.weekStart).localeCompare(b.kind === 'day' ? b.date : b.weekStart));
+    const key = (x: ShortItem) => (x.kind === 'day' ? x.date : x.weekStart);
+    // A week's total comes before its days.
+    return out.sort((a, b) => key(a).localeCompare(key(b)) || (a.kind === 'week' ? -1 : 0) - (b.kind === 'week' ? -1 : 0));
 };
 
-/** "1h 30m short this week (38h of 40h)" · "30m not logged" · "Gaps in the day". */
+/** "3h short in total (55h of 58h)" · "1h below the 8h daily minimum" · "30m not logged" · "Gaps in the day". */
 export const shortText = (x: ShortItem) => {
-    if (x.kind === 'week') return `${hoursText(x.gap)} short this week (${hoursText(x.logged)} of ${hoursText(x.target)})`;
+    if (x.kind === 'week') return `${hoursText(x.gap)} short in total (${hoursText(x.logged)} of ${hoursText(x.target)})`;
+    if (x.min) return `${hoursText(x.gap)} below the ${hoursText(x.target)} daily minimum`;
     return x.gap > 0 ? `${hoursText(x.gap)} not logged` : 'Gaps in the day';
+};
+
+/**
+ * The least time to log before short items can be submitted ("Log 2h more to submit"): each "every day" gap, and per
+ * week the larger of its total's gap and its days' gaps below the minimum (time logged on a short day counts for both).
+ */
+export const missingMinutes = (items: ShortItem[]) => {
+    const weekGap = new Map<string, number>();
+    const mins = new Map<string, number>();
+    let total = 0;
+    items.forEach(x => {
+        if (x.kind === 'week') weekGap.set(x.weekStart, x.gap);
+        else if (x.min) mins.set(weekStartOf(x.date), (mins.get(weekStartOf(x.date)) ?? 0) + x.gap);
+        else total += x.gap;
+    });
+    new Set([...weekGap.keys(), ...mins.keys()]).forEach(ws => {
+        total += Math.max(weekGap.get(ws) ?? 0, mins.get(ws) ?? 0);
+    });
+    return total;
+};
+
+export type DayTone = 'muted' | 'amber' | 'green' | 'blue' | 'red';
+
+/**
+ * PROTOTYPE-SETUP (Timesheet update): the tag on a workspace day card (the prototype's tsDayTag): "Annual leave",
+ * "Holiday" / "Weekly off", "Upcoming" / "Planned", "Check-out missing", "Today", then by the rule — every day:
+ * "2h to log", "Gaps to fill", "Done" / "Today · done"; across the week: "1h below minimum", "Logged",
+ * "Nothing logged".
+ */
+export const dayTag = (d: {
+    date: string;
+    today: string;
+    target: number;
+    logged: number;
+    gaps: number;
+    rules: TsWeekRule;
+    /** Full-day leave ("Annual leave"). */
+    leaveLabel?: string;
+    offDay?: 'holiday' | 'weekly-off';
+    /** Attendance + timesheet: an earlier day never checked out. */
+    missingCheckOut?: boolean;
+    /** Attendance + timesheet: today, not checked out yet. */
+    atWork?: boolean;
+}): { text: string; tone: DayTone } => {
+    if (d.leaveLabel) return { text: d.leaveLabel, tone: 'muted' };
+    if (d.offDay && !d.logged) return { text: d.offDay === 'holiday' ? 'Holiday' : 'Weekly off', tone: 'muted' };
+    if (d.date > d.today) return { text: d.logged ? 'Planned' : 'Upcoming', tone: 'muted' };
+    if (d.missingCheckOut) return { text: 'Check-out missing', tone: 'red' };
+    if (d.atWork) return { text: 'Today', tone: 'blue' };
+    if (d.rules.tsRule === 'week') {
+        const need = d.rules.tsDayMinOn ? Math.min(d.rules.tsDayMinMin, d.target) : 0;
+        if (d.logged < need) return { text: `${hoursText(need - d.logged)} below minimum`, tone: 'amber' };
+        if (d.logged) return { text: 'Logged', tone: 'green' };
+        return { text: d.target ? 'Nothing logged' : '', tone: 'muted' };
+    }
+    if (d.target - d.logged > 0) return { text: `${hoursText(d.target - d.logged)} to log`, tone: 'amber' };
+    if (d.gaps) return { text: 'Gaps to fill', tone: 'amber' };
+    return { text: d.date === d.today ? 'Today · done' : 'Done', tone: 'green' };
 };
 
 /** The short total ("X not logged yet"). */

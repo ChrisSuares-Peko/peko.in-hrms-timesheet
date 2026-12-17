@@ -42,7 +42,6 @@ import type {
 import {
     RuleError,
     WEEKDAYS,
-    addDays,
     addMonths,
     awaiting,
     decide,
@@ -86,7 +85,7 @@ import {
 } from '@src/prototype/rules/attendanceSettings';
 import { MATERNITY_CHILD_LABEL, daysText, eventDateLabel, eventInfoText, isMaternity, sandwichOf, shortDate, typeLabel } from '@src/prototype/rules/leave';
 import { type ShortItem, activeProjectCodes, filingFieldsOf, sameTsRules, snapshotTsRules, tsRulesFrom, tsRulesOf } from '@src/prototype/rules/timesheetEngine';
-import { isAutoSubmitDue, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
+import { autoSubmitOn, isAutoSubmitDue, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
 
 import { notifyDispute } from './atsDisputes';
 import { attendanceMonthOf, autoSubmitNote, submitWeekRecord, timesheetMonthOf } from './atsEss';
@@ -1145,11 +1144,13 @@ export const runSubmissionDay = (mode: DataMode): SubmissionRunResult => {
     const settings = getSettings(mode);
     const result: SubmissionRunResult = { submissionWeekday: settings.timesheetApproval.submissionWeekday, submitted: [] };
     // PROTOTYPE-SETUP (Overview v4, Slice 5): no timesheets ('attendance' or 'none') → nothing to submit or block on.
-    if (!settings.timesheetApproval.enabled || !hasTimesheets(settings.mode)) return result;
+    // PROTOTYPE-SETUP (Timesheet update): only with the Auto-submit switch on (approval on or off).
+    if (!autoSubmitOn(settings) || !hasTimesheets(settings.mode)) return result;
     const t = today();
     const { frequency } = settings.timesheetFiling;
-    // Daily filing sends the days already over; weekly and monthly the period running today too (as before).
-    const latest = frequency === 'DAILY' ? addDays(t, -1) : t;
+    // Weekly and monthly send the period running today too (as before); daily sends each day once it's due (today
+    // too, once checked out or in timesheet-only mode).
+    const latest = t;
     employeesFor(mode).forEach(e => {
         const stored = storedPeriodsOf(mode, e);
         const current = latest >= e.dateOfJoin ? weekOf(mode, e, latest) : null;
@@ -1159,6 +1160,8 @@ export const runSubmissionDay = (mode: DataMode): SubmissionRunResult => {
             .forEach(w => {
                 // PROTOTYPE-SETUP (Timesheet module): a short period stays a draft; the employee is told once.
                 const view = weekView(mode, e, w.weekStart);
+                // PROTOTYPE-SETUP (Timesheet update): a day that isn't due yet (today, still checked in) waits.
+                if (frequency === 'DAILY' && !view.days.some(d => d.due)) return;
                 if (view.short.length) {
                     result.skipped = [...(result.skipped ?? []), { employeeId: e.id, name: e.fullName, weekStart: w.weekStart, periodEnd: periodEndOf(w) }];
                     if (!w.shortNoted) {
@@ -1292,6 +1295,20 @@ const filingFrom = (b: Partial<TimesheetFilingSettings> | undefined, cur: Timesh
     };
 };
 
+/**
+ * PROTOTYPE-SETUP (Timesheet update): the two approval switches and auto-submit. An older caller that sends only the
+ * single Timesheet approval switch sets both approval switches (and auto-submit, which used to run only with it on).
+ */
+const approvalSwitchesFrom = (b: Partial<AtsSettings>, cur: AtsSettings) => {
+    const old = b.tsApprSubmit === undefined && b.tsApprChange === undefined && typeof b.timesheetApproval?.enabled === 'boolean' ? b.timesheetApproval.enabled : undefined;
+    const pickBool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+    return {
+        tsApprSubmit: pickBool(old ?? b.tsApprSubmit, cur.tsApprSubmit),
+        tsApprChange: pickBool(old ?? b.tsApprChange, cur.tsApprChange),
+        tsAuto: pickBool(b.tsAuto ?? (old !== undefined && b.tsAuto === undefined && old !== cur.timesheetApproval.enabled ? old : undefined), cur.tsAuto),
+    };
+};
+
 /** PROTOTYPE-SETUP (Timesheet module): a body from an older caller — the entry fields, none of the new settings. */
 const legacyFields = (b: Partial<AtsSettings>) => Boolean(b.timesheetFiling?.fields) && b.tsEntry === undefined && b.projectsOn === undefined;
 
@@ -1310,9 +1327,14 @@ const timesheetFrom = (b: Partial<AtsSettings>, cur: AtsSettings) => {
         tsRule: rules.tsRule,
         tsHrsFrom: rules.tsHrsFrom,
         tsFixedMin: rules.tsFixedMin,
+        tsWeekMode: rules.tsWeekMode,
+        tsWeekMin: rules.tsWeekMin,
+        tsDayMinOn: rules.tsDayMinOn,
+        tsDayMinMin: rules.tsDayMinMin,
         lunchIncl: rules.lunchIncl,
         breakMinutes: rules.breakMinutes,
         tsHist: cur.tsHist,
+        ...approvalSwitchesFrom(b, cur),
         projectsOn: typeof (legacy.projectsOn ?? b.projectsOn) === 'boolean' ? Boolean(legacy.projectsOn ?? b.projectsOn) : cur.projectsOn,
         projReq: b.projReq === 'required' || b.projReq === 'optional' ? b.projReq : cur.projReq,
         subOn: typeof b.subOn === 'boolean' ? b.subOn : cur.subOn,
@@ -1376,7 +1398,7 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
         overtimeMinimumMinutes: int(b.overtimeMinimumMinutes, 0, 600, cur.overtimeMinimumMinutes),
         weeklyOff: Array.isArray(b.weeklyOff) ? b.weeklyOff.filter(d => WEEKDAYS.includes(d)) : cur.weeklyOff,
         timesheetApproval: {
-            enabled: typeof b.timesheetApproval?.enabled === 'boolean' ? b.timesheetApproval.enabled : cur.timesheetApproval.enabled,
+            enabled: cur.timesheetApproval.enabled,
             submissionWeekday: weekday(b.timesheetApproval?.submissionWeekday, cur.timesheetApproval.submissionWeekday),
             submissionTime: HHMM.test(b.timesheetApproval?.submissionTime ?? '') ? b.timesheetApproval!.submissionTime : cur.timesheetApproval.submissionTime,
         },
@@ -1408,6 +1430,8 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
     // An older caller that sends only the entry fields sets them straight away (as before).
     if (!legacyFields(b) && !sameTsRules(tsRulesOf(cur), tsRulesOf(next))) next.tsHist = snapshotTsRules(cur.tsHist, tsRulesOf(cur), t);
     next.timesheetFiling = { ...next.timesheetFiling, fields: filingFieldsOf(next), projectCodes: activeProjectCodes(next.projects) };
+    // PROTOTYPE-SETUP (Timesheet update): "approval on" = either approval switch.
+    next.timesheetApproval = { ...next.timesheetApproval, enabled: next.tsApprSubmit || next.tsApprChange };
     atsSettings.set(mode, next);
     logSettingsChange(mode, cur, next, 'Admin / HR');
     // PROTOTYPE-SETUP (Timesheet filing): drafts move to the new periods; submitted ones keep their dates.

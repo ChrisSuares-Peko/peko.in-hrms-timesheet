@@ -87,7 +87,7 @@ import {
 } from '@src/prototype/rules/attendanceEngine';
 import { attTrackedOn, attendanceWasOn } from '@src/prototype/rules/attendanceSettings';
 import { countsAgainstLimit } from '@src/prototype/rules/reimbursements';
-import { type ShortItem, filingFieldsOf, shortText, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
+import { type ShortItem, filingFieldsOf, needsApproval, shortText, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
 import {
     EDITED_AFTER_TEXT,
     SubmissionAcknowledgement,
@@ -982,13 +982,25 @@ export const submitWeekRecord = (
     // PROTOTYPE-SETUP (Settings, Slice 1): who it goes to at each level is fixed now (level 1 per settings; no level 1
     // → straight to level 2, or approved when there's none either).
     const route = timesheetRouteFor(mode, e);
+    // PROTOTYPE-SETUP (Timesheet update): a resubmission of a period edited after it was sent is a change; it needs
+    // approval with "Approval for changes after submission" on, anything else with "Approval when submitted" on. Both
+    // use this one route. Otherwise it's approved straight away (and the history says why).
+    const change = Boolean(week.editedAfter || week.baselineEntries);
+    const need = needsApproval(settings, change);
     let status: TimesheetWeek['status'] = 'APPROVED';
-    if (route.l1) status = 'SUBMITTED';
-    else if (route.l2) status = 'WITH_PAYROLL';
+    if (need && route.l1) status = 'SUBMITTED';
+    else if (need && route.l2) status = 'WITH_PAYROLL';
     let again = week.editedAfter ? 'Submitted again after edits' : 'Submitted';
     if (week.status === 'SENT_BACK') again = 'Resubmitted after changes';
-    const skipped = route.l1 ? '' : ' No reporting manager, so it skipped level 1.';
+    let skipped = route.l1 ? '' : ' No reporting manager, so it skipped level 1.';
+    if (!need) skipped = change ? ' Changes don’t need approval.' : ' No approval needed.';
+    let approvedWhy = 'Auto-approved — no reporting manager.';
+    if (!need) approvedWhy = change ? 'Changes after submission don’t need approval. Kept in the history.' : 'Approval is off: approved when submitted.';
     const t = settings.timesheetApproval;
+    const f = settings.timesheetFiling.frequency;
+    let autoWhen = weekdayName(t.submissionWeekday);
+    if (f === 'DAILY') autoWhen = 'for the day';
+    else if (f === 'MONTHLY') autoWhen = 'for the month';
     const submitted: TimesheetWeek = {
         ...week,
         status,
@@ -1001,7 +1013,7 @@ export const submitWeekRecord = (
         // PROTOTYPE-SETUP (Timesheet v6, Slice 1): submitted — nothing is "Saved" any more.
         dirtyDates: [],
         ...(status === 'APPROVED'
-            ? { approvedEntries: week.entries, baselineEntries: null, editedAfter: undefined, decision: { by: SYSTEM_ACTOR, at, comment: 'Auto-approved — no reporting manager.' } }
+            ? { approvedEntries: week.entries, baselineEntries: null, editedAfter: undefined, decision: { by: SYSTEM_ACTOR, at, comment: approvedWhy } }
             : { decision: undefined, sentBackBy: undefined }),
         history: [
             ...week.history,
@@ -1010,7 +1022,7 @@ export const submitWeekRecord = (
                       at,
                       actor: SYSTEM_ACTOR,
                       action: 'AUTO_SUBMITTED',
-                      detail: `Auto-submitted ${weekdayName(t.submissionWeekday)} at ${displayTime(t.submissionTime)}${note ? ` · not reviewed: ${note}` : ''}.${skipped}`,
+                      detail: `Auto-submitted ${autoWhen} at ${displayTime(t.submissionTime)}${note ? ` · not reviewed: ${note}` : ''}.${skipped}`,
                   }
                 : event(e, 'SUBMITTED', `${again}${note ? ` with ${note}` : ''}.${skipped}`),
         ],
@@ -1034,12 +1046,10 @@ const weekdayName = (w: string) => w.charAt(0) + w.slice(1).toLowerCase();
  */
 export const submitWeek = (mode: DataMode, e: MockEmployee, periodStart: string, body?: { acknowledged?: SubmissionAcknowledgement }) => {
     assertTimesheets(mode);
-    const settings = getSettings(mode);
     const view = weekView(mode, e, periodStart);
     const { week } = view;
-    if (!settings.timesheetApproval.enabled) throw new RuleError('Timesheet approval is off — your hours are recorded as you log them.');
     if (week.weekStart > today()) throw new RuleError("You can't submit a period that hasn't started.");
-    if (!canSubmitPeriod({ approvalEnabled: true, status: week.status, allDaysLocked: view.days.every(d => d.locked), start: week.weekStart, today: today() })) {
+    if (!canSubmitPeriod({ status: week.status, allDaysLocked: view.days.every(d => d.locked), start: week.weekStart, today: today() })) {
         const why: Record<string, string> = {
             SUBMITTED: `This timesheet is already with ${view.employee.managerName ?? 'your manager'}.`,
             WITH_PAYROLL: 'This timesheet is already with Payroll.',
@@ -1078,7 +1088,7 @@ export const timesheetNoticesOf = (mode: DataMode, e: MockEmployee): TimesheetNo
     const manager = managerRef(e)?.name ?? 'HR';
     const from = addDays(t, -NOTICE_LOOKBACK_DAYS) > e.dateOfJoin ? addDays(t, -NOTICE_LOOKBACK_DAYS) : e.dateOfJoin;
     const weeks =
-        settings.timesheetApproval.enabled && hasTimesheets(settings.mode) && from <= t
+        hasTimesheets(settings.mode) && from <= t
             ? periodsBetween(mode, e, from, t).flatMap((w): TimesheetNotices['weeks'] => {
                   const periodEnd = periodEndOf(w);
                   // PROTOTYPE-SETUP (Timesheet v6, Slice 3): "Go to day" — the first changed date, else the first working day.

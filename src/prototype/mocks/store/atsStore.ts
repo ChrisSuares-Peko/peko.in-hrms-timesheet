@@ -152,7 +152,8 @@ export const getSettings = (mode: DataMode): AtsSettings => {
     return {
         ...DEFAULT_SETTINGS,
         ...s,
-        timesheetApproval: { ...DEFAULT_SETTINGS.timesheetApproval, ...s.timesheetApproval },
+        // PROTOTYPE-SETUP (Timesheet update): timesheetApproval (with `enabled` derived from the two approval switches)
+        // comes from timesheetOf below.
         level2: { ...DEFAULT_SETTINGS.level2, ...s.level2 },
         // PROTOTYPE-SETUP (Settings, Slices 1, 4, 5): level 1 routing, leave request rules, reimbursement rules.
         level1: { ...DEFAULT_SETTINGS.level1, ...s.level1 },
@@ -184,6 +185,8 @@ const timesheetOf = (s: AtsSettings) => {
     return {
         ...ts,
         timesheetFiling: { frequency: filing.frequency, fields: filingFieldsOf(ts), projectCodes: activeProjectCodes(ts.projects) },
+        // PROTOTYPE-SETUP (Timesheet update): "approval on" = either approval switch (kept for every older reader).
+        timesheetApproval: { ...DEFAULT_SETTINGS.timesheetApproval, ...s.timesheetApproval, enabled: ts.tsApprSubmit || ts.tsApprChange },
     };
 };
 
@@ -837,9 +840,14 @@ export const timesheetDay = (mode: DataMode, e: MockEmployee, date: string, entr
     };
 };
 
-/** PROTOTYPE-SETUP (Timesheet module): what's still short in a set of days (per day, or per week by its rule). */
+/**
+ * PROTOTYPE-SETUP (Timesheet module): what's still short in a set of days (per day, or per week by its rule: the
+ * weekly total and the daily minimum). Weekly offs are never working days for the week rule (T18).
+ */
 export const shortOfDays = (days: TimesheetDay[]) =>
-    shortList(days.map(d => ({ date: d.date, target: d.expectedMinutes, logged: d.loggedMinutes, gaps: d.gaps, due: d.due, rule: d.rules.tsRule })));
+    shortList(
+        days.map(d => ({ date: d.date, target: d.expectedMinutes, logged: d.loggedMinutes, gaps: d.gaps, due: d.due, rules: d.rules, offDay: d.attendance.status === 'weekly-off' }))
+    );
 
 /** The filing period covering `date` (any day in it), with its days. */
 export const weekView = (
@@ -879,7 +887,7 @@ export const weekView = (
         mode: settings.mode,
         editMode: !hasTimesheets(settings.mode) ? 'read-only' : editModeFor({ approvalEnabled, status: week.status, allDaysLocked, readOnly: opts.readOnly }),
         // PROTOTYPE-SETUP (Timesheet filing): a started draft can be submitted by hand; a sent-back one resubmitted.
-        canSubmit: !opts.readOnly && tracked && canSubmitPeriod({ approvalEnabled, status: week.status, allDaysLocked, start, today: t }),
+        canSubmit: !opts.readOnly && tracked && canSubmitPeriod({ status: week.status, allDaysLocked, start, today: t }),
         // PROTOTYPE-SETUP (Timesheet module): what's still short (a short period can't be submitted).
         short: tracked ? shortOfDays(days) : [],
         totals: days.reduce(

@@ -2,13 +2,20 @@
 // settings defaults (./attendance.ts) and the timesheet engine (./timesheetEngine.ts) can use them without a cycle.
 import type { TsCode, TsProject, TsRules } from '@src/domains/attendanceTimesheet/types';
 
-/** Start and end times, no overlaps, checked every day, hours from the shift, lunch included (60 min when not). */
+/**
+ * Start and end times, no overlaps, checked every day, hours from the shift, lunch included (60 min when not). Across
+ * the week: hours a day × working days (a fixed total defaults to 45h), no daily minimum (8h when turned on).
+ */
 export const TS_DEFAULT_RULES: TsRules = {
     tsEntry: 'time',
     tsOverlap: false,
     tsRule: 'day',
     tsHrsFrom: 'shift',
     tsFixedMin: 540,
+    tsWeekMode: 'perday',
+    tsWeekMin: 2700,
+    tsDayMinOn: false,
+    tsDayMinMin: 480,
     lunchIncl: true,
     breakMinutes: 60,
 };
@@ -20,6 +27,10 @@ export const TS_DATED_KEYS = [
     'tsRule',
     'tsHrsFrom',
     'tsFixedMin',
+    'tsWeekMode',
+    'tsWeekMin',
+    'tsDayMinOn',
+    'tsDayMinMin',
     'lunchIncl',
     'breakMinutes',
 ] as const;

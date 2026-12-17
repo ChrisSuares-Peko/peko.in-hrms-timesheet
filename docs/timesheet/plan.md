@@ -176,3 +176,58 @@ The client functions in `domains/attendanceTimesheet/api.ts` follow; `docs/api/a
 Checks after every step: `yarn type-check`, eslint on the changed files, the prototype / timesheet / attendance test
 suites (`npx vitest run src/prototype src/domains/attendanceTimesheet`). Baseline before this run: 560 pass, 2 fail
 (date-dependent, unchanged by this run: `ats.test.ts` "late day" and `atsRouting.test.ts` "sick leave proof").
+
+## 7. Update (17 Dec 2026): workspace, week rules, submission frequency, approval switches
+
+The docs commit `8f8661e` changed the spec, the notes and the prototype. Everything above stays; this section is the
+delta and its build order (decisions T17+ in `docs/progress.md`).
+
+### What differs from what is built
+
+| Area | Built (steps 1–11) | Now |
+|---|---|---|
+| Hours to log | Every day / Across the week (week target = sum of day targets) | Numbered steps. Across the week: weekly total = hours a day × working days (`tsWeekMode 'perday'`) or a fixed total (`'total'`, `tsWeekMin`, shared ÷ 5 per working day in the set); optional "Minimum each day" (`tsDayMinOn`, `tsDayMinMin`, capped at the day's target). Blue "In short:" line |
+| Submission | Filing frequency in the Timesheet tab; auto-submit day / time under the one approval switch | Its own "Submission" panel: Daily / Weekly / Monthly with a line each, an Auto-submit switch (`tsAuto`), day (weekly) and time. Auto-submit runs only with it on: weekly on the day, daily every working day, monthly on the month's last day |
+| Approval | One switch (`timesheetApproval.enabled`): off = no submitting at all | Two switches: `tsApprSubmit`, `tsApprChange`, level chip. Submitting always exists while timesheets are on; a submission (or a resubmission with a baseline = a change) goes to the one timesheet route when its switch is on, else it's approved straight away (history says why). Approvers greyed out with "Off" only when both are off. `timesheetApproval.enabled` stays as a derived "either switch on" for older readers |
+| ESS page | Calendar + Notices; view bar (Day / Week / Month); day rows with inline panels; Submit sends every period in the view | Calendar + Notices unchanged; below them the workspace: bar (‹ week ›, Timeline / List, Copy previous day, Download, Upload), day cards (250px) with the period submit block, the day's timeline (or the old list) and the sticky entry panel (330px). Submit sends the period of the selected day (day / week / month) through one popup |
+| Overview card | Submit sends the current period | "Submit day / week / month", the same popup |
+| Manager / Payroll | Submissions and changes in the same inbox | Unchanged (one flow); the change items keep "What changed"; approval off → nothing waits |
+
+### Data model
+
+- Dated rules (`TsRules`, `TS_DATED_KEYS`) gain `tsWeekMode` ('perday'), `tsWeekMin` (2700), `tsDayMinOn` (false),
+  `tsDayMinMin` (480). Older snapshots without them read the defaults.
+- Immediate settings gain `tsAuto`, `tsApprSubmit`, `tsApprChange`; missing → the old `timesheetApproval.enabled`
+  (on = both switches and auto-submit, off = neither). `timesheetFiling.frequency` is the spec's `tsFreq`;
+  `timesheetApproval.submissionWeekday / submissionTime` are `submitDay / submitTime`.
+- Storage keeps the filing-period records (T1): one record per day, week or month, so the spec's `w.upTo` isn't needed
+  (a daily record is the day sent; later days have their own records and stay editable).
+
+### Engine changes (tested)
+
+- `shortList(days)`: each day carries its week's rules; across the week → total vs `weekTarget(rows, rules)` (sum of
+  day targets, or `tsWeekMin / 5 × working days`) plus `min` rows for days below `min(tsDayMinMin, target)`.
+  `shortText` → "3h short in total (55h of 58h)", "1h below the 8h daily minimum", "2h not logged", "Gaps in the day".
+- `dayTag(day, rules, today)` for the day cards; `hoursRuleLine(rules, attendanceOn)` for "In short:".
+- `needsApproval(settings, change)`, `approvalLevel`, `approvalSwitchesOf` (migration).
+- `isAutoSubmitDay` / `isAutoSubmitDue` / `autoSubmitDateFor` follow `tsAuto` and working days; `autoText(settings)`
+  → "Auto-submits every Friday at 11:00 PM." / "No auto-submit.".
+- Workspace helpers (pure, `timesheet/timeline.ts`): hour range, 15-minute snap, lanes for overlapping blocks,
+  prefill from a gap or empty time.
+
+### Endpoints
+
+- `GET/PUT …/settings`: the new keys; log labels / values.
+- `POST …/timesheet/weeks/:ws/submit`: allowed with approval off; the record is approved straight away when the
+  matching switch is off. Response unchanged (the week view); the screen words the toast from it.
+- Auto-submit job (`runSubmissionDay`): only with `tsAuto`; skips short periods (notice once, as before).
+- No new endpoints: the popup submits the selected day's period (one record; with monthly filing that is the month).
+
+### Build order for the update
+
+1. Engine: week rule (per-day / total / daily minimum), approval switches, auto-submit rules + tests; store wiring
+2. Settings → Timesheet: Hours to log as numbered steps with "In short:", Submission panel, Approval switches + chip
+3. Submitting: approval off / per-switch routing, the submit popup per frequency (workspace and Overview card)
+4. ESS workspace: day cards, timeline, entry panel, Timeline / List, submit block
+5. Overview card and Manager / Payroll checks (approval off, changes, week-rule wording)
+6. Docs: API notes, progress

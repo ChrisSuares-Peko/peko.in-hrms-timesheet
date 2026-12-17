@@ -112,6 +112,15 @@ export interface TsRules {
     /** Timesheet only: each day's hours come from the employee's shift, or a fixed number. */
     tsHrsFrom: 'shift' | 'fixed';
     tsFixedMin: number;
+    /**
+     * PROTOTYPE-SETUP (Timesheet update): across the week, the weekly total is the hours a day × the working days
+     * (`perday`) or a fixed number of hours a week (`total`, `tsWeekMin` minutes, shared over 5 working days).
+     */
+    tsWeekMode: 'perday' | 'total';
+    tsWeekMin: number;
+    /** Across the week: every working day also needs at least `tsDayMinMin` minutes (capped at the day's target). */
+    tsDayMinOn: boolean;
+    tsDayMinMin: number;
     /** The lunch break is part of the hours to log (logged as a Break entry), or taken off them. */
     lunchIncl: boolean;
     breakMinutes: number;
@@ -135,7 +144,7 @@ export interface TsGap {
 
 /** PROTOTYPE-SETUP (Timesheet module): a short day (time not logged, or gaps) or, across the week, a short week. */
 export type ShortItem =
-    | { kind: 'day'; date: string; target: number; logged: number; gap: number; gaps: TsGap[] }
+    | { kind: 'day'; date: string; target: number; logged: number; gap: number; gaps: TsGap[]; /** Below the daily minimum (across the week). */ min?: boolean }
     | { kind: 'week'; weekStart: string; target: number; logged: number; gap: number; days: { date: string; target: number; logged: number; gap: number }[] };
 
 /** PROTOTYPE-SETUP (Timesheet module): a project, sub code or non-project code. */
@@ -458,8 +467,20 @@ export interface AtsSettings {
     tsRule: TsRules['tsRule'];
     tsHrsFrom: TsRules['tsHrsFrom'];
     tsFixedMin: number;
+    tsWeekMode: TsRules['tsWeekMode'];
+    tsWeekMin: number;
+    tsDayMinOn: boolean;
+    tsDayMinMin: number;
     lunchIncl: boolean;
     tsHist: TsRuleSnapshot[];
+    /**
+     * PROTOTYPE-SETUP (Timesheet update): Submission → Auto-submit (the day and time stay in `timesheetApproval`), and
+     * Approval → "Approval when submitted" / "Approval for changes after submission". Both use the one timesheet
+     * approval route. `timesheetApproval.enabled` is derived from them on every read (either on).
+     */
+    tsAuto: boolean;
+    tsApprSubmit: boolean;
+    tsApprChange: boolean;
     /** PROTOTYPE-SETUP (Timesheet module): project codes (apply straight away). */
     projectsOn: boolean;
     projReq: 'required' | 'optional';

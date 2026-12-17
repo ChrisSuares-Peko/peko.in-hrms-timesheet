@@ -11,8 +11,16 @@ import {
     type TsDayCheck,
     type TsRow,
     breaksLine,
+    APPROVAL_LEVEL_TEXT,
+    approvalLevel,
+    approvalSwitchesOf,
     dayGaps,
+    dayTag,
     dayTarget,
+    hoursRuleLine,
+    missingMinutes,
+    needsApproval,
+    weekTarget,
     gapChip,
     isDue,
     loggedMins,
@@ -25,7 +33,6 @@ import {
     pendingTsChange,
     snapshotTsRules,
     timesheetSettingsOf,
-    tsExampleLine,
     tsRulesFrom,
     tsRulesOf,
     tsRulesOn,
@@ -107,10 +114,18 @@ describe('settings migration', () => {
 });
 
 describe('settings wording and the change log', () => {
-    it('example line', () => {
-        expect(tsExampleLine(TS_DEFAULT_RULES, true)).toBe('Checked in 9:00 AM, out 6:00 PM → 9h to log a day. Short: can’t submit. Over: goes towards overtime.');
-        expect(tsExampleLine({ ...TS_DEFAULT_RULES, lunchIncl: false, tsRule: 'week' }, true)).toContain('→ 8h to log a day, checked across the week.');
-        expect(tsExampleLine({ ...TS_DEFAULT_RULES, tsHrsFrom: 'fixed', tsFixedMin: 480 }, false)).toContain('Fixed 8h a day → 8h');
+    it('"In short:" line for each hours-to-log rule', () => {
+        const R0 = TS_DEFAULT_RULES;
+        expect(hoursRuleLine(R0, true)).toBe('Every working day needs each day’s check-in to check-out logged. Short: can’t submit. Over: goes towards overtime.');
+        expect(hoursRuleLine({ ...R0, lunchIncl: false }, false)).toBe(
+            'Every working day needs the shift (9h for 9:00 AM – 6:00 PM), minus a 1h lunch logged. Short: can’t submit. Over: goes towards overtime.'
+        );
+        expect(hoursRuleLine({ ...R0, tsRule: 'week', tsHrsFrom: 'fixed', tsFixedMin: 540 }, false)).toBe(
+            'Each week needs 9h × the working days (45h for a 5-day week). A short day can be made up on another day that week. Short: can’t submit. Over: goes towards overtime.'
+        );
+        expect(hoursRuleLine({ ...R0, tsRule: 'week', tsWeekMode: 'total', tsWeekMin: 3480, tsDayMinOn: true, tsDayMinMin: 480 }, true)).toBe(
+            'Each week needs 58h in total. Every working day needs at least 8h. Short: can’t submit. Over: goes towards overtime.'
+        );
     });
 
     it('breaks line per mode', () => {
@@ -129,7 +144,7 @@ describe('settings wording and the change log', () => {
         const by = Object.fromEntries(log.map(e => [e.key, e]));
         expect(by.tsEntry).toMatchObject({ label: 'Each timesheet entry has', before: 'Start and end time', after: 'Hours only', tab: 'ts' });
         expect(by.tsRule).toMatchObject({ before: 'Every day', after: 'Across the week' });
-        expect(by.lunchIncl).toMatchObject({ label: 'Lunch break', before: 'Included in the shift', after: 'Not included' });
+        expect(by.lunchIncl).toMatchObject({ label: 'Lunch break', before: 'Included in the hours', after: 'Not included' });
         expect(by.tsFixedMin).toMatchObject({ before: '9 h', after: '8 h' });
         expect(by.projReq).toMatchObject({ before: 'Required', after: 'Optional' });
         expect(by.breaksOn).toMatchObject({ label: 'Employees record their breaks', tab: 'breaks' });
@@ -220,7 +235,8 @@ describe('gaps (attendance + timesheet, start and end times)', () => {
 });
 
 describe('short and over', () => {
-    const d = (date: string, target: number, logged: number, extra: Partial<TsDayCheck> = {}): TsDayCheck => ({ date, target, logged, gaps: [], due: true, rule: 'day', ...extra });
+    const WK = { ...R, tsRule: 'week' as const };
+    const d = (date: string, target: number, logged: number, extra: Partial<TsDayCheck> = {}): TsDayCheck => ({ date, target, logged, gaps: [], due: true, rules: R, ...extra });
 
     it('every day: each short day (or a day with gaps); over is fine; days not due are skipped', () => {
         const items = shortList([d('2026-12-14', 540, 540), d('2026-12-15', 540, 480), d('2026-12-16', 540, 600), d('2026-12-17', 540, 0, { due: false })]);
@@ -232,12 +248,74 @@ describe('short and over', () => {
     });
 
     it('across the week: a short day made up on another day is fine; a short week lists its short days', () => {
-        const week = (mon: number, tue: number) => [d('2026-12-14', 540, mon, { rule: 'week' }), d('2026-12-15', 540, tue, { rule: 'week' })];
+        const week = (mon: number, tue: number) => [d('2026-12-14', 540, mon, { rules: WK }), d('2026-12-15', 540, tue, { rules: WK })];
         expect(shortList(week(480, 600))).toEqual([]);
         const items = shortList(week(480, 540));
         expect(items).toEqual([{ kind: 'week', weekStart: '2026-12-14', target: 1080, logged: 1020, gap: 60, days: [{ date: '2026-12-14', target: 540, logged: 480, gap: 60 }] }]);
-        expect(shortText(items[0])).toBe('1h short this week (17h of 18h)');
+        expect(shortText(items[0])).toBe('1h short in total (17h of 18h)');
         expect(shortMinutes(items)).toBe(60);
+    });
+
+    // PROTOTYPE-SETUP (Timesheet update): the week rule — hours a day × working days, a fixed weekly total, a minimum each day.
+    const weekOf = (logged: number[], rules: TsDayCheck['rules'], target = 540) =>
+        logged.map((l, i) => d(`2026-12-${14 + i}`, target, l, { rules }));
+
+    it('week rule, hours a day × working days: 9h × 5 = 45h', () => {
+        expect(weekTarget(weekOf([0, 0, 0, 0, 0], WK), WK)).toBe(2700);
+        expect(shortList(weekOf([600, 600, 480, 480, 540], WK))).toEqual([]);
+        expect(shortList(weekOf([600, 600, 480, 480, 500], WK))[0]).toMatchObject({ kind: 'week', target: 2700, logged: 2660, gap: 40 });
+    });
+
+    it('week rule, a fixed total: 58h — 57h is blocked, 58h passes; a weekly off isn’t a working day', () => {
+        const T58 = { ...WK, tsWeekMode: 'total' as const, tsWeekMin: 3480 };
+        const items = shortList(weekOf([720, 720, 660, 660, 660], T58));
+        expect(items).toEqual([{ kind: 'week', weekStart: '2026-12-14', target: 3480, logged: 3420, gap: 60, days: [] }]);
+        expect(shortText(items[0])).toBe('1h short in total (57h of 58h)');
+        expect(shortList(weekOf([720, 720, 720, 660, 660], T58))).toEqual([]);
+        // A weekend day worked adds to the logged total, not to the target.
+        const withSat = [...weekOf([720, 720, 660, 660, 660], T58), d('2026-12-19', 0, 60, { rules: T58, offDay: true })];
+        expect(shortList(withSat)).toEqual([]);
+    });
+
+    it('week rule, a part week or a single day gets 58 ÷ 5 per working day', () => {
+        const T58 = { ...WK, tsWeekMode: 'total' as const, tsWeekMin: 3480 };
+        expect(weekTarget([d('2026-12-14', 540, 0, { rules: T58 })], T58)).toBe(696);
+        expect(shortList([d('2026-12-14', 540, 690, { rules: T58 })])[0]).toMatchObject({ kind: 'week', target: 696, gap: 6 });
+        expect(weekTarget(weekOf([0, 0, 0], T58), T58)).toBe(2088);
+    });
+
+    it('week rule, minimum each day 8h: a 60h week with a 7h day is blocked', () => {
+        const MIN = { ...WK, tsWeekMode: 'total' as const, tsWeekMin: 3480, tsDayMinOn: true, tsDayMinMin: 480 };
+        const items = shortList(weekOf([780, 780, 780, 780, 420], MIN));
+        expect(items).toEqual([{ kind: 'day', date: '2026-12-18', target: 480, logged: 420, gap: 60, gaps: [], min: true }]);
+        expect(shortText(items[0])).toBe('1h below the 8h daily minimum');
+        // Capped at the day's own target (a 4h day needs 4h, not 8h).
+        expect(shortList([d('2026-12-14', 240, 240, { rules: { ...MIN, tsWeekMode: 'perday' } })])).toEqual([]);
+        // Total and minimum both short: the total first; the least to log counts the shared hour once.
+        const both = shortList(weekOf([720, 720, 660, 660, 420], MIN));
+        expect(both.map(x => x.kind)).toEqual(['week', 'day']);
+        expect(missingMinutes(both)).toBe(300);
+        expect(missingMinutes(shortList(weekOf([720, 720, 720, 720, 420], MIN)))).toBe(180);
+        expect(missingMinutes(shortList(weekOf([780, 780, 780, 720, 420], MIN)))).toBe(60);
+        // Without the minimum, the short day is made up on the others.
+        expect(shortList(weekOf([780, 780, 780, 780, 420], { ...MIN, tsDayMinOn: false }))).toEqual([]);
+    });
+
+    it('day cards: the tag by rule', () => {
+        const base = { date: '2026-12-15', today: WED, target: 540, logged: 420, gaps: 0, rules: R };
+        expect(dayTag(base)).toEqual({ text: '2h to log', tone: 'amber' });
+        expect(dayTag({ ...base, logged: 540, gaps: 1 })).toEqual({ text: 'Gaps to fill', tone: 'amber' });
+        expect(dayTag({ ...base, logged: 540 })).toEqual({ text: 'Done', tone: 'green' });
+        expect(dayTag({ ...base, logged: 540, date: WED })).toEqual({ text: 'Today · done', tone: 'green' });
+        const MIN = { ...WK, tsDayMinOn: true, tsDayMinMin: 480 };
+        expect(dayTag({ ...base, rules: MIN })).toEqual({ text: '1h below minimum', tone: 'amber' });
+        expect(dayTag({ ...base, rules: WK })).toEqual({ text: 'Logged', tone: 'green' });
+        expect(dayTag({ ...base, rules: WK, logged: 0 })).toEqual({ text: 'Nothing logged', tone: 'muted' });
+        expect(dayTag({ ...base, leaveLabel: 'Annual leave' }).text).toBe('Annual leave');
+        expect(dayTag({ ...base, logged: 0, offDay: 'weekly-off' }).text).toBe('Weekly off');
+        expect(dayTag({ ...base, date: '2026-12-17' }).text).toBe('Planned');
+        expect(dayTag({ ...base, missingCheckOut: true })).toEqual({ text: 'Check-out missing', tone: 'red' });
+        expect(dayTag({ ...base, date: WED, atWork: true })).toEqual({ text: 'Today', tone: 'blue' });
     });
 
     it('days due: past days, today once checked out, or every day in timesheet only', () => {
@@ -278,5 +356,33 @@ describe('submitting: time not logged blocks', () => {
     it('the week card line', () => {
         expect(shortLine([dayShort], 'week')).toBe('30m not logged yet. A week can’t be submitted until its hours are logged.');
         expect(shortText(dayShort)).toBe('30m not logged');
+    });
+});
+
+// PROTOTYPE-SETUP (Timesheet update): the two approval switches (one approval flow).
+describe('approval switches', () => {
+    const sw = (tsApprSubmit: boolean, tsApprChange: boolean) => ({ tsApprSubmit, tsApprChange });
+    it('submit / change / both / none', () => {
+        expect([sw(true, true), sw(true, false), sw(false, true), sw(false, false)].map(approvalLevel)).toEqual(['full', 'submit', 'change', 'none']);
+        expect(APPROVAL_LEVEL_TEXT.submit).toBe('Partial · submissions only');
+        // A new submission needs approval with "when submitted" on; a change with "for changes" on.
+        expect(needsApproval(sw(true, false), false)).toBe(true);
+        expect(needsApproval(sw(true, false), true)).toBe(false);
+        expect(needsApproval(sw(false, true), false)).toBe(false);
+        expect(needsApproval(sw(false, true), true)).toBe(true);
+        expect(needsApproval(sw(false, false), false)).toBe(false);
+        expect(needsApproval(sw(true, true), true)).toBe(true);
+    });
+    it('unset switches fall back to the old single approval switch (and auto-submit with it)', () => {
+        expect(approvalSwitchesOf({ timesheetApproval: { enabled: false, submissionWeekday: 'FRIDAY', submissionTime: '23:00' } })).toEqual({
+            tsApprSubmit: false,
+            tsApprChange: false,
+            tsAuto: false,
+        });
+        expect(approvalSwitchesOf({})).toEqual({ tsApprSubmit: true, tsApprChange: true, tsAuto: true });
+        expect(approvalSwitchesOf({ tsApprSubmit: false, timesheetApproval: { enabled: true, submissionWeekday: 'FRIDAY', submissionTime: '23:00' } })).toMatchObject({
+            tsApprSubmit: false,
+            tsApprChange: true,
+        });
     });
 });

@@ -123,17 +123,57 @@ export const periodLabel = (start: string, end: string) => {
 
 // ---- automatic submission ------------------------------------------------------------------------------------
 
-type FilingSchedule = Pick<AtsSettings, 'timesheetApproval' | 'timesheetFiling'>;
+type FilingSchedule = Pick<AtsSettings, 'timesheetApproval' | 'timesheetFiling'> & Partial<Pick<AtsSettings, 'tsAuto' | 'weeklyOff'>>;
 
 /**
- * The days the automatic submission runs (approval on): weekly — the submission weekday; daily — every day (it sends
- * the days already over); monthly — the last day of the month.
+ * PROTOTYPE-SETUP (Timesheet update): auto-submit has its own switch (`tsAuto`); a company that never saved it keeps
+ * what the old single approval switch did (auto-submit ran only with approval on).
+ */
+export const autoSubmitOn = (s: FilingSchedule) => (typeof s.tsAuto === 'boolean' ? s.tsAuto : s.timesheetApproval.enabled);
+
+const isWorkingDay = (date: string, s: FilingSchedule) => !(s.weeklyOff ?? []).includes(weekdayOf(date));
+
+/**
+ * The days the automatic submission runs (auto-submit on): weekly — the submission weekday; daily — every working day
+ * (it sends the days that are due); monthly — the last day of the month.
  */
 export const isAutoSubmitDay = (today: string, s: FilingSchedule) => {
-    if (!s.timesheetApproval.enabled) return false;
-    if (s.timesheetFiling.frequency === 'DAILY') return true;
+    if (!autoSubmitOn(s)) return false;
+    if (s.timesheetFiling.frequency === 'DAILY') return isWorkingDay(today, s);
     if (s.timesheetFiling.frequency === 'MONTHLY') return today === monthBounds(monthOf(today)).last;
     return weekdayOf(today) === s.timesheetApproval.submissionWeekday;
+};
+
+const WEEKDAY_LONG: Record<string, string> = {
+    MONDAY: 'Monday',
+    TUESDAY: 'Tuesday',
+    WEDNESDAY: 'Wednesday',
+    THURSDAY: 'Thursday',
+    FRIDAY: 'Friday',
+    SATURDAY: 'Saturday',
+    SUNDAY: 'Sunday',
+};
+
+/**
+ * PROTOTYPE-SETUP (Timesheet update): the line under the workspace's Submit button and in Payroll settings:
+ * "Auto-submits every Friday at 11:00 PM." · "Auto-submits every working day at 11:00 PM." · "Auto-submits on the
+ * last day of the month at 11:00 PM." · "No auto-submit.".
+ */
+export const autoSubmitText = (s: FilingSchedule) => {
+    if (!autoSubmitOn(s)) return 'No auto-submit.';
+    const at = displayTime(s.timesheetApproval.submissionTime || '23:00');
+    const f = s.timesheetFiling.frequency;
+    let when = `every ${WEEKDAY_LONG[s.timesheetApproval.submissionWeekday] ?? 'Friday'}`;
+    if (f === 'DAILY') when = 'every working day';
+    else if (f === 'MONTHLY') when = 'on the last day of the month';
+    return `Auto-submits ${when} at ${at}.`;
+};
+
+/** Payroll settings → Timesheet → Submission, the line under "Submit timesheets". */
+export const FREQUENCY_LINE: Record<FilingFrequency, string> = {
+    DAILY: 'Each working day is submitted on its own, once it’s fully logged.',
+    WEEKLY: 'One submission a week, covering Monday to Sunday.',
+    MONTHLY: 'One submission a month, covering every working day in it.',
 };
 
 /** "23:00" → 1380 */
@@ -148,8 +188,9 @@ export const isAutoSubmitDue = (today: string, nowMinutes: number, s: FilingSche
 
 /**
  * On an auto-submit day, the drafts that go: every draft that has started (weekly and monthly — this period
- * included, as before), or that has ended (daily — today is still being worked). PROTOTYPE-SETUP (Final batch,
- * Slice 1): only drafts with entries; anything already sent is left alone.
+ * included, as before), or (daily) every day up to today — the store sends a day only once it's due (past, or
+ * today once checked out / in timesheet-only mode). PROTOTYPE-SETUP (Final batch, Slice 1): only drafts with
+ * entries; anything already sent is left alone.
  */
 export const periodsDueForSubmission = <W extends { weekStart: string; periodEnd?: string; status: TimesheetStatus; entries: unknown[] }>(
     records: W[],
@@ -157,7 +198,7 @@ export const periodsDueForSubmission = <W extends { weekStart: string; periodEnd
     frequency: FilingFrequency
 ) =>
     records.filter(
-        w => w.status === 'DRAFT' && w.entries.length > 0 && (frequency === 'DAILY' ? periodEndOf(w) < today : w.weekStart <= today)
+        w => w.status === 'DRAFT' && w.entries.length > 0 && (frequency === 'DAILY' ? periodEndOf(w) <= today : w.weekStart <= today)
     );
 
 // ---- the approval path (PROTOTYPE-SETUP: Final batch, Slice 1) ---------------------------------------------
@@ -196,13 +237,15 @@ export const EDITED_AFTER_TEXT: Record<'SUBMITTED' | 'WITH_PAYROLL' | 'APPROVED'
     APPROVED: 'approved',
 };
 
-/** When a draft period goes out automatically (on or after today), or null with approval off. */
+/** When a draft period goes out automatically (on or after today), or null with auto-submit off. */
 export const autoSubmitDateFor = (period: PeriodRange, s: FilingSchedule, today: string): string | null => {
-    if (!s.timesheetApproval.enabled) return null;
+    if (!autoSubmitOn(s)) return null;
     const { frequency } = s.timesheetFiling;
     if (frequency === 'DAILY') {
-        const after = addDays(period.end, 1);
-        return after > today ? after : today;
+        // The day itself (once it's due), else the next working day the job runs.
+        let d = period.end > today ? period.end : today;
+        for (let i = 0; i < 7 && !isWorkingDay(d, s); i += 1) d = addDays(d, 1);
+        return d;
     }
     const from = period.start > today ? period.start : today;
     if (frequency === 'MONTHLY') return monthBounds(monthOf(from)).last;
@@ -212,16 +255,10 @@ export const autoSubmitDateFor = (period: PeriodRange, s: FilingSchedule, today:
 
 /**
  * PROTOTYPE-SETUP (Timesheet filing): the employee can submit a draft period once it has started, and resubmit one
- * that was sent back (approval on, not every day locked). Submitted and approved periods can't be submitted again.
+ * that was sent back (not every day locked). Submitted and approved periods can't be submitted again.
+ * PROTOTYPE-SETUP (Timesheet update): with approval off a period is still submitted — it's approved straight away.
  */
-export const canSubmitPeriod = (input: {
-    approvalEnabled: boolean;
-    status: TimesheetStatus;
-    allDaysLocked: boolean;
-    start: string;
-    today: string;
-}) =>
-    input.approvalEnabled &&
+export const canSubmitPeriod = (input: { status: TimesheetStatus; allDaysLocked: boolean; start: string; today: string }) =>
     !input.allDaysLocked &&
     (input.status === 'SENT_BACK' || (input.status === 'DRAFT' && input.start <= input.today));
 

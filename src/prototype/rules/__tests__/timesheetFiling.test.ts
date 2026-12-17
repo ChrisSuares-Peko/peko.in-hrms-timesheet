@@ -2,11 +2,12 @@
 // 5 minutes, the period review and which warning a submission shows.
 import { describe, expect, it } from 'vitest';
 
-import type { DayWindow, TimesheetBreakRow, TimesheetDay, TimesheetEntry, TimesheetFields } from '@src/domains/attendanceTimesheet/types';
+import type { DayWindow, TimesheetBreakRow, TimesheetDay, TimesheetEntry, TimesheetFields, Weekday } from '@src/domains/attendanceTimesheet/types';
 
 import { DEFAULT_FILING, DEFAULT_SETTINGS, ENTRY_MESSAGES, RuleError, filingFieldsError, validateEntry } from '../attendance';
 import {
     autoSubmitDateFor,
+    autoSubmitText,
     canSubmitPeriod,
     clipPeriod,
     dayGapCheck,
@@ -137,19 +138,33 @@ describe('filing periods', () => {
 });
 
 describe('automatic submission schedule', () => {
-    const settings = (frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY') => ({
+    const settings = (frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY', tsAuto?: boolean) => ({
         timesheetApproval: { enabled: true, submissionWeekday: 'FRIDAY' as const, submissionTime: '23:00' },
         timesheetFiling: { ...DEFAULT_FILING, frequency },
+        weeklyOff: ['SATURDAY', 'SUNDAY'] as Weekday[],
+        ...(tsAuto === undefined ? {} : { tsAuto }),
     });
-    it('runs on the submission weekday / every day / the month’s last day', () => {
+    const approvalOff = { enabled: false, submissionWeekday: 'FRIDAY' as const, submissionTime: '23:00' };
+    it('runs on the submission weekday / every working day / the month’s last day', () => {
         expect(isAutoSubmitDay('2026-10-09', settings('WEEKLY'))).toBe(true);
         expect(isAutoSubmitDay(D, settings('WEEKLY'))).toBe(false);
         expect(isAutoSubmitDay(D, settings('DAILY'))).toBe(true);
+        // Daily: not on a weekly off.
+        expect(isAutoSubmitDay('2026-10-10', settings('DAILY'))).toBe(false);
         expect(isAutoSubmitDay('2026-10-31', settings('MONTHLY'))).toBe(true);
         expect(isAutoSubmitDay('2026-10-30', settings('MONTHLY'))).toBe(false);
-        expect(isAutoSubmitDay('2026-10-09', { ...settings('WEEKLY'), timesheetApproval: { enabled: false, submissionWeekday: 'FRIDAY', submissionTime: '23:00' } })).toBe(false);
     });
-    it('sends started drafts (daily: drafts already over)', () => {
+    it('PROTOTYPE-SETUP (Timesheet update): only with the Auto-submit switch on; unset → the old approval switch', () => {
+        expect(isAutoSubmitDay('2026-10-09', settings('WEEKLY', false))).toBe(false);
+        // Auto-submit on with approval off: it still runs (the periods are approved straight away).
+        expect(isAutoSubmitDay('2026-10-09', { ...settings('WEEKLY', true), timesheetApproval: approvalOff })).toBe(true);
+        expect(isAutoSubmitDay('2026-10-09', { ...settings('WEEKLY'), timesheetApproval: approvalOff })).toBe(false);
+        expect(autoSubmitText(settings('WEEKLY'))).toBe('Auto-submits every Friday at 11:00 PM.');
+        expect(autoSubmitText(settings('DAILY'))).toBe('Auto-submits every working day at 11:00 PM.');
+        expect(autoSubmitText(settings('MONTHLY'))).toBe('Auto-submits on the last day of the month at 11:00 PM.');
+        expect(autoSubmitText(settings('WEEKLY', false))).toBe('No auto-submit.');
+    });
+    it('sends started drafts (daily: drafts up to today; the store checks the day is due)', () => {
         const recs = [
             { weekStart: '2026-10-05', status: 'DRAFT' as const, entries: [1] },
             { weekStart: '2026-10-12', status: 'DRAFT' as const, entries: [1] },
@@ -158,22 +173,26 @@ describe('automatic submission schedule', () => {
         ];
         expect(periodsDueForSubmission(recs, '2026-10-09', 'WEEKLY').map(r => r.weekStart)).toEqual(['2026-10-05']);
         const days = [{ weekStart: D, periodEnd: D, status: 'DRAFT' as const, entries: [1] }, { weekStart: '2026-10-06', periodEnd: '2026-10-06', status: 'DRAFT' as const, entries: [1] }];
-        expect(periodsDueForSubmission(days, D, 'DAILY').map(r => r.weekStart)).toEqual(['2026-10-06']);
+        expect(periodsDueForSubmission(days, D, 'DAILY').map(r => r.weekStart)).toEqual([D, '2026-10-06']);
+        expect(periodsDueForSubmission([{ weekStart: '2026-10-09', periodEnd: '2026-10-09', status: 'DRAFT' as const, entries: [1] }], D, 'DAILY')).toEqual([]);
     });
     it('when a draft goes out', () => {
         expect(autoSubmitDateFor({ start: '2026-10-05', end: '2026-10-11' }, settings('WEEKLY'), D)).toBe('2026-10-09');
-        expect(autoSubmitDateFor({ start: D, end: D }, settings('DAILY'), D)).toBe('2026-10-08');
+        expect(autoSubmitDateFor({ start: D, end: D }, settings('DAILY'), D)).toBe(D);
+        // A Saturday's day goes on Monday (the job runs on working days).
+        expect(autoSubmitDateFor({ start: '2026-10-10', end: '2026-10-10' }, settings('DAILY'), D)).toBe('2026-10-12');
+        expect(autoSubmitDateFor({ start: '2026-10-05', end: '2026-10-11' }, settings('WEEKLY', false), D)).toBeNull();
         expect(autoSubmitDateFor({ start: '2026-10-01', end: '2026-10-31' }, settings('MONTHLY'), D)).toBe('2026-10-31');
         expect(autoSubmitDateFor({ start: '2026-10-05', end: '2026-10-11' }, { ...settings('WEEKLY'), timesheetApproval: { enabled: false, submissionWeekday: 'FRIDAY', submissionTime: '23:00' } }, D)).toBeNull();
     });
     it('manual submission: a started draft or a sent-back period', () => {
-        const base = { approvalEnabled: true, allDaysLocked: false, today: D };
+        const base = { allDaysLocked: false, today: D };
         expect(canSubmitPeriod({ ...base, status: 'DRAFT', start: '2026-10-05' })).toBe(true);
         expect(canSubmitPeriod({ ...base, status: 'DRAFT', start: '2026-10-12' })).toBe(false);
         expect(canSubmitPeriod({ ...base, status: 'SENT_BACK', start: '2026-09-28' })).toBe(true);
         expect(canSubmitPeriod({ ...base, status: 'SUBMITTED', start: '2026-10-05' })).toBe(false);
         expect(canSubmitPeriod({ ...base, status: 'APPROVED', start: '2026-10-05' })).toBe(false);
-        expect(canSubmitPeriod({ ...base, approvalEnabled: false, status: 'DRAFT', start: '2026-10-05' })).toBe(false);
+        expect(canSubmitPeriod({ ...base, allDaysLocked: true, status: 'DRAFT', start: '2026-10-05' })).toBe(false);
     });
 });
 
