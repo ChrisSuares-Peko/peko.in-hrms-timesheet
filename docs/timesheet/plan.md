@@ -231,3 +231,67 @@ delta and its build order (decisions T17+ in `docs/progress.md`).
 4. ESS workspace: day cards, timeline, entry panel, Timeline / List, submit block
 5. Overview card and Manager / Payroll checks (approval off, changes, week-rule wording)
 6. Docs: API notes, progress
+
+## 8. Update (17 Dec 2026, part 2): extra approval, emails, reminders, how far back, hours by project, week start
+
+The docs changed again (spec, notes, prototype). Sections 1–7 stay; this is the delta (decisions T26+ in
+`docs/progress.md`).
+
+### What differs from what is built
+
+| Area | Built | Now |
+|---|---|---|
+| Extra approval | Stored, shown and logged ("Extra approval for long weeks", every request / over N hours), but the period never stops at an endorser (open item) | No condition: on → every submission and every change goes Level 1 → endorser ("With endorser") → Level 2. Skipped when the endorser is Level 1 or the employee. The settings card is "Extra approval" with only Endorsed by |
+| Emails | None for timesheets ("Also email these people" stored only) | Every submit / resubmit: email + in-app to the approver it's waiting with, or the reporting manager when it's approved straight away (Admin / HR with no manager); subjects "Timesheet submitted" / "Timesheet changed". The card is "Email notifications" (up to 4 people) and shows even with approval off |
+| Reminders | None (only the auto-submit "short" notice) | Payroll settings → Timesheet → Reminders: before the deadline (time), when late (every N days), approvers (every N days, one grouped notice). A server job, each reminder once per step |
+| How far back | Unlimited (only processed payroll months are read-only) | `tsWindow` days (default 30, 0 = no limit): add / edit / delete / upload refused for older days, on the server. The entry panel says why |
+| Payroll → Timesheet | Overview · Details · Requests | + Hours by project (month, by project / by sub code, department, approved only, people per row) and a report endpoint |
+| Week start | Monday everywhere (`weekStartOf`) | The payroll cycle's first weekday (Monday by default; Sunday or Saturday possible) for every timesheet week |
+
+### Data model
+
+- `TimesheetStatus` gains `'WITH_ENDORSER'`; `route` gains `lx: ApprovalStep | null` (the endorser, fixed on submit
+  like l1 / l2). `weekWaitingWith`: SUBMITTED → l1, WITH_ENDORSER → lx, WITH_PAYROLL → l2. `editedAfter` may be
+  `'WITH_ENDORSER'`.
+- Period: `sentAt` (when it reached the step it's waiting at; approver reminders count from it).
+- `ExtraApproval` for timesheets keeps its stored shape; `when` / `threshold` are ignored for timesheets (always applies).
+- Settings (immediate): `tsWindow` (30), `remDue` (true), `remDueTime` ('17:00'), `remLate` (true), `remLateDays` (2),
+  `remAppr` (true), `remApprDays` (2), `weekStart` (0–6, default 1 = Monday; "from the payroll cycle": the mock
+  payroll cycle has no such field, so it lives with the company's settings and is changed from Demo controls).
+- Reminder log `atsReminders: { [key]: date }` (key = `due|emp|date`, `late|emp|periodStart|step`,
+  `appr|periodId|step`).
+
+### Rules (tested functions)
+
+- `rules/attendance.ts`: `setWeekStart(n)`, `weekStartDay()`, `weekStartOf(date)` / `weekDates` / `weekdayOrder()`
+  follow it. The store applies `settings.weekStart` on every settings read; the client applies the `weekStart` the
+  week view returns. Everything built on `weekStartOf` (filing periods, week rule, dated rules' `to`, auto-submit day,
+  calendars) follows.
+- `rules/timesheetEngine.ts`: `tsEditable(date, today, window)`, `windowText(window)`; `timesheetEndorser` logic via
+  the existing `withEndorsement` rules (skip when Level 1 or the employee).
+- `rules/timesheetReminders.ts` (pure): `dueReminders`, `lateReminders`, `approverReminders` → notices with keys;
+  `reminderText`.
+- `rules/timesheetReport.ts` (pure): `projectHours(entries, { by, isNonProject })` → rows + totals.
+
+### Endpoints
+
+- `GET/PUT …/settings`: the new keys (log labels / values).
+- `POST …/timesheet/entries`, `PUT/DELETE …/entries/:id`, `POST …/timesheet/import[/preview]`: 400 "Time can only be
+  logged or changed for the last 30 days. Contact HR to change this day." / row "Older than 30 days: can’t be changed".
+- `GET …/timesheet/week`: days outside the window are `locked` with that reason (`windowLocked: true`, so the period
+  can still be submitted); the view gains `weekStart`.
+- Approve at Level 1 → WITH_ENDORSER when there's an endorser; the endorser's approve → Level 2 / approved; send back
+  at any step. The endorser finds it in My team → Approvals.
+- `POST …/payroll/timesheet/reminders/run` (demo) and the reminder job on read (like auto-submit).
+- `GET …/payroll/admin/timesheet/project-hours?month=&by=project|sub&department=&approved=`.
+- `PUT …/payroll/demo/week-start` (Demo controls).
+
+### Build order for this update
+
+1. Extra approval (status, route, approve / send back, settings card without a condition) + tests; close the open item
+2. Email notifications on submit / resubmit (+ the "Email notifications" card, shown with approval off) + tests
+3. How far back (setting, server checks, upload rows, entry panel) + tests
+4. Reminders (settings card, job, demo run) + tests
+5. Hours by project (report, endpoint, Payroll tab) + tests
+6. Week start from the payroll cycle (rules, store, screens, Demo control) + tests with a Sunday week
+7. Docs: API notes, progress

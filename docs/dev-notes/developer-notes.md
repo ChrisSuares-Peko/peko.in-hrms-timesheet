@@ -43,7 +43,7 @@ Grouped by module so each module can be built on its own. Every module also depe
 - Notifications: missing check-out reminder → employee, email + in-app. Deduction applied → employee, in-app. Edited time → attendance approvers (L1, L2) + Admin / HR, in-app. Automatic check-out → employee, in-app. Dispute submitted / decided → the approver at each level and the employee, email + in-app (email wording from product), plus “Also email these people”.
 
 ### Timesheet engine
-- Settings per company, dated from next week: tsEntry (time | hours), tsOverlap, tsRule (day | week), tsHrsFrom (shift | fixed) + tsFixedMin, tsWeekMode (perday | total) + tsWeekMin, tsDayMinOn + tsDayMinMin, lunchIncl + breakMin. Immediate: projectsOn, projReq (required | optional), subOn, breaksOn, projects, nonProj, tsFreq (daily | weekly | monthly), tsAuto + submitDay + submitTime, tsApprSubmit, tsApprChange. tsRules(date) returns the rules for that date’s week.
+- Settings per company, dated from next week: tsEntry (time | hours), tsOverlap, tsRule (day | week), tsHrsFrom (shift | fixed) + tsFixedMin, tsWeekMode (perday | total) + tsWeekMin, tsDayMinOn + tsDayMinMin, lunchIncl + breakMin. Immediate: projectsOn, projReq (required | optional), subOn, breaksOn, projects, nonProj, tsFreq (daily | weekly | monthly), tsAuto + submitDay + submitTime, tsApprSubmit, tsApprChange, tsWindow, remDue / remDueTime / remLate / remLateDays / remAppr / remApprDays. tsRules(date) returns the rules for that date’s week.
 - Day target (expectedFor): timesheet only = shift or fixed hours; attendance + timesheet = check-in to check-out (missing check-out → shift; half-day leave + half shift); lunch not included → minus recorded breaks or breakMin. Weekly offs 0. Leave / weekday holidays = the shift, filled by the system rows.
 - Logged (tsLoggedMins): union of timed entries (overlaps count once) + hours-only entries; break rows only when lunch is included.
 - Gaps (tsGaps): attendance + timesheet with start and end times only: parts of check-in → check-out no entry covers.
@@ -52,6 +52,11 @@ Grouped by module so each module can be built on its own. Every module also depe
 - Approval (submitWeek): a resubmission of a week with a baseline is a change. Needs approval = tsApprChange for changes, tsApprSubmit for new submissions; otherwise straight to approved. Both use the single timesheet approval route (Level 1 → optional endorser → Level 2), with no separate route for changes.
 - Overtime in timesheet-only mode = logged (without leave, and without BREAK entries when lunch isn’t included) − day target. With attendance, overtime still comes from attendance.
 - Breaks: one switch for both modules. Attendance breaks become read-only timesheet rows. Attendance hours worked never subtract breaks.
+- Week start: every “week” (mondayOf, weekDays, week rule, dated rules, weekly submission, auto-submit day) starts on the payroll cycle’s first weekday (WEEK_START, default Monday). Weekly offs and holidays don’t change with it.
+- How far back (tsEditable): an employee can add / edit / delete / upload entries only for days within tsWindow days of today (0 = no limit). Server-side check, not only the screen.
+- Extra approval for timesheets has no condition: when on, every Level 1 approval goes to the endorser (w.lx, status with_endorser) unless the endorser is the Level 1 approver or the employee.
+- Notifications: notifyTsSubmit on every submit / resubmit (to the current approver, or the manager when approved straight away, plus emailCc.timesheet people). runReminders: due-today, late (every remLateDays), approvers (every remApprDays, grouped per approver); each sent once per step (remSent).
+- Reports: hours by project / project + sub code for a month = the sum of entry minutes (timed or hours-only; not breaks or leave rows), optionally only approved periods, filtered by department.
 
 ### Payroll month
 - There is no month lock. Processing payroll only records the month as paid. Anything changed afterwards (leave, timesheets, attendance) is picked up by the next payroll. Loss of pay and retro adjustments are owned by the payroll team.
@@ -306,7 +311,7 @@ Every attendance setting, in one tab.
 <!-- module: timesheet -->
 ## Timesheet module
 
-Updated for the Timesheet hand-off (workspace layout, hours-to-log rules, submission frequency, one approval flow). Full spec: docs/timesheet/timesheet-module-spec.md. Rules: see Shared platform → Timesheet engine.
+Updated for the Timesheet hand-off (workspace layout, hours-to-log rules, submission frequency, one approval flow, reminders, how far back, email notifications, hours by project, payroll-cycle week). Full spec: docs/timesheet/timesheet-module-spec.md. Rules: see Shared platform → Timesheet engine.
 
 ### ESS → Attendance & Timesheet → Timesheet (Timesheet in timesheet-only mode)
 
@@ -330,6 +335,8 @@ Where the employee logs what they worked on each day, sees what is still missing
 - Clicking: a block opens it in the right panel to edit; a gap or empty time (snapped to 15 minutes) starts a new entry with those times filled in (empty time = a 1-hour slot). Leave blocks can’t be edited.
 - Right panel (sticky): “New entry” with the date, the entry form (same fields and rules as before), and a tip line; “Edit entry” with Save / Cancel and “Delete entry”; a Break shows its read-only times and a description field; a non-editable day shows “Read-only.”.
 - ESS Overview timesheet card: the submit bar shows “Submit day / week / month” and opens the same submit popup.
+- Days older than HR’s how-far-back window (Payroll settings → Timesheet) are read-only: the entry panel shows “Time can only be logged or changed for the last 30 days. Contact HR to change this day.” and List view hides edit buttons.
+- The week follows the payroll cycle’s first day (Monday by default): calendar columns, the ‹ week › range and the day cards all start there.
 
 **Entries (follow Payroll settings → Timesheet for the entry’s week)**
 
@@ -367,6 +374,7 @@ Where the employee logs what they worked on each day, sees what is still missing
 - Storage: weeks stay the storage and approval unit. Daily and monthly submissions set w.upTo (the last day sent); days after upTo stay editable without changing the week’s status. A month spanning several weeks submits each week up to the month’s last due day.
 - Download timesheet: date range presets + custom, downloads .xlsx (template columns + Status), Copy rows as a fallback.
 - Upload timesheet: .xlsx/.xls/.csv; Download template inside the popup; matches columns by name (synonyms), validates each row (date, times, hours, location, project, description, overlaps), imports only the ready rows as Saved. A downloaded file must upload back cleanly.
+- Reminders and emails: the employee gets “Timesheet due today” and “Timesheet not submitted” reminders (Payroll settings → Timesheet → Reminders). Submitting or changing a timesheet emails the approver (or the reporting manager) and anyone HR added under Email notifications.
 
 **Upload rules (updated)**
 
@@ -376,7 +384,7 @@ Where the employee logs what they worked on each day, sees what is still missing
 
 ### Payroll settings → Timesheet
 
-Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, submission frequency and auto-submit, approval and approvers.
+Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, submission frequency and auto-submit, reminders, how far back employees can log, approval, approvers and email notifications.
 
 **Timesheet on / off**
 
@@ -410,13 +418,31 @@ Every timesheet setting: on/off, how time is logged, hours to log, project codes
 - Submit timesheets: Daily / Weekly (default) / Monthly, with a line: “Each working day is submitted on its own, once it’s fully logged.” / “One submission a week, covering Monday to Sunday.” / “One submission a month, covering every working day in it.”
 - Auto-submit switch. On: weekly = “Every {day}” + time; daily = every working day at a time; monthly = the last day of the month at a time. Note: “Auto-submit sends every {day/week/month} that’s fully logged and not yet submitted. A {period} with time missing isn’t sent; the employee gets a notice to finish it.” Off: “Employees submit with the Submit button.”
 - “Run auto-submit now (demo)” is prototype-only.
+- Weeks follow the payroll cycle: a line under the panel says “Weeks run Monday to Sunday, as set in the payroll cycle.” If the payroll cycle week starts on Sunday (or Saturday), every week in Timesheet follows it: calendars, day cards, weekly submission, the across-the-week rule, dated rule changes (from the next week’s first day) and the auto-submit day list. There is no separate timesheet setting. (Prototype: Demo controls → “Payroll cycle: weeks start on”.)
 - Settings keys: tsFreq (daily | weekly | monthly), tsAuto, submitDay, submitTime.
+
+**Reminders (apply straight away)**
+
+- Each reminder is an in-app notice and an email; nothing is sent for a period that’s already submitted.
+- Before the deadline (switch, default on, time default 5:00 PM): on the last working day of each day / week / month, if it isn’t submitted yet: “Timesheet due today: Your timesheet for the week of 14–20 Dec is due today (auto-submit at 11:00 PM). Log any missing time and submit it.” Days on leave or off don’t count as working days.
+- When it’s late (switch, default on, N days default 2): N days after the period ends, and every N days after that until it’s submitted: “Timesheet not submitted: Your timesheet for … still isn’t submitted (4 days late).” Only periods still inside the how-far-back window.
+- Approvers (switch, default on, N days default 2; shown only while approval is on): when a timesheet has waited N days with the same approver, and every N days after that. One notice per approver listing everything waiting: “Timesheets waiting for you: 3 timesheets have waited 2+ days for your approval: Ananya (7–13 Dec 2026, 6 days), …”. Goes to whoever it’s waiting with (Level 1, the endorser, or Level 2 / the HR team).
+- Runs on the server every few minutes (each reminder sent once per step; remember what was sent). “Run reminders now (demo)” is prototype-only.
+- Settings keys: remDue, remDueTime, remLate, remLateDays, remAppr, remApprDays.
+
+**How far back employees can log or change time**
+
+- Days back (default 30; 0 = no limit). Older days are read-only for the employee: adding, editing, deleting and uploading entries. The entry panel says “Time can only be logged or changed for the last 30 days. Contact HR to change this day.” Upload rejects those rows (“Older than 30 days: can’t be changed”).
+- HR and managers can still change older days. Months are never locked, so this is what stops changes to old payroll months.
+- Settings key: tsWindow.
 
 **Approval**
 
 - Two switches: “Approval when submitted” (each submitted day/week/month goes to the approvers before it counts for payroll; off = approved straight away) and “Approval for changes after submission” (a change to a submitted timesheet goes to the same approvers again; off = the change is saved and kept in the history, no approval).
 - A chip shows the level: Full approval (both) · Partial · submissions only / Partial · changes only · No approval (neither).
-- One approval flow: “Who approves timesheets” below is the generic Approvals block (Level 1 / Level 2, Extra approval for long weeks, Also email these people). Submissions and changes both use it; there is no separate approver set for changes. Greyed out with an “Off” chip only when both switches are off.
+- One approval flow: “Who approves timesheets” below is the generic Approvals block (Level 1 / Level 2). Submissions and changes both use it; there is no separate approver set for changes. Greyed out with an “Off” chip only when both switches are off.
+- Extra approval (same as attendance, but with no criteria): a switch and “Endorsed by” (department head of the employee’s department, or a specific person). On: every timesheet and every change goes Level 1 → endorser (status “With endorser”) → Level 2. Skipped when the endorser is the Level 1 approver or the employee. There is no “long weeks” rule.
+- Email notifications: an email (with the in-app notice) goes out whenever a timesheet is submitted or changed after submission, to the approver it’s waiting with, or the reporting manager when no approval is needed (or HR when there’s no manager). Subjects “Timesheet submitted” / “Timesheet changed”; text “Rohan Mehta submitted their timesheet for the week of 14–20 Dec. It’s waiting for approval.” (or “No approval needed.”). The “Email notifications” switch adds up to 4 more people (managers, HR and Admin); shown even when approval is off. Notification only; they don’t approve.
 - Settings keys: tsApprSubmit, tsApprChange (fall back to the old single tsApproval when unset). Settings change log at the bottom (new settings have readable names and values).
 
 ### Payroll settings → Timesheet → Project codes
@@ -457,6 +483,7 @@ Admin view of timesheet.
 
 - Overview: payroll readiness banner (blocked by N employees / ready / processed), counts of periods (Not submitted, With managers, Waiting for you, Update requested, Approved), department table (people, hours logged, hours worked, statuses).
 - Details: every employee’s timesheets in the same Week/Month browser the manager uses, department filter. Read-only unless the period is waiting for Payroll.
+- Hours by project (new): month (this and the last two), Group by: By project / By sub code, department filter, All logged hours / Approved only. Tiles: Hours logged · On projects (n projects or project / sub code pairs) · Non-project and no code. Table: Project (code + name, “non-project” for BREAK / ADMIN / TRAINING …, or “No project code”) · Sub code (by sub code only, with its name) · Hours · Share (bar in the project colour + %) · People · Entries · People (expands one row per employee with their hours). Sorted by hours. Counts logged entry time only (no breaks or leave); archived projects included.
 - Requests: periods waiting for Level 2 (or a team at Level 1). Review opens the shared review screen at that level; "This approval is final."
 - The old Level 2 approvals and Timesheet status pages are retired; redirect their routes here.
 
@@ -662,7 +689,7 @@ Admin view of timesheet.
 - Settings drive ESS behaviour directly; changing them affects employees from that moment (items already in flight keep their approvers).
 
 ### Tabs
-- Attendance, Timesheet, Overtime, Leave, Reimbursements, ESS settings (one tab each). Project codes open from Timesheet → View project codes. Project codes open from Timesheet → View project codes. The old “Attendance, timesheet & overtime” tab is split into the first three.
+- Attendance, Timesheet, Overtime, Leave, Reimbursements, ESS settings (one tab each). Project codes open from Timesheet → View project codes. Project codes open from Timesheet → View project codes. Project codes open from Timesheet → View project codes. The old “Attendance, timesheet & overtime” tab is split into the first three.
 - Attendance, Timesheet and Overtime each have an on/off switch, Approvals (Level 1 / Level 2), Extra approval and Also email these people, like Leave.
 - Every settings tab ends with a Settings change log (When · Setting · Before · After · Changed by).
 - Leave (Leave types, Public holidays, Configuration, Approvals) → see the Leave module.
@@ -720,7 +747,7 @@ Every attendance setting, in one tab.
 ### Timesheet tab
 #### Payroll settings → Timesheet
 
-Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, submission frequency and auto-submit, approval and approvers.
+Every timesheet setting: on/off, how time is logged, hours to log, project codes, breaks, submission frequency and auto-submit, reminders, how far back employees can log, approval, approvers and email notifications.
 
 **Timesheet on / off**
 
@@ -754,13 +781,31 @@ Every timesheet setting: on/off, how time is logged, hours to log, project codes
 - Submit timesheets: Daily / Weekly (default) / Monthly, with a line: “Each working day is submitted on its own, once it’s fully logged.” / “One submission a week, covering Monday to Sunday.” / “One submission a month, covering every working day in it.”
 - Auto-submit switch. On: weekly = “Every {day}” + time; daily = every working day at a time; monthly = the last day of the month at a time. Note: “Auto-submit sends every {day/week/month} that’s fully logged and not yet submitted. A {period} with time missing isn’t sent; the employee gets a notice to finish it.” Off: “Employees submit with the Submit button.”
 - “Run auto-submit now (demo)” is prototype-only.
+- Weeks follow the payroll cycle: a line under the panel says “Weeks run Monday to Sunday, as set in the payroll cycle.” If the payroll cycle week starts on Sunday (or Saturday), every week in Timesheet follows it: calendars, day cards, weekly submission, the across-the-week rule, dated rule changes (from the next week’s first day) and the auto-submit day list. There is no separate timesheet setting. (Prototype: Demo controls → “Payroll cycle: weeks start on”.)
 - Settings keys: tsFreq (daily | weekly | monthly), tsAuto, submitDay, submitTime.
+
+**Reminders (apply straight away)**
+
+- Each reminder is an in-app notice and an email; nothing is sent for a period that’s already submitted.
+- Before the deadline (switch, default on, time default 5:00 PM): on the last working day of each day / week / month, if it isn’t submitted yet: “Timesheet due today: Your timesheet for the week of 14–20 Dec is due today (auto-submit at 11:00 PM). Log any missing time and submit it.” Days on leave or off don’t count as working days.
+- When it’s late (switch, default on, N days default 2): N days after the period ends, and every N days after that until it’s submitted: “Timesheet not submitted: Your timesheet for … still isn’t submitted (4 days late).” Only periods still inside the how-far-back window.
+- Approvers (switch, default on, N days default 2; shown only while approval is on): when a timesheet has waited N days with the same approver, and every N days after that. One notice per approver listing everything waiting: “Timesheets waiting for you: 3 timesheets have waited 2+ days for your approval: Ananya (7–13 Dec 2026, 6 days), …”. Goes to whoever it’s waiting with (Level 1, the endorser, or Level 2 / the HR team).
+- Runs on the server every few minutes (each reminder sent once per step; remember what was sent). “Run reminders now (demo)” is prototype-only.
+- Settings keys: remDue, remDueTime, remLate, remLateDays, remAppr, remApprDays.
+
+**How far back employees can log or change time**
+
+- Days back (default 30; 0 = no limit). Older days are read-only for the employee: adding, editing, deleting and uploading entries. The entry panel says “Time can only be logged or changed for the last 30 days. Contact HR to change this day.” Upload rejects those rows (“Older than 30 days: can’t be changed”).
+- HR and managers can still change older days. Months are never locked, so this is what stops changes to old payroll months.
+- Settings key: tsWindow.
 
 **Approval**
 
 - Two switches: “Approval when submitted” (each submitted day/week/month goes to the approvers before it counts for payroll; off = approved straight away) and “Approval for changes after submission” (a change to a submitted timesheet goes to the same approvers again; off = the change is saved and kept in the history, no approval).
 - A chip shows the level: Full approval (both) · Partial · submissions only / Partial · changes only · No approval (neither).
-- One approval flow: “Who approves timesheets” below is the generic Approvals block (Level 1 / Level 2, Extra approval for long weeks, Also email these people). Submissions and changes both use it; there is no separate approver set for changes. Greyed out with an “Off” chip only when both switches are off.
+- One approval flow: “Who approves timesheets” below is the generic Approvals block (Level 1 / Level 2). Submissions and changes both use it; there is no separate approver set for changes. Greyed out with an “Off” chip only when both switches are off.
+- Extra approval (same as attendance, but with no criteria): a switch and “Endorsed by” (department head of the employee’s department, or a specific person). On: every timesheet and every change goes Level 1 → endorser (status “With endorser”) → Level 2. Skipped when the endorser is the Level 1 approver or the employee. There is no “long weeks” rule.
+- Email notifications: an email (with the in-app notice) goes out whenever a timesheet is submitted or changed after submission, to the approver it’s waiting with, or the reporting manager when no approval is needed (or HR when there’s no manager). Subjects “Timesheet submitted” / “Timesheet changed”; text “Rohan Mehta submitted their timesheet for the week of 14–20 Dec. It’s waiting for approval.” (or “No approval needed.”). The “Email notifications” switch adds up to 4 more people (managers, HR and Admin); shown even when approval is off. Notification only; they don’t approve.
 - Settings keys: tsApprSubmit, tsApprChange (fall back to the old single tsApproval when unset). Settings change log at the bottom (new settings have readable names and values).
 
 ### Project codes page (from Timesheet → View project codes)
