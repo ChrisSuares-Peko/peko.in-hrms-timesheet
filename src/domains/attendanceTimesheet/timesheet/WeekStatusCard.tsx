@@ -70,6 +70,9 @@ export const statusLine = (view: TimesheetWeekView, today: string) => {
             const since = week.submittedAt ? ` since ${dayjs(week.submittedAt).format('D MMM')}` : '';
             return `With ${mgr}${since}. You can still edit it, but it goes back to draft and needs submitting again.`;
         }
+        // PROTOTYPE-SETUP (Timesheet update, part 2): the extra approval step.
+        case 'WITH_ENDORSER':
+            return `Approved by ${week.managerDecision?.by.name ?? mgr}, now with ${view.waitingWith ?? 'the endorser'}. Editing moves it back to draft.`;
         case 'WITH_PAYROLL':
             return `Approved by ${week.managerDecision?.by.name ?? mgr}, now with Payroll. Editing moves it back to draft.`;
         case 'APPROVED':

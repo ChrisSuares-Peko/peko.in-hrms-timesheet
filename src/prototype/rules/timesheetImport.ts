@@ -80,6 +80,7 @@ export const EXPORT_COLUMNS = [...TEMPLATE_COLUMNS, 'Status'] as const;
 export const EXPORT_STATUS: Record<TimesheetStatus, string> = {
     DRAFT: 'Saved',
     SUBMITTED: 'With manager',
+    WITH_ENDORSER: 'With endorser',
     WITH_PAYROLL: 'With Payroll',
     APPROVED: 'Approved',
     SENT_BACK: 'Update requested',

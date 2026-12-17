@@ -8,29 +8,17 @@
 //                    decision go into the day's audit trail
 import dayjs from 'dayjs';
 
-import type { ApprovalSetupType, ApprovalTrail, AttendanceCorrection, CorrectionTimes } from '@src/domains/attendanceTimesheet/types';
+import type { ApprovalTrail, AttendanceCorrection, CorrectionTimes } from '@src/domains/attendanceTimesheet/types';
 import { pendingStep } from '@src/prototype/rules/attendance';
 import { disputeChangeMinutes, extraApplies } from '@src/prototype/rules/attendanceEngine';
-import { departmentHead, withEndorsement } from '@src/prototype/rules/leave';
+import { withEndorsement } from '@src/prototype/rules/leave';
 
 import { atsEmailLog, pushNote } from './atsInbox';
-import { employeesFor, getSettings, nowIso, recordOf, saveRecord } from './atsStore';
+import { endorserOf, getSettings, nowIso, recordOf, saveRecord } from './atsStore';
 import { MockEmployee, findEmployee } from '../data/employees';
 import type { DataMode } from '../envelope';
 
 const dayDm = (d: string) => dayjs(d).format('ddd D MMM');
-
-/** The endorser for a request type: the employee's department head, or the person set. */
-export const endorserOf = (mode: DataMode, e: MockEmployee, type: ApprovalSetupType): { id: number; name: string } | null => {
-    const { by } = getSettings(mode).extraApproval[type];
-    if (by !== 'head') {
-        const p = employeesFor(mode).find(x => x.id === by);
-        return p ? { id: p.id, name: p.fullName } : null;
-    }
-    const people = employeesFor(mode).map(x => ({ id: x.id, department: x.department as string, managerId: x.managerEmployeeId ? findEmployee(x.managerEmployeeId)?.id ?? null : null, name: x.fullName }));
-    const head = departmentHead(people, e.department);
-    return head ? { id: head.id, name: head.name } : null;
-};
 
 /** The endorser for attendance disputes. */
 export const attendanceEndorser = (mode: DataMode, e: MockEmployee) => endorserOf(mode, e, 'attendance');

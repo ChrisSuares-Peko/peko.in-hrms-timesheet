@@ -55,6 +55,8 @@ export const DAY_STATUS_COLOR: Record<DayStatus, string> = {
 export const WEEK_STATUS: Record<TimesheetStatus, { label: string; color: string }> = {
     DRAFT: { label: 'Draft', color: 'default' },
     SUBMITTED: { label: 'With manager', color: 'processing' },
+    // PROTOTYPE-SETUP (Timesheet update, part 2): the extra approval step.
+    WITH_ENDORSER: { label: 'With endorser', color: 'processing' },
     WITH_PAYROLL: { label: 'With Payroll', color: 'processing' },
     APPROVED: { label: 'Approved', color: 'success' },
     // PROTOTYPE-SETUP (My team, Slice 1): "Ask for update" — back with the employee (either level).

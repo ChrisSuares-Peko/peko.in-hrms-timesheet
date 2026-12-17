@@ -3,7 +3,7 @@
 // short / over. No store, no React, no "now" unless passed in. Reference: the prototype's tsRules, expectedFor,
 // tsLoggedMins, tsGaps, tsDueDays, tsShort (docs/prototypes/timesheet-prototype.html).
 // Unit tests: ./__tests__/timesheetEngine.test.ts.
-import type { AtsMode, AtsSettings, ShortItem, TimesheetFields, TsCode, TsGap, TsProject, TsRuleSnapshot, TsRules } from '@src/domains/attendanceTimesheet/types';
+import type { ApprovalStep, AtsMode, AtsSettings, ShortItem, TimesheetFields, TsCode, TsGap, TsProject, TsRuleSnapshot, TsRules } from '@src/domains/attendanceTimesheet/types';
 
 import { MINUTES_PER_DAY, addDays, clockOf, displayTime, entryEndMinutes, entryMins, entryStartMinutes, isTimed, weekStartOf } from './attendance';
 import { DEFAULT_NON_PROJECT, DEMO_PROJECTS, LEGACY_PROJECT_NAMES, TS_DATED_KEYS, TS_DEFAULT_RULES } from './timesheetDefaults';
@@ -174,6 +174,22 @@ export const APPROVAL_LEVEL_TEXT: Record<ApprovalLevel, string> = {
  */
 export const needsApproval = (s: Pick<AtsSettings, 'tsApprSubmit' | 'tsApprChange'>, change: boolean) =>
     change ? s.tsApprChange : s.tsApprSubmit;
+
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): the extra approval step for timesheets — no condition: with it on, every
+ * submission and every change goes Level 1 → endorser → Level 2. Skipped when there's no endorser, or the endorser is
+ * the employee or the Level 1 approver (a person).
+ */
+export const timesheetEndorserStep = (
+    on: boolean,
+    endorser: { id: number; name: string } | null,
+    employeeId: number,
+    l1: Pick<ApprovalStep, 'role' | 'approverId'> | null
+): ApprovalStep | null => {
+    if (!on || !endorser || endorser.id === employeeId) return null;
+    if (l1?.role === 'MANAGER' && l1.approverId === endorser.id) return null;
+    return { level: 1, role: 'MANAGER', approverId: endorser.id, approverName: endorser.name, endorsement: true };
+};
 
 /**
  * The timesheet settings from any stored shape. Older settings had the entry fields (start / end / duration and

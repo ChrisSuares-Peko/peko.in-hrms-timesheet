@@ -225,7 +225,28 @@ export const periodsDueForSubmission = <W extends { weekStart: string; periodEnd
 // ---- the approval path (PROTOTYPE-SETUP: Final batch, Slice 1) ---------------------------------------------
 
 /** Statuses a period is "sent" in: an edit moves it back to Draft. */
-export const SENT_STATUSES = ['SUBMITTED', 'WITH_PAYROLL', 'APPROVED'] as const;
+export const SENT_STATUSES = ['SUBMITTED', 'WITH_ENDORSER', 'WITH_PAYROLL', 'APPROVED'] as const;
+type SentStatus = (typeof SENT_STATUSES)[number];
+
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): one approval flow, Level 1 → endorser (extra approval, when there is
+ * one) → Level 2. Where a submission that needs approval starts, and where an approval at each step sends it.
+ */
+export interface RouteSteps {
+    l1: unknown;
+    lx?: unknown;
+    l2: unknown;
+}
+export const firstStepStatus = (route: RouteSteps): TimesheetStatus => {
+    if (route.l1) return 'SUBMITTED';
+    if (route.lx) return 'WITH_ENDORSER';
+    return route.l2 ? 'WITH_PAYROLL' : 'APPROVED';
+};
+export const nextAfterApproval = (status: TimesheetStatus, route: RouteSteps): TimesheetStatus => {
+    if (status === 'SUBMITTED' && route.lx) return 'WITH_ENDORSER';
+    if ((status === 'SUBMITTED' || status === 'WITH_ENDORSER') && route.l2) return 'WITH_PAYROLL';
+    return 'APPROVED';
+};
 
 /**
  * Where a submission goes: to the manager, or — with no manager (the CEO) — straight to level 2 (Payroll), or
@@ -244,16 +265,17 @@ export const afterManagerApproval = (level2: string): TimesheetStatus => (level2
  * or the version as submitted — so reviewers can see what changed. A draft or sent-back period just changes (an
  * earlier baseline is kept).
  */
-export const editedBack = <W extends { status: TimesheetStatus; entries: TimesheetEntry[]; approvedEntries: TimesheetEntry[] | null; baselineEntries?: TimesheetEntry[] | null; editedAfter?: 'SUBMITTED' | 'WITH_PAYROLL' | 'APPROVED' }>(
+export const editedBack = <W extends { status: TimesheetStatus; entries: TimesheetEntry[]; approvedEntries: TimesheetEntry[] | null; baselineEntries?: TimesheetEntry[] | null; editedAfter?: SentStatus }>(
     w: W
 ): W => {
     if (!(SENT_STATUSES as readonly string[]).includes(w.status)) return w;
     const baseline = w.baselineEntries ?? (w.status === 'APPROVED' ? w.approvedEntries ?? w.entries : w.entries);
-    return { ...w, status: 'DRAFT', baselineEntries: baseline, editedAfter: w.status as 'SUBMITTED' | 'WITH_PAYROLL' | 'APPROVED' };
+    return { ...w, status: 'DRAFT', baselineEntries: baseline, editedAfter: w.status as SentStatus };
 };
 
-export const EDITED_AFTER_TEXT: Record<'SUBMITTED' | 'WITH_PAYROLL' | 'APPROVED', string> = {
+export const EDITED_AFTER_TEXT: Record<SentStatus, string> = {
     SUBMITTED: 'with manager',
+    WITH_ENDORSER: 'with the endorser',
     WITH_PAYROLL: 'with payroll',
     APPROVED: 'approved',
 };
@@ -543,7 +565,7 @@ export const dayState = (input: {
     const everSent = Boolean(p.submittedAt || p.editedAfter);
     if (input.hasEntries && !everSent) return 'saved';
     if (p.status === 'SENT_BACK' && !input.offDay) return 'update';
-    const sent = p.status === 'SUBMITTED' || p.status === 'WITH_PAYROLL' || p.status === 'APPROVED' || (p.status === 'DRAFT' && Boolean(p.editedAfter));
+    const sent = p.status === 'SUBMITTED' || p.status === 'WITH_ENDORSER' || p.status === 'WITH_PAYROLL' || p.status === 'APPROVED' || (p.status === 'DRAFT' && Boolean(p.editedAfter));
     if (input.hasEntries && sent) return 'submitted';
     return undefined;
 };

@@ -76,8 +76,8 @@ import {
     settingsChanges,
     switchesOf,
 } from '@src/prototype/rules/attendanceSettings';
-import { COMP_OFF, COMP_OFF_NAME, LOP, LOP_NAME, migrateLeavePolicy, typeLabel } from '@src/prototype/rules/leave';
-import { type TsRow, activeProjectCodes, dayGaps, dayTarget, filingFieldsOf, isDue, loggedMins, shortList, timesheetSettingsOf, tsOvertimeMins, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
+import { COMP_OFF, COMP_OFF_NAME, LOP, LOP_NAME, departmentHead, migrateLeavePolicy, typeLabel } from '@src/prototype/rules/leave';
+import { type TsRow, activeProjectCodes, timesheetEndorserStep, dayGaps, dayTarget, filingFieldsOf, isDue, loggedMins, shortList, timesheetSettingsOf, tsOvertimeMins, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
 import {
     autoSubmitDateFor,
     autoSubmitText,
@@ -318,8 +318,22 @@ export const timesheetRouteFor = (mode: DataMode, e: MockEmployee) => {
     const ctx = routeContext(e);
     const l1 = routeStep(s.level1.timesheet, 1, managerRef(e), ctx);
     const l2 = routeStep(s.level2.timesheet, 2, managerRef(e), ctx);
+    // PROTOTYPE-SETUP (Timesheet update, part 2): the endorser (extra approval, no condition) between the two levels.
+    const lx = timesheetEndorserStep(s.extraApproval.timesheet.on, endorserOf(mode, e, 'timesheet'), e.id, l1);
     // PROTOTYPE-SETUP (Approvers): the same person at both levels approves once.
-    return { l1, l2: samePerson(l1, l2) ? null : l2 };
+    return { l1, lx, l2: samePerson(l1, l2) ? null : l2 };
+};
+
+/** The endorser for a request type's extra approval: the employee's department head, or the person set. */
+export const endorserOf = (mode: DataMode, e: MockEmployee, type: ApprovalSetupType): { id: number; name: string } | null => {
+    const { by } = getSettings(mode).extraApproval[type];
+    if (by !== 'head') {
+        const p = employeesFor(mode).find(x => x.id === by);
+        return p ? { id: p.id, name: p.fullName } : null;
+    }
+    const people = employeesFor(mode).map(x => ({ id: x.id, department: x.department as string, managerId: x.managerEmployeeId ? findEmployee(x.managerEmployeeId)?.id ?? null : null, name: x.fullName }));
+    const head = departmentHead(people, e.department);
+    return head ? { id: head.id, name: head.name } : null;
 };
 
 /** The period's levels: as recorded when it was submitted (older periods: the current settings). */
@@ -328,6 +342,7 @@ export const weekRoute = (mode: DataMode, e: MockEmployee, week: Pick<TimesheetW
 /** Who a period is waiting with: level 1 while submitted, level 2 while with level 2 — or null. */
 export const weekWaitingWith = (mode: DataMode, e: MockEmployee, week: TimesheetWeek): ApprovalStep | null => {
     if (week.status === 'SUBMITTED') return weekRoute(mode, e, week).l1;
+    if (week.status === 'WITH_ENDORSER') return weekRoute(mode, e, week).lx ?? null;
     if (week.status === 'WITH_PAYROLL') return weekRoute(mode, e, week).l2;
     return null;
 };
@@ -872,7 +887,12 @@ export const weekView = (
         week,
         days,
         level2: settings.level2.timesheet,
-        nextApprover: week.status === 'SUBMITTED' && weekRoute(mode, e, week).l2 ? stepName(weekRoute(mode, e, week).l2!) : null,
+        nextApprover: (() => {
+            // PROTOTYPE-SETUP (Timesheet update, part 2): with Level 1 → the endorser next, else Level 2.
+            const r = weekRoute(mode, e, week);
+            if (week.status === 'SUBMITTED' && r.lx) return stepName(r.lx);
+            return (week.status === 'SUBMITTED' || week.status === 'WITH_ENDORSER') && r.l2 ? stepName(r.l2) : null;
+        })(),
         waitingWith: weekWaitingWith(mode, e, week) ? stepName(weekWaitingWith(mode, e, week)!) : null,
         ...(opts.viewer !== undefined
             ? {

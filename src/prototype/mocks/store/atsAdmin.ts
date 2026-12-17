@@ -204,7 +204,7 @@ export const adminTimesheetOverview = (mode: DataMode, month: string): AdminTime
     const status = payrollMonthStatus(mode, month);
     const people = employeesFor(mode).filter(e => e.dateOfJoin <= last);
     const counts: AdminTimesheetOverview['counts'] = { draft: 0, submitted: 0, withYou: 0, sentBack: 0, approved: 0 };
-    const KEY = { DRAFT: 'draft', SUBMITTED: 'submitted', WITH_PAYROLL: 'withYou', SENT_BACK: 'sentBack', APPROVED: 'approved' } as const;
+    const KEY = { DRAFT: 'draft', SUBMITTED: 'submitted', WITH_ENDORSER: 'submitted', WITH_PAYROLL: 'withYou', SENT_BACK: 'sentBack', APPROVED: 'approved' } as const;
     const byDept = new Map<string, AdminTimesheetOverview['departments'][number]>();
     people.forEach(e => {
         const d = byDept.get(e.department) ?? { department: e.department, people: 0, loggedMinutes: 0, workedMinutes: 0, submitted: 0, withYou: 0, approved: 0 };
@@ -217,7 +217,7 @@ export const adminTimesheetOverview = (mode: DataMode, month: string): AdminTime
             .filter(w => w.weekStart <= t)
             .forEach(w => {
                 counts[KEY[w.status]] += 1;
-                if (w.status === 'SUBMITTED') d.submitted += 1;
+                if (w.status === 'SUBMITTED' || w.status === 'WITH_ENDORSER') d.submitted += 1;
                 if (w.status === 'WITH_PAYROLL') d.withYou += 1;
                 if (w.status === 'APPROVED') d.approved += 1;
             });

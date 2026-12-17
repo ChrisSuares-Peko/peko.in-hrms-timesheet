@@ -93,6 +93,7 @@ import {
     SubmissionAcknowledgement,
     canSubmitPeriod,
     editedBack,
+    firstStepStatus,
     gapCount,
     periodEndOf,
     periodKind,
@@ -987,9 +988,9 @@ export const submitWeekRecord = (
     // use this one route. Otherwise it's approved straight away (and the history says why).
     const change = Boolean(week.editedAfter || week.baselineEntries);
     const need = needsApproval(settings, change);
-    let status: TimesheetWeek['status'] = 'APPROVED';
-    if (need && route.l1) status = 'SUBMITTED';
-    else if (need && route.l2) status = 'WITH_PAYROLL';
+    // PROTOTYPE-SETUP (Timesheet update, part 2): Level 1 → endorser (extra approval) → Level 2, from the first step
+    // there is.
+    const status: TimesheetWeek['status'] = need ? firstStepStatus(route) : 'APPROVED';
     let again = week.editedAfter ? 'Submitted again after edits' : 'Submitted';
     if (week.status === 'SENT_BACK') again = 'Resubmitted after changes';
     let skipped = route.l1 ? '' : ' No reporting manager, so it skipped level 1.';
@@ -1006,6 +1007,7 @@ export const submitWeekRecord = (
         status,
         route,
         submittedAt: at,
+        sentAt: at,
         autoSubmitted: auto,
         attendance: attendanceSnapshot(mode, e, week),
         // PROTOTYPE-SETUP (My team, Slice 1): a new round — the manager approves it again before Payroll sees it.

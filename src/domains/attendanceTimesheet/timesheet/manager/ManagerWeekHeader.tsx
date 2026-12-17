@@ -139,7 +139,7 @@ export const WeekNotices = ({ view, perspective }: WeekNoticesProps) => {
                     }
                 />
             )}
-            {view.approvalEnabled && week.status === 'SUBMITTED' && (
+            {view.approvalEnabled && (week.status === 'SUBMITTED' || week.status === 'WITH_ENDORSER') && (
                 <Alert
                     type="info"
                     showIcon

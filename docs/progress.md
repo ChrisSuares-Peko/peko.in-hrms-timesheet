@@ -50,6 +50,18 @@ submission, approval submit / change / both / none, timesheet only vs both, miss
 `rules/__tests__/timesheetEngine|timesheetFiling|timesheetImportProjects` and `mocks/store/__tests__/atsTimesheet*`.
 The Team timesheets and Payroll notes match T19 / T24. Type-check clean; 673 pass, the same 4 fail (T25).
 
+### Update part 2 (17 Dec 2026): extra approval, emails, reminders, how far back, hours by project, week start
+
+Source: the docs commit `7cde509`; plan section 8. Steps:
+
+1. Extra approval (Level 1 → With endorser → Level 2, no condition) — done
+2. Email notifications on submit / resubmit — pending
+3. How far back (`tsWindow`) — pending
+4. Reminders — pending
+5. Hours by project — pending
+6. Week start from the payroll cycle — pending
+7. Docs: API notes, this log — pending
+
 ## Decisions
 
 - **T1 Filing frequency stays.** The prototype is weekly only, but daily / monthly filing exists and the notes keep
@@ -157,6 +169,14 @@ Update run (17 Dec 2026):
 - **T25 Pre-existing failures.** Four store tests fail on `8f8661e` too and are date / clock dependent: `ats.test.ts`
   "flows › 1. resubmit…" (the seed puts sick leave on the test's day), `atsLeaveModule.test.ts` "probation" (0.5 day
   of Sick left), `atsPunch.test.ts` "forgotten check-out" and "night shift" (depend on the time of day). Not touched.
+
+- **T26 Timesheet extra approval.** No condition (the stored `when` / `threshold` are ignored for timesheets and the
+  card no longer shows them). The endorser is fixed on the period when it's submitted (`route.lx`, like Level 1 and
+  2), so a settings change doesn't move a period already in flight. Status `WITH_ENDORSER` ("With endorser"); the
+  endorser approves or asks for an update from My team → Approvals (the same screens as Level 1). The Level 1
+  decision stays as `managerDecision`; the endorser's approval is "Endorsed, sent to …" in the history. With no
+  Level 1 (the CEO) the period starts with the endorser. Payroll's overview counts "With endorser" under "With
+  managers".
 
 ---
 
@@ -313,9 +333,9 @@ No page errors.
 
 ## Open items (for the Timesheet and Overtime modules)
 
-- **Timesheet extra approval** ("With endorser" week status between Level 1 and Level 2) and **email copies for
-  timesheets and overtime**: the settings are stored, shown and logged, but the week flow has no endorser state yet
-  and those approval emails don't exist yet — they belong with the Timesheet / Overtime approval engines.
+- ~~**Timesheet extra approval**~~ — closed by the Timesheet update part 2 (T26): periods go Level 1 → With endorser
+  → Level 2. Timesheet emails: see T27. **Email copies for overtime** stay open (they belong with the Overtime
+  approval engine).
 - **Payroll month lock**: the spec says there's no month lock; processed months are still read-only (a Payroll /
   Timesheet rule, D25).
 - **Not on ESS** (ESS access off / not onboarded): supported by the engine, no per-employee flag in the mock yet (D18).

@@ -291,7 +291,8 @@ const MemberTimesheetPage = () => {
 
     const weekActions = useCallback(
         (view: TimesheetWeekView) => {
-            const needsReview = view.week.status === 'SUBMITTED';
+            // PROTOTYPE-SETUP (Timesheet update, part 2): waiting with this viewer (Level 1, the endorser or Level 2).
+            const needsReview = view.waitingForViewer ?? view.week.status === 'SUBMITTED';
             if (!needsReview) return null;
             return (
                 <Button

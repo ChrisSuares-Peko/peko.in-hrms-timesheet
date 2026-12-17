@@ -197,18 +197,20 @@ export const approvalBody = (type: ApprovalSetupType, d: ApprovalDraft): Setting
 });
 
 const TYPE_LABEL: Record<ApprovalSetupType, string> = { attendance: 'Attendance disputes', timesheet: 'Timesheets', overtime: 'Overtime' };
-const EXTRA: Record<ApprovalSetupType, { title: string; when: string; unit: string; tip: string }> = {
+const EXTRA: Record<ApprovalSetupType, { title: string; when: string; unit: string; tip: string; noCond?: boolean }> = {
     attendance: {
         title: 'Extra approval for big changes',
         when: 'the times change by more than',
         unit: 'min',
         tip: 'Adds an endorsement step after Level 1 and before Level 2, for example the department head when a dispute moves the check-in or check-out a lot. A missed check-in or check-out always counts as a big change.',
     },
+    // PROTOTYPE-SETUP (Timesheet update, part 2): no condition — every timesheet and every change.
     timesheet: {
-        title: 'Extra approval for long weeks',
-        when: 'the week has more than',
-        unit: 'hours logged',
-        tip: 'Adds an endorsement step after Level 1 and before Level 2, for example the department head for weeks with a lot of hours. The week shows “With endorser” while it waits.',
+        title: 'Extra approval',
+        when: '',
+        unit: '',
+        tip: 'Adds an endorsement step after Level 1 and before Level 2 for every timesheet and every change to one, for example the department head. The timesheet shows “With endorser” while it waits.',
+        noCond: true,
     },
     overtime: {
         title: 'Extra approval for longer overtime',
@@ -251,10 +253,12 @@ export const ApprovalSetup = ({
     const everyone = [...copy.managers, ...copy.hrAdmin];
     const label = TYPE_LABEL[type];
     const R = EXTRA[type];
+    const ts = type === 'timesheet';
     return (
-        <Flex vertical gap={16} className={disabled ? 'opacity-60' : ''} data-approval-setup={type}>
+        <Flex vertical gap={16} data-approval-setup={type}>
             <Card
                 size="small"
+                className={disabled ? 'opacity-60' : ''}
                 title={
                     <CardTitle
                         title="Approvals"
@@ -319,8 +323,9 @@ export const ApprovalSetup = ({
                     ) : (
                         <Flex vertical gap={12}>
                             <Text type="secondary" className="text-xs">
-                                On: an endorser approves between Level 1 and Level 2.
+                                {R.noCond ? 'On: every timesheet and every change goes Level 1 → endorser → Level 2.' : 'On: an endorser approves between Level 1 and Level 2.'}
                             </Text>
+                            {!R.noCond && (
                             <Flex align="center" gap={8} wrap="wrap">
                                 <Text className="text-sm">When</Text>
                                 <Radio.Group
@@ -334,7 +339,8 @@ export const ApprovalSetup = ({
                                     aria-label="When"
                                 />
                             </Flex>
-                            {x.when === 'over' && (
+                            )}
+                            {x.when === 'over' && !R.noCond && (
                                 <Flex align="center" gap={8} wrap="wrap">
                                     <Text className="text-sm">When {R.when}</Text>
                                     <InputNumber min={0} max={type === 'attendance' ? 1440 : 200} value={x.threshold} onChange={n => setX({ threshold: Number(n ?? 0) })} className="!w-[90px]" aria-label={`When ${R.when}`} />
@@ -361,13 +367,18 @@ export const ApprovalSetup = ({
                     )}
                 </Card>
             )}
-            {!disabled && (
+            {/* PROTOTYPE-SETUP (Timesheet update, part 2): timesheets: "Email notifications", shown even with approval off. */}
+            {(!disabled || ts) && (
                 <Card
                     size="small"
                     title={
                         <CardTitle
-                            title="Also email these people"
-                            tip={`Besides the approver at each level, up to 4 people can get a copy of every ${label.toLowerCase()} approval email. They get the email only; they don’t approve anything.`}
+                            title={ts ? 'Email notifications' : 'Also email these people'}
+                            tip={
+                                ts
+                                    ? 'An email goes out when a timesheet is submitted or changed after submission: to the approver it’s waiting with (the reporting manager when no approval is needed). Turn this on to also email up to 4 more people. It’s a notification only; they don’t approve anything.'
+                                    : `Besides the approver at each level, up to 4 people can get a copy of every ${label.toLowerCase()} approval email. They get the email only; they don’t approve anything.`
+                            }
                         />
                     }
                     extra={<Switch checked={value.cc.on} onChange={on => onChange({ ...value, cc: { ...value.cc, on } })} aria-label={`Also email these people about ${label.toLowerCase()}`} />}
@@ -375,7 +386,7 @@ export const ApprovalSetup = ({
                 >
                     {!value.cc.on ? (
                         <Text type="secondary" className="text-xs">
-                            Off: only the approver at each level gets the email.
+                            {ts ? 'Off: only the approver (or the reporting manager) gets the email.' : 'Off: only the approver at each level gets the email.'}
                         </Text>
                     ) : (
                         <Flex vertical gap={8}>

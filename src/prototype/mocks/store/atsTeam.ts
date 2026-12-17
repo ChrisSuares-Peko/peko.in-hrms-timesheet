@@ -85,7 +85,7 @@ import {
 } from '@src/prototype/rules/attendanceSettings';
 import { MATERNITY_CHILD_LABEL, daysText, eventDateLabel, eventInfoText, isMaternity, sandwichOf, shortDate, typeLabel } from '@src/prototype/rules/leave';
 import { type ShortItem, activeProjectCodes, filingFieldsOf, sameTsRules, snapshotTsRules, tsRulesFrom, tsRulesOf } from '@src/prototype/rules/timesheetEngine';
-import { autoSubmitOn, isAutoSubmitDue, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
+import { autoSubmitOn, isAutoSubmitDue, nextAfterApproval, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
 
 import { notifyDispute } from './atsDisputes';
 import { attendanceMonthOf, autoSubmitNote, submitWeekRecord, timesheetMonthOf } from './atsEss';
@@ -155,7 +155,7 @@ export const assertCanReview = (mode: DataMode, me: MockEmployee, employee: Mock
     if (!employee) throw new RuleError('Employee not found.', 404);
     if (employee.managerEmployeeId === me.employeeId) return employee;
     const mine = (st: { role: string; approverId?: number } | null | undefined) => st?.role === 'MANAGER' && st.approverId === me.id;
-    const routedWeek = Object.values(atsWeeks.get(mode)).some(w => w.employeeId === employee.id && (mine(w.route?.l1) || mine(w.route?.l2)));
+    const routedWeek = Object.values(atsWeeks.get(mode)).some(w => w.employeeId === employee.id && (mine(w.route?.l1) || mine(w.route?.lx) || mine(w.route?.l2)));
     const routedRequest = (['attendance', 'overtime', 'leave', 'reimbursement'] as const).some(t =>
         allRequests(mode, t, 'MANAGER').some(r => r.employee.id === employee.id && r.trail.steps.some(mine))
     );
@@ -218,7 +218,7 @@ const markerFor = (status: string, date: string, logged: number, expected: numbe
  * seven) — the one that needs attention first: sent back, then draft, then submitted, else approved.
  */
 const combinedStatus = (statuses: TimesheetStatus[]): TimesheetStatus =>
-    (['SENT_BACK', 'DRAFT', 'SUBMITTED'] as TimesheetStatus[]).find(x => statuses.includes(x)) ?? 'APPROVED';
+    (['SENT_BACK', 'DRAFT', 'SUBMITTED', 'WITH_ENDORSER'] as TimesheetStatus[]).find(x => statuses.includes(x)) ?? 'APPROVED';
 
 export const teamWeekGrid = (mode: DataMode, manager: MockEmployee, weekStart: string): TeamWeekGrid => weekGridOf(mode, teamOf(mode, manager), weekStart);
 
@@ -305,7 +305,7 @@ export const timesheetQueue = (mode: DataMode, manager: MockEmployee, scope: Que
     const ids = new Set(team.map(e => e.id));
     const routedToMe = (e: MockEmployee, w: TimesheetWeek) => {
         const r = weekRoute(mode, e, w);
-        return [r.l1, r.l2].some(st => st?.role === 'MANAGER' && st.approverId === manager.id);
+        return [r.l1, r.lx, r.l2].some(st => st?.role === 'MANAGER' && st.approverId === manager.id);
     };
     return Object.values(atsWeeks.get(mode))
         .map(w => ({ w, e: findEmployee(w.employeeId)! }))
@@ -343,15 +343,21 @@ export const approveWeek = (mode: DataMode, manager: MockEmployee, employeeId: s
     const note = comment?.trim();
     const decision = { by: actorOf(manager, 'MANAGER'), at, ...(note ? { comment: note } : {}) };
     // PROTOTYPE-SETUP (Settings, Slice 1): level 1 → on to level 2 (as recorded), or approved; level 2 is final.
-    const l2 = level === 1 ? weekRoute(mode, e, week).l2 : null;
-    const next = l2 ? 'WITH_PAYROLL' : 'APPROVED';
+    // PROTOTYPE-SETUP (Timesheet update, part 2): Level 1 → the endorser (extra approval) first, when there is one.
+    const route = weekRoute(mode, e, week);
+    const next = nextAfterApproval(week.status, route);
+    const to = { WITH_ENDORSER: route.lx, WITH_PAYROLL: route.l2 }[next as 'WITH_ENDORSER' | 'WITH_PAYROLL'] ?? null;
+    const first = week.status === 'SUBMITTED' && level === 1;
+    let what = 'Approved';
+    if (week.status === 'WITH_ENDORSER') what = 'Endorsed';
     saveWeek(mode, {
         ...week,
         status: next,
-        ...(level === 1 ? { managerDecision: decision } : {}),
+        ...(first ? { managerDecision: decision } : {}),
         decision,
+        ...(to ? { sentAt: at } : {}),
         ...(next === 'APPROVED' ? { approvedEntries: week.entries, baselineEntries: null, editedAfter: undefined } : {}),
-        history: [...week.history, { at, actor: actorOf(manager, 'MANAGER'), action: 'APPROVED', detail: `${l2 ? `Approved, sent to ${stepName(l2)}` : 'Approved'}${note ? ` — ${note}` : ''}` }],
+        history: [...week.history, { at, actor: actorOf(manager, 'MANAGER'), action: 'APPROVED', detail: `${to ? `${what}, sent to ${stepName(to)}` : what}${note ? ` — ${note}` : ''}` }],
     });
     return weekItem(mode, e, weekOf(mode, e, week.weekStart), 'MANAGER', manager.id);
 };
@@ -414,14 +420,18 @@ export const payrollApproveWeek = (mode: DataMode, employeeId: string, weekStart
     const actor = { ...PAYROLL_ACTOR, name: stepName(step) };
     const decision = { by: actor, at, ...(note ? { comment: note } : {}) };
     // PROTOTYPE-SETUP (Settings, Slice 1): a team at level 1 passes it on to level 2 (as recorded); level 2 is final.
-    const l2 = step.level === 1 ? weekRoute(mode, e, week).l2 : null;
-    if (l2) {
+    // PROTOTYPE-SETUP (Timesheet update, part 2): or to the endorser first (extra approval).
+    const route = weekRoute(mode, e, week);
+    const next = nextAfterApproval(week.status, route);
+    const to = { WITH_ENDORSER: route.lx, WITH_PAYROLL: route.l2 }[next as 'WITH_ENDORSER' | 'WITH_PAYROLL'] ?? null;
+    if (to) {
         saveWeek(mode, {
             ...week,
-            status: 'WITH_PAYROLL',
+            status: next,
             managerDecision: decision,
             decision,
-            history: [...week.history, { at, actor, action: 'APPROVED', detail: `Approved, sent to ${stepName(l2)}${note ? ` — ${note}` : ''}` }],
+            sentAt: at,
+            history: [...week.history, { at, actor, action: 'APPROVED', detail: `Approved, sent to ${stepName(to)}${note ? ` — ${note}` : ''}` }],
         });
         return weekItem(mode, e, weekOf(mode, e, week.weekStart), 'PAYROLL');
     }
@@ -1107,7 +1117,7 @@ export const timesheetStatusView = (mode: DataMode, month: string): TimesheetSta
     const rows = employeesFor(mode)
         .filter(e => e.dateOfJoin <= last)
         .map(e => ({ employee: personRef(e), manager: managerRef(e), weeks: weeksSummary(mode, e, month) }));
-    const weekCounts: TimesheetStatusView['weekCounts'] = { DRAFT: 0, SUBMITTED: 0, WITH_PAYROLL: 0, APPROVED: 0, SENT_BACK: 0, CHANGE_PENDING: 0 };
+    const weekCounts: TimesheetStatusView['weekCounts'] = { DRAFT: 0, SUBMITTED: 0, WITH_ENDORSER: 0, WITH_PAYROLL: 0, APPROVED: 0, SENT_BACK: 0, CHANGE_PENDING: 0 };
     rows.forEach(r =>
         r.weeks.forEach(w => {
             weekCounts[w.status] += 1;

@@ -852,7 +852,8 @@ export interface OvertimeView {
  * PROTOTYPE-SETUP (Final batch, Slice 1): Draft → With manager (SUBMITTED) → With Payroll (WITH_PAYROLL) → Approved;
  * sent back possible at either level. The CEO (no manager) goes straight to Payroll.
  */
-export type TimesheetStatus = 'DRAFT' | 'SUBMITTED' | 'WITH_PAYROLL' | 'APPROVED' | 'SENT_BACK';
+/** PROTOTYPE-SETUP (Timesheet update, part 2): WITH_ENDORSER = the extra approval step between Level 1 and Level 2. */
+export type TimesheetStatus = 'DRAFT' | 'SUBMITTED' | 'WITH_ENDORSER' | 'WITH_PAYROLL' | 'APPROVED' | 'SENT_BACK';
 
 /** PROTOTYPE-SETUP (Final batch, Slice 1): where an entry was worked from (timesheet entries and the attendance day). */
 /** PROTOTYPE-SETUP (Attendance module): the built-in locations, or one HR added (its id). */
@@ -966,8 +967,15 @@ export interface TimesheetWeek {
      * PROTOTYPE-SETUP (Settings, Slice 1): who it's with at each level, fixed when it's submitted (a settings change
      * doesn't move a period already in flight). Older periods without one follow the current settings.
      */
-    route?: { l1: ApprovalStep | null; l2: ApprovalStep | null };
+    route?: {
+        l1: ApprovalStep | null;
+        l2: ApprovalStep | null;
+        /** PROTOTYPE-SETUP (Timesheet update, part 2): the endorser (extra approval), when it applies. */
+        lx?: ApprovalStep | null;
+    };
     submittedAt?: string;
+    /** PROTOTYPE-SETUP (Timesheet update, part 2): when it reached the step it's waiting at (approver reminders). */
+    sentAt?: string;
     autoSubmitted?: boolean;
     decision?: Decision;
     history: HistoryEvent[];
@@ -978,7 +986,7 @@ export interface TimesheetWeek {
      */
     baselineEntries?: TimesheetEntry[] | null;
     /** The status the period had when it was first edited after sending. */
-    editedAfter?: 'SUBMITTED' | 'WITH_PAYROLL' | 'APPROVED';
+    editedAfter?: 'SUBMITTED' | 'WITH_ENDORSER' | 'WITH_PAYROLL' | 'APPROVED';
     /** The manager's approval, while it's with Payroll (or after). */
     managerDecision?: Decision;
     /** Which level sent it back. */
