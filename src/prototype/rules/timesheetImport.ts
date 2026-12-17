@@ -344,6 +344,8 @@ export interface ImportContext {
     /** The company's codes (a code on the list, or any well-formed code — as the entry form allows). */
     projectCodes: string[];
     isLocked: (date: string) => boolean;
+    /** PROTOTYPE-SETUP (Timesheet update, part 2): why a date is outside the how-far-back window, else null. */
+    outsideWindow?: (date: string) => string | null;
     dateOfJoin?: string;
     /** The day's saved entries and its recorded breaks (`break:` ids). */
     existingOn: (date: string) => TimesheetEntry[];
@@ -398,6 +400,8 @@ export const analyseImport = (text: string, ctx: ImportContext): ImportPreview =
         if (same) claimed.add(same.id);
         if (same && same.description.trim() === row.description.trim()) return { ...row, skipped: IMPORT_MESSAGES.unchanged };
         if (ctx.isLocked(date)) return bad(IMPORT_MESSAGES.locked);
+        const tooOld = ctx.outsideWindow?.(date);
+        if (tooOld) return bad(tooOld);
         if (ctx.dateOfJoin && date < ctx.dateOfJoin) return bad(IMPORT_MESSAGES.beforeJoining);
         if (date > addDays(ctx.today, 30)) return bad(IMPORT_MESSAGES.future);
         const start = parseImportTime(row.start);

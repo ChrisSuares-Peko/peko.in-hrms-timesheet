@@ -33,7 +33,7 @@ import {
     approvalDraftOf,
     useSettingsDraft,
 } from './settingsUi';
-import { ApprovalCard, SubmissionCard, type SubmissionDraft } from './TsSubmissionCards';
+import { ApprovalCard, SubmissionCard, type SubmissionDraft, WindowCard } from './TsSubmissionCards';
 import { runAutoSubmitNow } from '../../api';
 import type { AtsSettings, TsRules } from '../../types';
 import { usePayrollScope } from '../usePayrollAts';
@@ -50,6 +50,7 @@ interface Draft {
     submission: SubmissionDraft;
     tsApprSubmit: boolean;
     tsApprChange: boolean;
+    tsWindow: number;
     approvers: ApprovalDraft;
 }
 
@@ -68,6 +69,7 @@ const pick = (s: AtsSettings): Draft => ({
     },
     tsApprSubmit: s.tsApprSubmit,
     tsApprChange: s.tsApprChange,
+    tsWindow: s.tsWindow,
     approvers: approvalDraftOf(s, 'timesheet'),
 });
 
@@ -84,6 +86,7 @@ const toBody = (d: Draft) => ({
     tsAuto: d.submission.tsAuto,
     tsApprSubmit: d.tsApprSubmit,
     tsApprChange: d.tsApprChange,
+    tsWindow: d.tsWindow,
     timesheetApproval: {
         enabled: d.tsApprSubmit || d.tsApprChange,
         submissionWeekday: d.submission.submissionWeekday,
@@ -335,6 +338,8 @@ const TimesheetSettingsForm = ({ hidden, activeProjects, onViewCodes }: { hidden
                         onRunNow={runAutoSubmit}
                         running={running}
                     />
+
+                    <WindowCard value={draft.tsWindow} onChange={tsWindow => set({ tsWindow })} />
 
                     <ApprovalCard
                         submit={draft.tsApprSubmit}

@@ -1,7 +1,7 @@
 // PROTOTYPE-SETUP (Timesheet update): Payroll settings → Timesheet → Submission (how often, and auto-submit) and
 // Approval (two switches, one approval flow), from the prototype's TsSubmitPanel and TsApprovalPanel. Both apply
 // straight away once saved (not dated).
-import { Button, Card, Flex, Select, Switch, TimePicker, Typography } from 'antd';
+import { Button, Card, Flex, InputNumber, Select, Switch, TimePicker, Typography } from 'antd';
 import dayjs from 'dayjs';
 
 import StatusTag from '@src/components/peko/StatusTag';
@@ -177,3 +177,33 @@ export const ApprovalCard = ({
         </Card>
     );
 };
+
+/** PROTOTYPE-SETUP (Timesheet update, part 2): how far back employees can log or change time (0 = no limit). */
+export const WindowCard = ({ value, onChange }: { value: number; onChange: (tsWindow: number) => void }) => (
+    <Card
+        size="small"
+        title={
+            <CardTitle
+                title="How far back employees can log or change time"
+                tip="Covers adding, editing and deleting entries, and uploading a timesheet file. Older days are read-only for the employee; HR and managers can still change them. Months are never locked, so this stops changes to old payroll months."
+            />
+        }
+        data-ts-window
+    >
+        <Flex align="center" gap={8} wrap="wrap">
+            <Text className="text-[13px] font-medium">Days back</Text>
+            <InputNumber
+                min={0}
+                max={3650}
+                precision={0}
+                value={value}
+                onChange={n => onChange(Math.max(0, Math.round(Number(n ?? 0))))}
+                className="!w-[90px]"
+                aria-label="Days back"
+            />
+            <Text type="secondary" className="text-xs">
+                days (0 = no limit)
+            </Text>
+        </Flex>
+    </Card>
+);

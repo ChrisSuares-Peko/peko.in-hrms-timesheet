@@ -39,7 +39,7 @@ import type {
     WorkLocation,
 } from '@src/domains/attendanceTimesheet/types';
 
-import { DEFAULT_NON_PROJECT, LEGACY_PROJECT_NAMES, DEMO_PROJECTS, TS_DEFAULT_RULES } from './timesheetDefaults';
+import { DEFAULT_NON_PROJECT, LEGACY_PROJECT_NAMES, DEMO_PROJECTS, TS_DEFAULT_RULES, TS_EXTRA_DEFAULTS } from './timesheetDefaults';
 
 // ---- errors -------------------------------------------------------------------------------------------------
 
@@ -378,6 +378,7 @@ export const DEFAULT_SETTINGS: AtsSettings = {
     tsAuto: true,
     tsApprSubmit: true,
     tsApprChange: true,
+    ...TS_EXTRA_DEFAULTS,
     projectsOn: false,
     projReq: 'required',
     subOn: false,

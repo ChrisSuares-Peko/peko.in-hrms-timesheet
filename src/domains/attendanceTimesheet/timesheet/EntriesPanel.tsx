@@ -319,7 +319,7 @@ const EntriesPanel = ({
         <div className="min-w-0" onClick={e => e.stopPropagation()}>
             {day.locked && (
                 <div className="mb-2 flex items-center gap-1.5 text-xs text-[var(--peko-muted)]">
-                    <LockOutlined /> Payroll processed for this month. Read-only.
+                    <LockOutlined /> {day.windowLocked ? day.lockReason : 'Payroll processed for this month. Read-only.'}
                 </div>
             )}
             {showChips && (

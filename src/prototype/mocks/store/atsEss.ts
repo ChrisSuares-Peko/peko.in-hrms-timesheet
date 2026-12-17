@@ -87,7 +87,7 @@ import {
 } from '@src/prototype/rules/attendanceEngine';
 import { attTrackedOn, attendanceWasOn } from '@src/prototype/rules/attendanceSettings';
 import { countsAgainstLimit } from '@src/prototype/rules/reimbursements';
-import { type ShortItem, filingFieldsOf, needsApproval, shortText, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
+import { type ShortItem, filingFieldsOf, needsApproval, shortText, tsEditable, tsRulesOn, windowRowText, windowText } from '@src/prototype/rules/timesheetEngine';
 import {
     EDITED_AFTER_TEXT,
     SubmissionAcknowledgement,
@@ -788,6 +788,10 @@ const assertTimesheets = (mode: DataMode) => {
 const assertDayEditable = (mode: DataMode, e: MockEmployee, date: string) => {
     if (date < e.dateOfJoin) throw new RuleError('That day is before your joining date.', 400);
     if (isDayLocked(mode, date)) throw new RuleError(lockReasonFor(date));
+    // PROTOTYPE-SETUP (Timesheet update, part 2): only within HR's how-far-back window (these endpoints are the
+    // employee's own; HR and managers aren't limited).
+    const { tsWindow } = getSettings(mode);
+    if (!tsEditable(date, today(), tsWindow)) throw new RuleError(windowText(tsWindow), 400);
 };
 
 /** PROTOTYPE-SETUP (HR rules, Slice 3): entries can't overlap recorded breaks either. */
@@ -833,6 +837,8 @@ const saveEdited = (mode: DataMode, e: MockEmployee, week: TimesheetWeek, entrie
 
 export const addEntry = (mode: DataMode, e: MockEmployee, input: TimesheetEntryInput) => {
     assertTimesheets(mode);
+    // PROTOTYPE-SETUP (Timesheet update, part 2): a day the employee can't change is refused before the entry's checks.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(input?.date ?? '')) assertDayEditable(mode, e, input.date);
     const week = weekOf(mode, e, input?.date ?? '');
     const clean = checkEntry(mode, input, withBreaks(mode, e, input?.date, week.entries));
     assertDayEditable(mode, e, clean.date);
@@ -851,6 +857,8 @@ const importContext = (mode: DataMode, e: MockEmployee): ImportContext => {
         fields: filing.fields,
         projectCodes: filing.projectCodes,
         isLocked: d => isDayLocked(mode, d),
+        // PROTOTYPE-SETUP (Timesheet update, part 2): rows older than the how-far-back window are refused.
+        outsideWindow: d => (tsEditable(d, today(), settingsNow.tsWindow) ? null : windowRowText(settingsNow.tsWindow)),
         dateOfJoin: e.dateOfJoin,
         existingOn: d => withBreaks(mode, e, d, weekOf(mode, e, d).entries.filter(x => x.date === d)),
         // PROTOTYPE-SETUP (Timesheet module): the project settings and each date's week rules, as for an entry.
@@ -1072,7 +1080,7 @@ export const submitWeek = (mode: DataMode, e: MockEmployee, periodStart: string,
     const view = weekView(mode, e, periodStart);
     const { week } = view;
     if (week.weekStart > today()) throw new RuleError("You can't submit a period that hasn't started.");
-    if (!canSubmitPeriod({ status: week.status, allDaysLocked: view.days.every(d => d.locked), start: week.weekStart, today: today() })) {
+    if (!canSubmitPeriod({ status: week.status, allDaysLocked: view.days.every(d => d.locked && !d.windowLocked), start: week.weekStart, today: today() })) {
         const why: Record<string, string> = {
             SUBMITTED: `This timesheet is already with ${view.employee.managerName ?? 'your manager'}.`,
             WITH_PAYROLL: 'This timesheet is already with Payroll.',

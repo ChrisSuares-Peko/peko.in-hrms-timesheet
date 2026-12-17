@@ -77,7 +77,7 @@ import {
     switchesOf,
 } from '@src/prototype/rules/attendanceSettings';
 import { COMP_OFF, COMP_OFF_NAME, LOP, LOP_NAME, departmentHead, migrateLeavePolicy, typeLabel } from '@src/prototype/rules/leave';
-import { type TsRow, activeProjectCodes, timesheetEndorserStep, dayGaps, dayTarget, filingFieldsOf, isDue, loggedMins, shortList, timesheetSettingsOf, tsOvertimeMins, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
+import { type TsRow, activeProjectCodes, timesheetEndorserStep, tsEditable, windowText, dayGaps, dayTarget, filingFieldsOf, isDue, loggedMins, shortList, timesheetSettingsOf, tsOvertimeMins, tsRulesOn } from '@src/prototype/rules/timesheetEngine';
 import {
     autoSubmitDateFor,
     autoSubmitText,
@@ -836,6 +836,12 @@ export const timesheetDay = (mode: DataMode, e: MockEmployee, date: string, entr
         locked = true;
         lockReason = 'Before your joining date.';
     }
+    // PROTOTYPE-SETUP (Timesheet update, part 2): older than HR's how-far-back window — read-only for the employee.
+    const windowLocked = !locked && hasTimesheets(settings.mode) && !tsEditable(date, t, settings.tsWindow);
+    if (windowLocked) {
+        locked = true;
+        lockReason = windowText(settings.tsWindow);
+    }
     return {
         date,
         window: { ...window, expectedMinutes: target },
@@ -853,6 +859,7 @@ export const timesheetDay = (mode: DataMode, e: MockEmployee, date: string, entr
         ...(flag ? { outsideCheckIn: { ...flag, ...(pending ? { pendingCorrection: { id: pending.id, statusLabel: pending.statusLabel } } : {}) } } : {}),
         locked,
         ...(lockReason ? { lockReason } : {}),
+        ...(windowLocked ? { windowLocked: true } : {}),
     };
 };
 
@@ -877,7 +884,8 @@ export const weekView = (
     const start = week.weekStart;
     const end = periodEndOf(week);
     const days = periodDates(week).map(d => timesheetDay(mode, e, d, week.entries));
-    const allDaysLocked = days.every(d => d.locked);
+    // A period whose days are only past the how-far-back window can still be submitted.
+    const allDaysLocked = days.every(d => d.locked && !d.windowLocked);
     const approvalEnabled = settings.timesheetApproval.enabled;
     const manager = managerOf(e);
     const t = today();

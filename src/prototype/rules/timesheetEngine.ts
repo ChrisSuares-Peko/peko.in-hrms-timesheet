@@ -6,7 +6,7 @@
 import type { ApprovalStep, AtsMode, AtsSettings, ShortItem, TimesheetFields, TsCode, TsGap, TsProject, TsRuleSnapshot, TsRules } from '@src/domains/attendanceTimesheet/types';
 
 import { MINUTES_PER_DAY, addDays, clockOf, displayTime, entryEndMinutes, entryMins, entryStartMinutes, isTimed, weekStartOf } from './attendance';
-import { DEFAULT_NON_PROJECT, DEMO_PROJECTS, LEGACY_PROJECT_NAMES, TS_DATED_KEYS, TS_DEFAULT_RULES } from './timesheetDefaults';
+import { DEFAULT_NON_PROJECT, DEMO_PROJECTS, LEGACY_PROJECT_NAMES, TS_DATED_KEYS, TS_DEFAULT_RULES, TS_EXTRA_DEFAULTS } from './timesheetDefaults';
 
 export type { ShortItem, TsGap };
 
@@ -151,6 +151,44 @@ export const approvalSwitchesOf = (s: Partial<Pick<AtsSettings, 'tsApprSubmit' |
     };
 };
 
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): how far back, reminders and the week start — from a stored shape or a
+ * request body (`cur` = the values to keep when a value is missing or invalid).
+ */
+export type TsExtras = typeof TS_EXTRA_DEFAULTS;
+export const tsExtrasOf = (s: Partial<Record<keyof TsExtras, unknown>> | Partial<TsExtras> | undefined, cur: TsExtras = TS_EXTRA_DEFAULTS): TsExtras => {
+    const whole = (v: unknown, min: number, max: number, fallback: number) => {
+        const n = Number(v);
+        return v !== null && v !== '' && Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : fallback;
+    };
+    const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+    return {
+        tsWindow: whole(s?.tsWindow, 0, 3650, cur.tsWindow),
+        remDue: flag(s?.remDue, cur.remDue),
+        remDueTime: typeof s?.remDueTime === 'string' && /^\d\d:\d\d$/.test(s.remDueTime) ? s.remDueTime : cur.remDueTime,
+        remLate: flag(s?.remLate, cur.remLate),
+        remLateDays: whole(s?.remLateDays, 1, 60, cur.remLateDays),
+        remAppr: flag(s?.remAppr, cur.remAppr),
+        remApprDays: whole(s?.remApprDays, 1, 60, cur.remApprDays),
+        weekStart: whole(s?.weekStart, 0, 6, cur.weekStart),
+    };
+};
+
+/** Days between two ISO dates (b − a). */
+const daysApart = (a: string, b: string) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86400000);
+
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): can the employee add, edit, delete or upload entries on this day? Only
+ * within `window` days of today (0 = no limit); later days are fine. HR and managers aren't limited.
+ */
+export const tsEditable = (date: string, today: string, window: number) => !window || daysApart(date, today) <= window;
+
+/** The entry panel's line, and the server's error. */
+export const windowText = (window: number) => `Time can only be logged or changed for the last ${window} days. Contact HR to change this day.`;
+
+/** An upload row's reason. */
+export const windowRowText = (window: number) => `Older than ${window} days: can’t be changed`;
+
 /** Full approval (both switches) · Partial (one of them) · No approval. */
 export type ApprovalLevel = 'full' | 'submit' | 'change' | 'none';
 
@@ -211,6 +249,7 @@ export const timesheetSettingsOf = (s: StoredTs) => {
         // PROTOTYPE-SETUP (Timesheet update): the two approval switches and auto-submit replace the one "Timesheet
         // approval" switch; a company that never saved them keeps what that switch did (on = both, and auto-submit).
         ...approvalSwitchesOf(s),
+        ...tsExtrasOf(s),
         projectsOn: typeof s.projectsOn === 'boolean' ? s.projectsOn : f?.projectCode === true,
         projReq: s.projReq === 'optional' ? ('optional' as const) : ('required' as const),
         subOn: s.subOn === true,

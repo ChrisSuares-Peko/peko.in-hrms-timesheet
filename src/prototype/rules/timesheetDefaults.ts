@@ -20,6 +20,21 @@ export const TS_DEFAULT_RULES: TsRules = {
     breakMinutes: 60,
 };
 
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): how far back employees can log or change time (30 days), the reminders
+ * (before the deadline at 5:00 PM, late and approvers every 2 days) and the payroll cycle's first weekday (Monday).
+ */
+export const TS_EXTRA_DEFAULTS = {
+    tsWindow: 30,
+    remDue: true,
+    remDueTime: '17:00',
+    remLate: true,
+    remLateDays: 2,
+    remAppr: true,
+    remApprDays: 2,
+    weekStart: 1,
+};
+
 /** The keys that apply from next week (the rest apply straight away). */
 export const TS_DATED_KEYS = [
     'tsEntry',

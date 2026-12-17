@@ -56,7 +56,7 @@ Source: the docs commit `7cde509`; plan section 8. Steps:
 
 1. Extra approval (Level 1 → With endorser → Level 2, no condition) — done
 2. Email notifications on submit / resubmit — done
-3. How far back (`tsWindow`) — pending
+3. How far back (`tsWindow`) — done
 4. Reminders — pending
 5. Hours by project — pending
 6. Week start from the payroll cycle — pending
@@ -185,6 +185,15 @@ Update run (17 Dec 2026):
   (Level 1 → endorser → Level 2) sends no new email: the spec asks for one on submit / resubmit only. Notices to a
   person open My team → Approvals; to Admin / HR they have no link yet (no Payroll notification link exists for
   timesheets). The card reads "Email notifications" on the Timesheet tab and stays when both approval switches are off.
+
+- **T28 How far back.** `tsWindow` (default 30, 0 = no limit) counts calendar days back from today; future days are
+  never limited. The server checks the entry's date (and, on an edit, both the old and the new date) before anything
+  else, so an old day gets "Time can only be logged or changed for the last 30 days. Contact HR to change this day."
+  rather than a field error. Upload rows get "Older than 30 days: can’t be changed" after the payroll-lock check. The
+  week view marks those days `locked` with that reason and `windowLocked`, so the screens (entry panel, list view,
+  timeline, Overview card) keep using `locked`; a period whose days are only past the window can still be submitted.
+  Managers and HR have no entry-editing endpoints in this code base, so "not limited" needs no code. Break
+  descriptions (on the attendance record) aren't limited.
 
 ---
 

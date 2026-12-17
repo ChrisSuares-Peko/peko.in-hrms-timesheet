@@ -481,6 +481,19 @@ export interface AtsSettings {
     tsAuto: boolean;
     tsApprSubmit: boolean;
     tsApprChange: boolean;
+    /** PROTOTYPE-SETUP (Timesheet update, part 2): how far back employees can log or change time (days, 0 = no limit). */
+    tsWindow: number;
+    /** PROTOTYPE-SETUP (Timesheet update, part 2): Reminders — before the deadline (at a time), when late and to
+     *  approvers (every N days). Apply straight away. */
+    remDue: boolean;
+    remDueTime: string;
+    remLate: boolean;
+    remLateDays: number;
+    remAppr: boolean;
+    remApprDays: number;
+    /** PROTOTYPE-SETUP (Timesheet update, part 2): the payroll cycle's first weekday (0 = Sunday … 6 = Saturday; 1 =
+     *  Monday by default). Every timesheet week starts on it. */
+    weekStart: number;
     /** PROTOTYPE-SETUP (Timesheet module): project codes (apply straight away). */
     projectsOn: boolean;
     projReq: 'required' | 'optional';
@@ -1073,6 +1086,9 @@ export interface TimesheetLeaveRow {
 }
 
 export interface TimesheetDay {
+    /** PROTOTYPE-SETUP (Timesheet update, part 2): locked only because it's older than the how-far-back window (the
+     *  period can still be submitted). */
+    windowLocked?: boolean;
     date: string;
     window: DayWindow;
     attendance: AttendanceDay;

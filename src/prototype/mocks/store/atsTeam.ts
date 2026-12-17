@@ -84,7 +84,7 @@ import {
     switchesOf,
 } from '@src/prototype/rules/attendanceSettings';
 import { MATERNITY_CHILD_LABEL, daysText, eventDateLabel, eventInfoText, isMaternity, sandwichOf, shortDate, typeLabel } from '@src/prototype/rules/leave';
-import { type ShortItem, activeProjectCodes, filingFieldsOf, sameTsRules, snapshotTsRules, tsRulesFrom, tsRulesOf } from '@src/prototype/rules/timesheetEngine';
+import { type ShortItem, activeProjectCodes, filingFieldsOf, sameTsRules, snapshotTsRules, tsExtrasOf, tsRulesFrom, tsRulesOf } from '@src/prototype/rules/timesheetEngine';
 import { autoSubmitOn, isAutoSubmitDue, nextAfterApproval, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
 
 import { notifyDispute } from './atsDisputes';
@@ -1344,6 +1344,8 @@ const timesheetFrom = (b: Partial<AtsSettings>, cur: AtsSettings) => {
         breakMinutes: rules.breakMinutes,
         tsHist: cur.tsHist,
         ...approvalSwitchesFrom(b, cur),
+        // PROTOTYPE-SETUP (Timesheet update, part 2): how far back, reminders and the payroll cycle's week start.
+        ...tsExtrasOf(b, tsExtrasOf(cur)),
         projectsOn: typeof (legacy.projectsOn ?? b.projectsOn) === 'boolean' ? Boolean(legacy.projectsOn ?? b.projectsOn) : cur.projectsOn,
         projReq: b.projReq === 'required' || b.projReq === 'optional' ? b.projReq : cur.projReq,
         subOn: typeof b.subOn === 'boolean' ? b.subOn : cur.subOn,
