@@ -44,6 +44,12 @@ working day needs at least 8h. …", the chip "Partial · changes only" and the 
 375px: columns stack, no horizontal overflow. No new console errors (the remaining ones are pre-existing: the
 sidebar's `stringLabel`, external fonts, antd deprecations).
 
+Re-run of the kickoff (17 Dec 2026, same docs as `8f8661e`): nothing left to build. The kickoff's test list is covered
+(entry mode, overlaps on / off, lunch, per-day × working days, fixed total, daily minimum, daily / weekly / monthly
+submission, approval submit / change / both / none, timesheet only vs both, missing check-out, half-day leave) in
+`rules/__tests__/timesheetEngine|timesheetFiling|timesheetImportProjects` and `mocks/store/__tests__/atsTimesheet*`.
+The Team timesheets and Payroll notes match T19 / T24. Type-check clean; 673 pass, the same 4 fail (T25).
+
 ## Decisions
 
 - **T1 Filing frequency stays.** The prototype is weekly only, but daily / monthly filing exists and the notes keep
