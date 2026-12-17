@@ -136,8 +136,29 @@ export const WEEKDAYS: Weekday[] = [
 
 export const weekdayOf = (iso: string): Weekday => WEEKDAYS[(parseIso(iso).getDay() + 6) % 7];
 
-/** Weeks run Monday–Sunday. */
-export const weekStartOf = (iso: string) => addDays(iso, -((parseIso(iso).getDay() + 6) % 7));
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): weeks start on the payroll cycle's first weekday (0 = Sunday … 6 =
+ * Saturday; Monday by default). The store applies the company's value on every settings read; the screens apply the
+ * one the week view returns. Every week calculation goes through weekStartOf, so it follows.
+ */
+let WEEK_START_DAY = 1;
+export const setWeekStart = (day: number) => {
+    if (Number.isInteger(day) && day >= 0 && day <= 6) WEEK_START_DAY = day;
+};
+export const weekStartDay = () => WEEK_START_DAY;
+
+/** The first day of `iso`'s week (a Monday by default). */
+export const weekStartOf = (iso: string, start: number = WEEK_START_DAY) => addDays(iso, -((parseIso(iso).getDay() - start + 7) % 7));
+
+/** The weekdays in week order (MONDAY … SUNDAY by default; SUNDAY … SATURDAY with a Sunday week). */
+export const weekdayOrder = (start: number = WEEK_START_DAY): Weekday[] => Array.from({ length: 7 }, (_, i) => WEEKDAYS[(start + i + 6) % 7]);
+
+/** "Monday to Sunday" */
+export const weekSpanText = (start: number = WEEK_START_DAY) => {
+    const order = weekdayOrder(start);
+    const name = (w: Weekday) => w.charAt(0) + w.slice(1).toLowerCase();
+    return `${name(order[0])} to ${name(order[6])}`;
+};
 
 export const weekDates = (weekStart: string) => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 

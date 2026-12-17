@@ -14,7 +14,7 @@ import { Button, Skeleton } from 'antd';
 import dayjs from 'dayjs';
 
 import { ESS_CARD } from '@src/components/ess/essTokens';
-import { addDays, monthDates, weekStartOf } from '@src/prototype/rules/attendance';
+import { addDays, monthDates, weekStartDay, weekStartOf, weekdayOrder } from '@src/prototype/rules/attendance';
 
 import type { TimesheetDayState, TimesheetMonthView } from '../types';
 import { calendarMonths } from './useCalendarMonths';
@@ -85,7 +85,8 @@ interface MiniMonthProps extends Pick<Calendar3Props, 'today' | 'selected' | 'in
 
 const MiniMonth = ({ month, view, side, today, selected, inRange, approvalEnabled, onPick }: MiniMonthProps) => {
     const dates = monthDates(month);
-    const lead = (dayjs(dates[0]).day() + 6) % 7;
+    // PROTOTYPE-SETUP (Timesheet update, part 2): columns start on the payroll cycle's first weekday.
+    const lead = (dayjs(dates[0]).day() - weekStartDay() + 7) % 7;
     const stateOf = (info: DayInfo): CalState => {
         if (info.state === 'leave') return 'leave';
         if (approvalEnabled && info.state === 'saved') return 'saved';
@@ -100,7 +101,7 @@ const MiniMonth = ({ month, view, side, today, selected, inRange, approvalEnable
                 <Skeleton active title={false} paragraph={{ rows: 5 }} />
             ) : (
                 <div className="grid grid-cols-7 gap-[2px]">
-                    {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+                    {weekdayOrder().map(w => w.charAt(0)).map((d, i) => (
                         <span key={`h${i}`} className="pb-0.5 text-center text-[10px] text-[var(--peko-muted)]">
                             {d}
                         </span>

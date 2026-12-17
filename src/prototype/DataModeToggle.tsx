@@ -68,6 +68,7 @@ const DataModeToggle = () => {
     const { role, id } = useAppSelector(state => state.reducer.auth);
     const scope = { userType: role || 'corporate', userId: id || 1001 };
     const [atsMode, setAtsMode] = useState<AtsMode | null>(null);
+    const [weekStart, setWeekStartDay] = useState<number | null>(null);
     const [payroll, setPayroll] = useState<PayrollDemo | null>(null);
     const [persona, setPersona] = useState<{ name: string; status: 'PROBATION' | 'ACTIVE' } | null>(null);
     const loadPayroll = () => {
@@ -83,7 +84,11 @@ const DataModeToggle = () => {
     };
 
     useEffect(() => {
-        getAtsSettings(scope).then(s => s && setAtsMode(s.mode));
+        getAtsSettings(scope).then(s => {
+            if (!s) return;
+            setAtsMode(s.mode);
+            setWeekStartDay(s.weekStart);
+        });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [role, id]);
 
@@ -115,6 +120,14 @@ const DataModeToggle = () => {
     const switchAtsMode = async (next: AtsMode) => {
         if (next === atsMode) return;
         const res = await updateAtsSettings(scope, { mode: next });
+        if (res) reloadAfterPersist();
+    };
+
+    // PROTOTYPE-SETUP (Timesheet update, part 2): the payroll cycle's first weekday (the real setting lives with the
+    // payroll cycle); every timesheet week follows it. Drafts are regrouped.
+    const switchWeekStart = async (day: number) => {
+        if (day === weekStart) return;
+        const res = await updateAtsSettings(scope, { weekStart: day });
         if (res) reloadAfterPersist();
     };
 
@@ -188,6 +201,17 @@ const DataModeToggle = () => {
             })),
         },
         { type: 'divider' },
+        {
+            key: 'week-start',
+            type: 'group',
+            label: 'Payroll cycle: weeks start on',
+            children: [
+                [1, 'Monday'],
+                [0, 'Sunday'],
+                [6, 'Saturday'],
+            ].map(([d, name]) => ({ key: `week:${d}`, label: `${weekStart === d ? '✓ ' : ''}${name}` })),
+        },
+        { type: 'divider' },
         { key: 'payroll', type: 'group', label: 'Payroll (demo)', children: payrollItems },
         { type: 'divider' },
         {
@@ -210,6 +234,7 @@ const DataModeToggle = () => {
 
     const onClick: MenuProps['onClick'] = ({ key }) => {
         if (key.startsWith('mode:')) switchAtsMode(key.slice(5) as AtsMode);
+        else if (key.startsWith('week:')) switchWeekStart(Number(key.slice(5)));
         else if (key === 'simulate') simulate();
         else if (key === 'reset-check-in') resetCheckIn();
         else if (key === 'reset') reset();

@@ -14,6 +14,7 @@ import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 
 import StatusTag from '@src/components/peko/StatusTag';
+import { weekStartOf } from '@src/prototype/rules/attendance';
 
 import { getTeamMonth, getTeamWeek } from '../api';
 import { NoTeamEmpty, PersonCell } from './teamShared';
@@ -28,7 +29,8 @@ type WeekRow = TeamWeekGrid['rows'][number];
 type MonthRow = TeamMonthSummary['rows'][number];
 type Cell = WeekRow['days'][number];
 
-const mondayOf = (d: dayjs.Dayjs) => d.subtract((d.day() + 6) % 7, 'day').startOf('day');
+// PROTOTYPE-SETUP (Timesheet update, part 2): the week's first day (the payroll cycle's; Monday by default).
+const mondayOf = (d: dayjs.Dayjs) => dayjs(weekStartOf(d.format('YYYY-MM-DD')));
 const iso = (d: dayjs.Dayjs) => d.format('YYYY-MM-DD');
 
 const MARKER: Record<GridMarker, { label: string; short: string; className: string }> = {

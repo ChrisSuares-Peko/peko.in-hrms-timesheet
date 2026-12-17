@@ -59,7 +59,7 @@ Source: the docs commit `7cde509`; plan section 8. Steps:
 3. How far back (`tsWindow`) — done
 4. Reminders — done
 5. Hours by project — done
-6. Week start from the payroll cycle — pending
+6. Week start from the payroll cycle — done
 7. Docs: API notes, this log — pending
 
 ## Decisions
@@ -212,6 +212,17 @@ Update run (17 Dec 2026):
   period edited after approval is a draft again, so its entries drop out until it's re-approved). Rows: "No project
   code" for entries without one; BREAK / ADMIN / TRAINING … are "non-project"; archived projects are included and
   marked. Bar colours are a stable colour per project code (the report doesn't depend on the settings' order).
+
+- **T31 Week start from the payroll cycle.** The payroll cycle mock has no week-start field, so the first weekday is
+  stored as `weekStart` (0 = Sunday … 6 = Saturday, default 1 = Monday) in the company settings and set from Demo
+  controls → "Payroll cycle: weeks start on" (the settings PUT with `weekStart`; the change log shows the day). Every
+  week calculation reads one value in `rules/attendance.ts` (`weekStartOf`, `weekdayOrder`, `weekSpanText`): the
+  server sets it on every settings read, the client from `weekStartDay` in the week view and from the settings
+  response. That covers week ranges, the across-the-week rule, dated rule changes ("from next week" = the next first
+  weekday), weekly submission, the auto-submit day and the Timesheet / My team calendars. A change regroups drafts
+  like a frequency change; submitted, approved and sent-back periods keep their dates, and the new weeks are clipped
+  around them (so the week after a change can be shorter). Attendance and Leave calendars stay Monday-first: the
+  update names only timesheet weeks. Tests: a Sunday week (rules and store).
 
 ---
 

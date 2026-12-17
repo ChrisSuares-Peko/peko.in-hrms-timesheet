@@ -7,7 +7,7 @@ import { LockOutlined, WarningFilled } from '@ant-design/icons';
 import { Button, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 
-import { DAY_STATUS_LABEL, addDays, formatDuration, weekDates, weeksOverlappingMonth } from '@src/prototype/rules/attendance';
+import { DAY_STATUS_LABEL, addDays, formatDuration, weekDates, weekdayOrder, weeksOverlappingMonth } from '@src/prototype/rules/attendance';
 
 import { shortHours } from './managerHelpers';
 import { fmtWeekRange } from '../../components/format';
@@ -27,7 +27,8 @@ export interface MonthViewProps {
 type MonthDay = TimesheetMonthView['days'][number];
 
 const OFF: DayStatus[] = ['weekly-off', 'holiday', 'on-leave'];
-const HEAD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** PROTOTYPE-SETUP (Timesheet update, part 2): in week order (the payroll cycle's first weekday first). */
+const head = () => weekdayOrder().map(w => w.charAt(0) + w.slice(1, 3).toLowerCase());
 
 const cellTone = (d: MonthDay, today: string) => {
     if (d.status === 'on-leave') return 'bg-purple-50';
@@ -77,7 +78,7 @@ const ManagerMonthView = ({ month, today, atsMode, selected, onOpenDay, onOpenWe
 
             <div className="min-w-0 rounded-lg border border-solid border-[var(--peko-border)] bg-white p-2 sm:p-3">
                 <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] font-medium uppercase text-[var(--peko-muted)]">
-                    {HEAD.map(h => (
+                    {head().map(h => (
                         <span key={h}>{h}</span>
                     ))}
                 </div>

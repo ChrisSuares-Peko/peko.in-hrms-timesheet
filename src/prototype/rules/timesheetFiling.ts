@@ -21,6 +21,7 @@ import {
     MINUTES_PER_DAY,
     PROJECT_CODE_RE,
     WEEKDAYS,
+    weekSpanText,
     addDays,
     clockOf,
     displayTime,
@@ -190,12 +191,13 @@ export const autoSubmitText = (s: FilingSchedule) => {
     return `Auto-submits ${when} at ${at}.`;
 };
 
-/** Payroll settings → Timesheet → Submission, the line under "Submit timesheets". */
-export const FREQUENCY_LINE: Record<FilingFrequency, string> = {
-    DAILY: 'Each working day is submitted on its own, once it’s fully logged.',
-    WEEKLY: 'One submission a week, covering Monday to Sunday.',
-    MONTHLY: 'One submission a month, covering every working day in it.',
-};
+/** Payroll settings → Timesheet → Submission, the line under "Submit timesheets" (the week as the payroll cycle runs it). */
+export const frequencyLine = (f: FilingFrequency) =>
+    ({
+        DAILY: 'Each working day is submitted on its own, once it’s fully logged.',
+        WEEKLY: `One submission a week, covering ${weekSpanText()}.`,
+        MONTHLY: 'One submission a month, covering every working day in it.',
+    })[f];
 
 /** "23:00" → 1380 */
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));

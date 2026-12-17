@@ -1120,6 +1120,8 @@ export interface TimesheetDay {
 export type TimesheetEditMode = 'direct' | 'locked' | 'read-only';
 
 export interface TimesheetWeekView {
+    /** PROTOTYPE-SETUP (Timesheet update, part 2): the payroll cycle's first weekday (0 = Sunday … 6; 1 = Monday). */
+    weekStartDay?: number;
     employee: PersonRef & { dateOfJoin: string; managerName: string | null };
     week: TimesheetWeek;
     days: TimesheetDay[];

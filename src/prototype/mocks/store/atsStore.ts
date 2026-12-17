@@ -59,6 +59,7 @@ import {
     startTrail,
     type RouteContext,
     stepName,
+    setWeekStart,
 } from '@src/prototype/rules/attendance';
 import { type ShiftEntry, activeSessionDay, checkInLocationOf, checkOutLocationOf, disputeProblem, isMissingCheckOut, placeText, scheduleOn } from '@src/prototype/rules/attendanceEngine';
 import {
@@ -149,8 +150,13 @@ export const lastMonth = () => monthOf(monthsAgo(1, 1));
  */
 export const getSettings = (mode: DataMode): AtsSettings => {
     runAttendanceOffJob(mode);
-    const s = atsSettings.get(mode);
-    return {
+    const merged = readSettings(atsSettings.get(mode));
+    // PROTOTYPE-SETUP (Timesheet update, part 2): every week calculation starts on the payroll cycle's first weekday.
+    setWeekStart(merged.weekStart);
+    return merged;
+};
+
+const readSettings = (s: AtsSettings): AtsSettings => ({
         ...DEFAULT_SETTINGS,
         ...s,
         // PROTOTYPE-SETUP (Timesheet update): timesheetApproval (with `enabled` derived from the two approval switches)
@@ -173,8 +179,7 @@ export const getSettings = (mode: DataMode): AtsSettings => {
         essShow: essShowOf(s),
         ...attendanceSettingsOf(s),
         ...timesheetOf(s),
-    };
-};
+    });
 
 /**
  * PROTOTYPE-SETUP (Timesheet module): the timesheet settings (dated rules, project codes, breaks) from any stored
@@ -892,6 +897,8 @@ export const weekView = (
     const tracked = hasTimesheets(settings.mode);
     return {
         employee: { ...personRef(e), dateOfJoin: e.dateOfJoin, managerName: manager?.fullName ?? null },
+        // PROTOTYPE-SETUP (Timesheet update, part 2): the payroll cycle's first weekday, for the client's calendars.
+        weekStartDay: settings.weekStart,
         week,
         days,
         level2: settings.level2.timesheet,

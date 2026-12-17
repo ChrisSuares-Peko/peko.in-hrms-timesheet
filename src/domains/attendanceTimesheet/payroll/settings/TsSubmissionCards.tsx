@@ -7,9 +7,9 @@ import { Button, Card, Flex, InputNumber, Select, Switch, TimePicker, Typography
 import dayjs from 'dayjs';
 
 import StatusTag from '@src/components/peko/StatusTag';
-import { WEEKDAYS } from '@src/prototype/rules/attendance';
+import { weekSpanText, weekdayOrder } from '@src/prototype/rules/attendance';
 import { APPROVAL_LEVEL_TEXT, approvalLevel } from '@src/prototype/rules/timesheetEngine';
-import { FREQUENCY_LINE, PERIOD_NOUN } from '@src/prototype/rules/timesheetFiling';
+import { PERIOD_NOUN, frequencyLine } from '@src/prototype/rules/timesheetFiling';
 
 import { CardTitle } from './settingsUi';
 import type { FilingFrequency, Weekday } from '../../types';
@@ -60,7 +60,7 @@ export const SubmissionCard = ({
                             aria-label="Submit timesheets"
                         />
                         <Text type="secondary" className="text-xs">
-                            {FREQUENCY_LINE[v.frequency]} Changing it regroups draft timesheets; submitted ones keep their dates.
+                            {frequencyLine(v.frequency)} Changing it regroups draft timesheets; submitted ones keep their dates.
                         </Text>
                     </Flex>
                     <Flex vertical gap={6} className="min-w-0" data-auto-submit>
@@ -75,7 +75,7 @@ export const SubmissionCard = ({
                                     <Select
                                         value={v.submissionWeekday}
                                         onChange={submissionWeekday => onChange({ submissionWeekday })}
-                                        options={WEEKDAYS.map(w => ({ value: w, label: `Every ${dayName(w)}` }))}
+                                        options={weekdayOrder().map(w => ({ value: w, label: `Every ${dayName(w)}` }))}
                                         className="!w-[170px]"
                                         aria-label="Auto-submit day"
                                     />
@@ -112,6 +112,10 @@ export const SubmissionCard = ({
                         </Button>
                     </Flex>
                 )}
+                {/* PROTOTYPE-SETUP (Timesheet update, part 2): the week comes from the payroll cycle. */}
+                <Text type="secondary" className="text-xs" data-week-span>
+                    Weeks run {weekSpanText()}, as set in the payroll cycle.
+                </Text>
             </Flex>
         </Card>
     );

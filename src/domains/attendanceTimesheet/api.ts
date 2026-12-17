@@ -3,6 +3,7 @@
 // `false` on error. Rule errors (overlap, locked day, approved week, ...) come back as 4xx: ApiClient's
 // interceptor shows the server message as a toast, so callers only need to check for `false`.
 import { SuccessGenericResponse } from '@customtypes/general';
+import { setWeekStart } from '@src/prototype/rules/attendance';
 import type { AttendanceImportRow } from '@src/prototype/rules/attendanceImport';
 import type { SubmissionAcknowledgement } from '@src/prototype/rules/timesheetFiling';
 import type { ImportPreview } from '@src/prototype/rules/timesheetImport';
@@ -112,7 +113,13 @@ const call = async <T>(
 
 // ---- settings & demo ----------------------------------------------------------------------------------
 
-export const getAtsSettings = (s: AtsScope) => call<AtsSettings>(s, 'get', 'settings');
+/** PROTOTYPE-SETUP (Timesheet update, part 2): the screens' weeks start where the company's (payroll cycle's) do. */
+const applyWeekStart = <T extends { weekStart?: unknown; weekStartDay?: number }>(v: T | false | undefined) => {
+    const day = typeof v === 'object' && v ? (v.weekStartDay ?? (typeof v.weekStart === 'number' ? v.weekStart : undefined)) : undefined;
+    if (typeof day === 'number') setWeekStart(day);
+    return v;
+};
+export const getAtsSettings = (s: AtsScope) => call<AtsSettings>(s, 'get', 'settings').then(applyWeekStart);
 export const updateAtsSettings = (
     s: AtsScope,
     body: Omit<Partial<AtsSettings>, 'leavePolicy' | 'timesheetFiling'> & { leavePolicy?: Partial<LeavePolicy>; timesheetFiling?: Partial<TimesheetFilingSettings> }
@@ -211,7 +218,7 @@ export const getTimesheetNotices = (s: AtsScope) => call<TimesheetNotices>(s, 'g
 
 /** The filing period containing `date` (a day, a week or a month — the company's frequency). */
 export const getTimesheetWeek = (s: AtsScope, date: string) =>
-    call<TimesheetWeekView>(s, 'get', 'timesheet/week', { params: { date } });
+    call<TimesheetWeekView>(s, 'get', 'timesheet/week', { params: { date } }).then(applyWeekStart);
 /** PROTOTYPE-SETUP (Timesheet filing): every filing period overlapping from → to (at most two months). */
 export const getTimesheetPeriods = (s: AtsScope, from: string, to: string) =>
     call<TimesheetWeekView[]>(s, 'get', 'timesheet/periods', { params: { from, to } });

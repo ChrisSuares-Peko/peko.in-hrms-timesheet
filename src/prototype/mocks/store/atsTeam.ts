@@ -1446,7 +1446,8 @@ export const updateSettings = (mode: DataMode, body: Partial<AtsSettings> | unde
     atsSettings.set(mode, next);
     logSettingsChange(mode, cur, next, 'Admin / HR');
     // PROTOTYPE-SETUP (Timesheet filing): drafts move to the new periods; submitted ones keep their dates.
-    if (next.timesheetFiling.frequency !== cur.timesheetFiling.frequency) regroupDrafts(mode);
+    // PROTOTYPE-SETUP (Timesheet update, part 2): a new week start (the payroll cycle) regroups drafts the same way.
+    if (next.timesheetFiling.frequency !== cur.timesheetFiling.frequency || next.weekStart !== cur.weekStart) regroupDrafts(mode);
     return next;
 };
 
