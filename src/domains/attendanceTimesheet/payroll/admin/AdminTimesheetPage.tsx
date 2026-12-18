@@ -1,17 +1,19 @@
+// PROTOTYPE-SETUP (Timesheet update, 18 Dec): Payroll → Timesheet = To sort out (default) · Overview · All timesheets ·
+// Reports · Requests. To sort out, All timesheets and Reports are My team's components for everyone at Payroll's level
+// (src/domains/attendanceTimesheet/review). The old Details and Hours by project tabs are gone (their links open All
+// timesheets and Reports).
 // PROTOTYPE-SETUP (Payroll admin, Slices 1–2): Payroll → Timesheet (the former Timesheet status page is folded in).
 //   Overview ... month switcher; the payroll readiness banner ("Payroll for {month} is blocked by N employees with
-//                timesheets not yet approved" · See who → Details / "{month} is ready for payroll" / processed and
+//                timesheets not yet approved" · See who → To sort out / "{month} is ready for payroll" / processed and
 //                locked); five counts of periods (Not submitted · With managers · Waiting for you · Update requested ·
 //                Approved); the department table (People, Hours logged, Hours worked, With managers, Waiting for you,
 //                Approved) with a total row
-//   Details .... every employee's timesheets in My team's Week / Month browser, with a department filter; a click opens
-//                the review screen — read-only unless the period is waiting for you
 //   Requests ... periods waiting for level 2: employee, period, department, hours logged, approved by {manager},
 //                "Edited" when edited after approval; Review → the level-2 review ("This approval is final.")
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { LockOutlined } from '@ant-design/icons';
-import { Alert, Button, Empty, Flex, Select, Skeleton, Table, Typography } from 'antd';
+import { Alert, Button, Empty, Flex, Skeleton, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useSearchParams } from 'react-router-dom';
 
@@ -21,13 +23,14 @@ import { formatDuration } from '@src/prototype/rules/attendance';
 import { periodLabel } from '@src/prototype/rules/timesheetFiling';
 
 import { AdminSubTabs, AdminView, CountTile, MonthSwitcher, PayrollServiceBar, ServiceHeader, notifyAdminChanged, recentMonths, useAdminCounts, useAdminView } from './adminShared';
-import { getAdminDepartments, getAdminMonth, getAdminTimesheetOverview, getAdminWeek, getPayrollTimesheets } from '../../api';
+import { getAdminTimesheetOverview, getPayrollTimesheets } from '../../api';
+import TsBoard from '../../review/TsBoard';
+import TsReports from '../../review/TsReports';
+import TsToApprove from '../../review/TsToApprove';
 import { PersonCell } from '../../team/teamShared';
-import TeamTimesheets from '../../team/TeamTimesheets';
 import TimesheetReviewDrawer, { ReviewTarget } from '../../team/TimesheetReviewDrawer';
 import type { AdminTimesheetOverview, TimesheetApprovalItem } from '../../types';
-import { usePayrollScope } from '../usePayrollAts';
-import ProjectHoursTab from './ProjectHoursTab';
+import { useAtsSettings, usePayrollScope } from '../usePayrollAts';
 
 const { Text } = Typography;
 
@@ -133,45 +136,6 @@ const Overview = ({ month, onMonth, onSeeWho }: { month: string; onMonth: (m: st
     );
 };
 
-const Details = ({ onReview }: { onReview: (t: ReviewTarget) => void }) => {
-    const scope = usePayrollScope();
-    const [dept, setDept] = useState('all');
-    const [departments, setDepartments] = useState<string[]>([]);
-    useEffect(() => {
-        getAdminDepartments(scope).then(res => setDepartments(res || []));
-    }, [scope]);
-    const d = dept === 'all' ? undefined : dept;
-    const loadWeek = useCallback((date: string) => getAdminWeek(scope, date, d), [scope, d]);
-    const loadMonth = useCallback((month: string) => getAdminMonth(scope, month, d), [scope, d]);
-    return (
-        <Flex vertical gap={12} className="min-w-0" data-timesheet-details>
-            <Flex align="center" gap={8} wrap="wrap">
-                <Text type="secondary" className="text-sm">
-                    Department
-                </Text>
-                <Select
-                    value={dept}
-                    onChange={setDept}
-                    className="min-w-[180px]"
-                    aria-label="Department"
-                    options={[{ value: 'all', label: 'All departments' }, ...departments.map(x => ({ value: x, label: x }))]}
-                    data-dept-filter
-                />
-                <span className="flex-1" />
-                <Text type="secondary" className="text-xs">
-                    Read-only until the manager approves. Then it shows under Requests.
-                </Text>
-            </Flex>
-            <TeamTimesheets
-                loadWeek={loadWeek}
-                loadMonth={loadMonth}
-                onOpenMember={(employeeId, date) => onReview({ employeeId, date })}
-                empty={<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No employees in this department." />}
-            />
-        </Flex>
-    );
-};
-
 const Requests = ({ onReview, reloadKey }: { onReview: (t: ReviewTarget) => void; reloadKey: number }) => {
     const scope = usePayrollScope();
     const [list, setList] = useState<TimesheetApprovalItem[] | null>(null);
@@ -231,11 +195,13 @@ const Requests = ({ onReview, reloadKey }: { onReview: (t: ReviewTarget) => void
 };
 
 const AdminTimesheetPage = () => {
-    const [view, setView] = useAdminView(['overview', 'details', 'projects', 'requests']);
+    const [view, setView] = useAdminView(['sort', 'overview', 'board', 'reports', 'requests'], { details: 'board', projects: 'reports' });
     // PROTOTYPE-SETUP (Developer notes): Payroll → Timesheet (its sub-tabs fall back to pay:timesheet).
     useDevPage(`pay:timesheet:${view}`);
     const [params, setParams] = useSearchParams();
     const counts = useAdminCounts();
+    const { settings } = useAtsSettings();
+    const mode = settings?.mode;
     const [review, setReview] = useState<ReviewTarget | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
     const asked = params.get('month');
@@ -246,9 +212,10 @@ const AdminTimesheetPage = () => {
         setParams(next, { replace: true });
     };
     const options: { value: AdminView; label: string }[] = [
+        { value: 'sort', label: 'To sort out' },
         { value: 'overview', label: 'Overview' },
-        { value: 'details', label: 'Details' },
-        { value: 'projects', label: 'Hours by project' },
+        { value: 'board', label: 'All timesheets' },
+        { value: 'reports', label: 'Reports' },
         { value: 'requests', label: `Requests (${counts?.timesheet ?? 0})` },
     ];
     return (
@@ -256,9 +223,10 @@ const AdminTimesheetPage = () => {
             <PayrollServiceBar active="timesheet" />
             <ServiceHeader title="Timesheet" line="Every employee’s timesheets. You give the final approval once their manager has approved." />
             <AdminSubTabs value={view} onChange={setView} options={options} />
-            {view === 'overview' && <Overview month={month} onMonth={setMonth} onSeeWho={() => setView('details')} />}
-            {view === 'details' && <Details onReview={setReview} />}
-            {view === 'projects' && <ProjectHoursTab month={month} onMonth={setMonth} />}
+            {view === 'sort' && <TsToApprove audience="hr" mode={mode} onChanged={notifyAdminChanged} />}
+            {view === 'overview' && <Overview month={month} onMonth={setMonth} onSeeWho={() => setView('sort')} />}
+            {view === 'board' && <TsBoard audience="hr" onChanged={notifyAdminChanged} />}
+            {view === 'reports' && <TsReports audience="hr" />}
             {view === 'requests' && <Requests onReview={setReview} reloadKey={reloadKey} />}
             <TimesheetReviewDrawer
                 target={review}

@@ -65,9 +65,7 @@ import type {
     QueueScope,
     RequestItem,
     SubmissionRunResult,
-    TeamMonthSummary,
     TeamTodayView,
-    TeamWeekGrid,
     TimesheetApprovalItem,
     TimesheetEntryInput,
     TimesheetMonthView,
@@ -260,10 +258,6 @@ export const resubmitOvertime = (s: AtsScope, id: string, body: { date: string; 
 // ---- ESS - Manager: my team ---------------------------------------------------------------------------
 
 export const getTeamToday = (s: AtsScope) => call<TeamTodayView>(s, 'get', 'team/today');
-export const getTeamWeek = (s: AtsScope, date: string) =>
-    call<TeamWeekGrid>(s, 'get', 'team/timesheets/week', { params: { date } });
-export const getTeamMonth = (s: AtsScope, month: string) =>
-    call<TeamMonthSummary>(s, 'get', 'team/timesheets/month', { params: { month } });
 export const getMemberWeek = (s: AtsScope, employeeId: number, date: string) =>
     call<TimesheetWeekView>(s, 'get', `team/members/${employeeId}/timesheet/week`, { params: { date } });
 export const getMemberMonth = (s: AtsScope, employeeId: number, month: string) =>
@@ -443,10 +437,6 @@ export const getTsPeopleReport = (s: AtsScope, a: TsAudience, month: string, dep
 export const getTeamProjectHours = (s: AtsScope, q: { month: string; by: 'project' | 'sub'; approved?: boolean }) =>
     call<ProjectHoursReport>(s, 'get', 'team/timesheets/reports/project-hours', { params: { month: q.month, by: q.by, ...(q.approved ? { approved: 'true' } : {}) } });
 
-export const getAdminWeek = (s: AtsScope, date: string, department?: string) =>
-    call<TeamWeekGrid>(s, 'get', 'payroll/admin/timesheet/week', { params: { date, ...(department ? { department } : {}) } });
-export const getAdminMonth = (s: AtsScope, month: string, department?: string) =>
-    call<TeamMonthSummary>(s, 'get', 'payroll/admin/timesheet/month', { params: { month, ...(department ? { department } : {}) } });
 export const getAdminLeaveCalendar = (s: AtsScope, month: string) => call<TeamLeaveView>(s, 'get', 'payroll/admin/leave/calendar', { params: { month } });
 export const getAdminOffToday = (s: AtsScope) => call<AdminOffToday[]>(s, 'get', 'payroll/admin/leave/off-today');
 export const getAdminLeaveBalances = (s: AtsScope) => call<AdminLeaveBalances>(s, 'get', 'payroll/admin/leave/balances');

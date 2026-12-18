@@ -87,13 +87,18 @@ export const ServiceHeader = ({ title, line, actions }: { title: string; line: s
     <PekoPageHeader title={title} description={line} actions={actions} />
 );
 
-/** PROTOTYPE-SETUP (Timesheet update, part 2): 'projects' = Payroll → Timesheet → Hours by project. */
-export type AdminView = 'overview' | 'details' | 'requests' | 'projects';
+/**
+ * PROTOTYPE-SETUP (Timesheet update, part 2): 'projects' = Payroll → Timesheet → Hours by project.
+ * PROTOTYPE-SETUP (Timesheet update, 18 Dec): Payroll → Timesheet is 'sort' (To sort out) · 'overview' · 'board' (All
+ * timesheets) · 'reports' · 'requests'; its old 'details' and 'projects' links open 'board' and 'reports'.
+ */
+export type AdminView = 'overview' | 'details' | 'requests' | 'projects' | 'sort' | 'board' | 'reports';
 
 /** The sub-tab, kept in ?view= (default: the first one offered). */
-export const useAdminView = (views: AdminView[]): [AdminView, (v: AdminView) => void] => {
+export const useAdminView = (views: AdminView[], aliases: Partial<Record<AdminView, AdminView>> = {}): [AdminView, (v: AdminView) => void] => {
     const [params, setParams] = useSearchParams();
-    const asked = params.get('view') as AdminView | null;
+    const raw = params.get('view') as AdminView | null;
+    const asked = raw ? (aliases[raw] ?? raw) : null;
     const view = asked && views.includes(asked) ? asked : views[0];
     const set = (v: AdminView) => {
         const next = new URLSearchParams(params);
