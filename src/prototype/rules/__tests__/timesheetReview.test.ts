@@ -41,6 +41,8 @@ describe('tsCheck', () => {
         // Requested: the overtime is with its approvers; still 1h+ over the day.
         expect(tsCheck([day('2026-12-07', 545, 480, { overtimeMinutes: 65, overtimeRequested: true })]).flags.map(f => f.kind)).toEqual(['over']);
         expect(tsCheck([day('2026-12-07', 520, 480, { overtimeMinutes: 40, overtimeRequested: true })]).clean).toBe(true);
+        // Under an hour of overtime is noise, requested or not.
+        expect(tsCheck([day('2026-12-07', 520, 480, { overtimeMinutes: 40 })]).clean).toBe(true);
     });
 
     it('30m+ outside check-in / check-out is blue; 29m is not', () => {

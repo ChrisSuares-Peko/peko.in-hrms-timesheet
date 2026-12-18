@@ -288,12 +288,18 @@ export const adminLeaveOverview = (mode: DataMode): AdminLeaveOverview => ({ ...
  * PROTOTYPE-SETUP (Timesheet update, part 2): Payroll → Timesheet → Hours by project — logged entry time for the month
  * (up to today), by project or by project + sub code, for a department or everyone, optionally only approved periods.
  */
-export const adminProjectHours = (mode: DataMode, month: string, opts: { by?: string; department?: string; approved?: boolean } = {}): ProjectHoursReport => {
+export const adminProjectHours = (
+    mode: DataMode,
+    month: string,
+    // PROTOTYPE-SETUP (Timesheet update, 18 Dec): `people` limits it to a list (a manager's direct reports).
+    opts: { by?: string; department?: string; approved?: boolean; people?: { id: number }[] } = {}
+): ProjectHoursReport => {
     if (!/^\d{4}-\d{2}$/.test(month ?? '')) throw new RuleError('Pick a month.', 400);
     const by = opts.by === 'sub' ? 'sub' : 'project';
     const s = getSettings(mode);
     const t = today();
-    const people = employeesFor(mode).filter(e => !opts.department || e.department === opts.department);
+    const only = opts.people ? new Set(opts.people.map(x => x.id)) : null;
+    const people = employeesFor(mode).filter(e => (!opts.department || e.department === opts.department) && (!only || only.has(e.id)));
     const input = people.flatMap(e =>
         monthDates(month)
             .filter(d => d <= t)

@@ -98,6 +98,7 @@ export const HISTORY_LABEL: Record<HistoryAction, string> = {
     SENT_BACK: 'Asked for an update',
     // PROTOTYPE-SETUP (Final batch, Slice 1): an edit pulled a sent or approved timesheet back to draft.
     EDITED_AFTER_SENDING: 'Edited after it was sent',
+    UPDATE_REQUESTED: 'Asked for an update (note)',
 };
 
 export const HISTORY_COLOR: Record<HistoryAction, string> = {
@@ -109,4 +110,5 @@ export const HISTORY_COLOR: Record<HistoryAction, string> = {
     APPROVED: 'green',
     SENT_BACK: 'red',
     EDITED_AFTER_SENDING: 'orange',
+    UPDATE_REQUESTED: 'gold',
 };

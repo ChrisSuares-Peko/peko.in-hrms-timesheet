@@ -146,9 +146,12 @@ import {
     teamOf,
 } from '../store/atsTeam';
 import { autoRunTimesheetReminders, runTimesheetReminders } from '../store/atsTimesheetReminders';
+import { approveMany, askForUpdate, nudgeApprover, peopleReport, remindLate, reviewBoard, reviewQueue, teamProjectHours, type TsViewer } from '../store/atsTimesheetReview';
 import { addCompanyShift, addEmployeeShift, removeShiftChange, workScheduleView } from '../store/atsWorkSchedule';
 
 const A = ':type/:uid/payroll/ats';
+/** PROTOTYPE-SETUP (Timesheet update, 18 Dec): the Payroll routes act as Admin / HR. */
+const HR_VIEWER: TsViewer = { kind: 'HR' };
 
 /** Rule breaks become HTTP errors (the interceptor shows the message as a toast). */
 const run = <T>(mode: DataMode, fn: () => T): T => {
@@ -355,6 +358,16 @@ export const atsRoutes: MockRoute[] = [
     route('GET', `${A}/team/today`, ess((ctx, me) => teamToday(ctx.mode, me))),
     route('GET', `${A}/team/timesheets/week`, ess((ctx, me) => teamWeekGrid(ctx.mode, me, dateParam(ctx.query)))),
     route('GET', `${A}/team/timesheets/month`, ess((ctx, me) => teamMonthSummary(ctx.mode, me, monthParam(ctx.query)))),
+    // PROTOTYPE-SETUP (Timesheet update, 18 Dec): Team timesheets → To approve, the week board, reports, and actions.
+    route('GET', `${A}/team/timesheets/review`, ess((ctx, me) => reviewQueue(ctx.mode, { kind: 'MANAGER', me }))),
+    route('GET', `${A}/team/timesheets/board`, ess((ctx, me) => reviewBoard(ctx.mode, { kind: 'MANAGER', me }, String(ctx.query.date ?? '')))),
+    route('POST', `${A}/team/timesheets/approve`, ess((ctx, me) => approveMany(ctx.mode, { kind: 'MANAGER', me }, ctx.body?.items))),
+    route('POST', `${A}/team/timesheets/remind`, ess((ctx, me) => remindLate(ctx.mode, { kind: 'MANAGER', me }, ctx.body?.items))),
+    route('POST', `${A}/team/timesheets/:employeeId/:weekStart/ask-update`, ess((ctx, me) => askForUpdate(ctx.mode, { kind: 'MANAGER', me }, ctx.params.employeeId!, ctx.params.weekStart!, ctx.body?.note))),
+    route('GET', `${A}/team/timesheets/reports/people`, ess((ctx, me) => peopleReport(ctx.mode, { kind: 'MANAGER', me }, monthParam(ctx.query)))),
+    route('GET', `${A}/team/timesheets/reports/project-hours`, ess((ctx, me) =>
+        teamProjectHours(ctx.mode, { kind: 'MANAGER', me }, monthParam(ctx.query), { by: String(ctx.query.by ?? 'project'), approved: String(ctx.query.approved ?? '') === 'true' })
+    )),
     route('GET', `${A}/team/members/:employeeId/timesheet/week`, ess((ctx, me) => weekView(ctx.mode, member(ctx, me), dateParam(ctx.query), { readOnly: true, viewer: me.id }))),
     route('GET', `${A}/team/members/:employeeId/timesheet/month`, ess((ctx, me) => timesheetMonthOf(ctx.mode, member(ctx, me), monthParam(ctx.query)))),
     // PROTOTYPE-SETUP (Leave fixes): an approver's read-only "View" of a team member's leave request.
@@ -419,6 +432,18 @@ export const atsRoutes: MockRoute[] = [
             })
         )
     ),
+    // PROTOTYPE-SETUP (Timesheet update, 18 Dec): To sort out, All timesheets, Reports → By person, and actions.
+    route('GET', `${A}/payroll/admin/timesheet/review`, ctx => run(ctx.mode, () => reviewQueue(ctx.mode, HR_VIEWER))),
+    route('GET', `${A}/payroll/admin/timesheet/board`, ctx =>
+        run(ctx.mode, () => reviewBoard(ctx.mode, HR_VIEWER, String(ctx.query.date ?? ''), { department: String(ctx.query.department ?? '') || undefined, q: String(ctx.query.q ?? '') }))
+    ),
+    route('POST', `${A}/payroll/admin/timesheet/approve`, ctx => run(ctx.mode, () => approveMany(ctx.mode, HR_VIEWER, ctx.body?.items))),
+    route('POST', `${A}/payroll/admin/timesheet/remind`, ctx => run(ctx.mode, () => remindLate(ctx.mode, HR_VIEWER, ctx.body?.items))),
+    route('POST', `${A}/payroll/admin/timesheet/nudge`, ctx => run(ctx.mode, () => nudgeApprover(ctx.mode, ctx.body?.approverId))),
+    route('POST', `${A}/payroll/admin/timesheet/:employeeId/:weekStart/ask-update`, ctx =>
+        run(ctx.mode, () => askForUpdate(ctx.mode, HR_VIEWER, ctx.params.employeeId!, ctx.params.weekStart!, ctx.body?.note))
+    ),
+    route('GET', `${A}/payroll/admin/timesheet/reports/people`, ctx => run(ctx.mode, () => peopleReport(ctx.mode, HR_VIEWER, monthParam(ctx.query), String(ctx.query.department ?? '') || undefined))),
     route('GET', `${A}/payroll/admin/timesheet/week`, ctx => run(ctx.mode, () => adminWeekGrid(ctx.mode, dateParam(ctx.query), String(ctx.query.department ?? '') || undefined))),
     route('GET', `${A}/payroll/admin/timesheet/month`, ctx => run(ctx.mode, () => adminMonthSummary(ctx.mode, monthParam(ctx.query), String(ctx.query.department ?? '') || undefined))),
     route('GET', `${A}/payroll/admin/leave/calendar`, ctx => run(ctx.mode, () => adminLeaveCalendar(ctx.mode, monthParam(ctx.query)))),

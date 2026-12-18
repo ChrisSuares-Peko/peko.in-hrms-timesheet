@@ -20,7 +20,7 @@ const NOT_WORKING = ['weekly-off', 'holiday', 'on-leave', 'none'];
 const OPEN = ['DRAFT', 'SENT_BACK'];
 
 /** Days the employee works (employed, not off, not on full-day leave), and days still owed (worked, up to today, not submitted). */
-const dayChecks = (mode: DataMode, e: MockEmployee, t: string) => {
+export const dayChecks = (mode: DataMode, e: MockEmployee, t: string) => {
     const life = lifeOf(mode, e);
     const working = (d: string) => d >= life.dateOfJoin && (!life.exitDate || d <= life.exitDate) && !NOT_WORKING.includes(attendanceDay(mode, e, d).status);
     const owed = (d: string) => d <= t && working(d) && OPEN.includes(weekOf(mode, e, d).status);

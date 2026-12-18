@@ -85,7 +85,7 @@ import {
 } from '@src/prototype/rules/attendanceSettings';
 import { MATERNITY_CHILD_LABEL, daysText, eventDateLabel, eventInfoText, isMaternity, sandwichOf, shortDate, typeLabel } from '@src/prototype/rules/leave';
 import { type ShortItem, activeProjectCodes, filingFieldsOf, sameTsRules, snapshotTsRules, tsExtrasOf, tsRulesFrom, tsRulesOf } from '@src/prototype/rules/timesheetEngine';
-import { autoSubmitOn, isAutoSubmitDue, nextAfterApproval, periodEndOf, periodsDueForSubmission } from '@src/prototype/rules/timesheetFiling';
+import { autoSubmitOn, isAutoSubmitDue, nextAfterApproval, periodEndOf, periodsDueForSubmission, submitPeriodPhrase } from '@src/prototype/rules/timesheetFiling';
 
 import { notifyDispute } from './atsDisputes';
 import { attendanceMonthOf, autoSubmitNote, sendWeek, timesheetMonthOf } from './atsEss';
@@ -215,10 +215,11 @@ const markerFor = (status: string, date: string, logged: number, expected: numbe
 
 /**
  * PROTOTYPE-SETUP (Timesheet filing): one status for the filing periods a calendar week touches (daily filing: up to
- * seven) — the one that needs attention first: sent back, then draft, then submitted, else approved.
+ * seven) — the one that needs attention first: sent back, then draft, then submitted (with the manager, the endorser,
+ * Payroll), else approved.
  */
-const combinedStatus = (statuses: TimesheetStatus[]): TimesheetStatus =>
-    (['SENT_BACK', 'DRAFT', 'SUBMITTED', 'WITH_ENDORSER'] as TimesheetStatus[]).find(x => statuses.includes(x)) ?? 'APPROVED';
+export const combinedStatus = (statuses: TimesheetStatus[]): TimesheetStatus =>
+    (['SENT_BACK', 'DRAFT', 'SUBMITTED', 'WITH_ENDORSER', 'WITH_PAYROLL'] as TimesheetStatus[]).find(x => statuses.includes(x)) ?? 'APPROVED';
 
 export const teamWeekGrid = (mode: DataMode, manager: MockEmployee, weekStart: string): TeamWeekGrid => weekGridOf(mode, teamOf(mode, manager), weekStart);
 
@@ -320,6 +321,17 @@ export const timesheetQueue = (mode: DataMode, manager: MockEmployee, scope: Que
 
 const NOT_WAITING = 'This timesheet is no longer waiting for your approval — refresh the list.';
 
+/** PROTOTYPE-SETUP (Timesheet update, 18 Dec): a period sent back → the employee gets a notice and an email. */
+const notifySentBack = (mode: DataMode, e: MockEmployee, week: TimesheetWeek, by: string, note: string) =>
+    pushNote(mode, {
+        to: e.id,
+        kind: 'timesheet',
+        title: 'Timesheet sent back',
+        text: `${by} asked you to update your timesheet for ${submitPeriodPhrase(week.weekStart, periodEndOf(week), getSettings(mode).timesheetFiling.frequency)}: ${note}`,
+        link: { to: 'timesheet', date: week.weekStart },
+        email: true,
+    });
+
 /** PROTOTYPE-SETUP (Settings, Slice 1): a period waiting with this person (level 1 or level 2). */
 const memberWeek = (mode: DataMode, manager: MockEmployee, employeeId: number | string, weekStart: string) => {
     const e = findEmployee(employeeId);
@@ -374,6 +386,7 @@ export const sendBackWeek = (mode: DataMode, manager: MockEmployee, employeeId: 
         decision: { by: actorOf(manager, 'MANAGER'), at, comment: note },
         history: [...week.history, { at, actor: actorOf(manager, 'MANAGER'), action: 'SENT_BACK', detail: `Update requested: ${note}` }],
     });
+    notifySentBack(mode, e, week, manager.fullName, note);
     return weekItem(mode, e, weekOf(mode, e, week.weekStart), 'MANAGER', manager.id);
 };
 
@@ -461,6 +474,7 @@ export const payrollSendBackWeek = (mode: DataMode, employeeId: string, weekStar
         decision: { by: actor, at, comment: note },
         history: [...week.history, { at, actor, action: 'SENT_BACK', detail: `Update requested: ${note}` }],
     });
+    notifySentBack(mode, e, week, actor.name, note);
     return weekItem(mode, e, weekOf(mode, e, week.weekStart), 'PAYROLL');
 };
 

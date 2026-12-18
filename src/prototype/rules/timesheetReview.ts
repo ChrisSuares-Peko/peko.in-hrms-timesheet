@@ -2,7 +2,7 @@
 // (Payroll → Timesheet). What a reviewer should look at in a period, and which periods are late or stuck. Small
 // differences are noise for a reviewer: a day is flagged short or over at 1h+, time outside check-in / check-out at
 // 30m+. No flags = clean (one tap to approve). Spec: docs/timesheet/timesheet-module-spec.md §4 (tsCheck).
-import type { TimesheetEntry } from '@src/domains/attendanceTimesheet/types';
+import type { TimesheetEntry, TsDayCell, TsReviewFlag } from '@src/domains/attendanceTimesheet/types';
 
 import { checkOutMinutes, daysBetween, entryEndMinutes, entryStartMinutes, formatDuration, isDerivedRow, isTimed, toMinutes } from './attendance';
 import { submitPeriodTitle } from './timesheetFiling';
@@ -12,16 +12,8 @@ export const TS_FLAG = 60;
 /** Time logged outside check-in / check-out counts at 30m+. */
 export const TS_OUT_FLAG = 30;
 
-export type ReviewTone = 'red' | 'amber' | 'blue';
-export type ReviewFlagKind = 'short' | 'over' | 'overtime' | 'outside' | 'change';
-
-export interface ReviewFlag {
-    /** The day it's about (none for "changed after approval"). */
-    date?: string;
-    kind: ReviewFlagKind;
-    text: string;
-    tone: ReviewTone;
-}
+export type ReviewFlag = TsReviewFlag;
+export type DayCell = TsDayCell;
 
 /** What the check needs to know about one day of the period. */
 export interface ReviewDayInput {
@@ -43,17 +35,6 @@ export interface ReviewDayInput {
     overtimeRequested: boolean;
     /** Minutes logged outside check-in / check-out (attendance + timesheet only; 0 otherwise). */
     outsideMinutes: number;
-}
-
-export type DayCellKind = 'ok' | 'over' | 'short' | 'leave' | 'off' | 'future' | 'none';
-
-export interface DayCell {
-    date: string;
-    kind: DayCellKind;
-    /** "7h 30m", "6h ▼", "9h 10m ▲", "Leave", "Off", "–" or "" (a future day with nothing). */
-    text: string;
-    logged: number;
-    target: number;
 }
 
 export interface ReviewCheck {
@@ -97,7 +78,7 @@ export const dayCell = (d: ReviewDayInput): DayCell => {
 };
 
 /**
- * tsCheck: per counted day — overtime suggested and not requested (else 1h+ over the day); a past day 1h+ short; 30m+
+ * tsCheck: per counted day — 1h+ overtime suggested and not requested (else 1h+ over the day); a past day 1h+ short; 30m+
  * logged outside check-in / check-out. A change after approval comes first. No flags = clean.
  */
 export const tsCheck = (days: ReviewDayInput[], opts: { change?: boolean } = {}): ReviewCheck => {
@@ -108,7 +89,8 @@ export const tsCheck = (days: ReviewDayInput[], opts: { change?: boolean } = {})
         logged += d.logged;
         needed += d.target;
         const label = dayText(d.date);
-        if (d.overtimeMinutes > 0 && !d.overtimeRequested) {
+        // Overtime under an hour is noise too (the same 1h bar as "over").
+        if (d.overtimeMinutes >= TS_FLAG && !d.overtimeRequested) {
             flags.push({ date: d.date, kind: 'overtime', text: `${label}: ${formatDuration(d.overtimeMinutes)} overtime, not requested yet`, tone: 'amber' });
         } else if (d.target && d.logged - d.target >= TS_FLAG) {
             flags.push({ date: d.date, kind: 'over', text: `${label}: ${formatDuration(d.logged - d.target)} over the day (${formatDuration(d.logged)} logged)`, tone: 'amber' });

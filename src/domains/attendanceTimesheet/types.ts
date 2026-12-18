@@ -943,7 +943,9 @@ export type HistoryAction =
     | 'APPROVED'
     | 'SENT_BACK'
     /** PROTOTYPE-SETUP (Final batch, Slice 1): an edit pulled a sent or approved period back to Draft. */
-    | 'EDITED_AFTER_SENDING';
+    | 'EDITED_AFTER_SENDING'
+    /** PROTOTYPE-SETUP (Timesheet update, 18 Dec): "Ask for update" on a week that wasn't waiting — a note, status unchanged. */
+    | 'UPDATE_REQUESTED';
 
 export interface HistoryEvent {
     at: string;
@@ -2317,4 +2319,129 @@ export interface ProjectHoursReport {
     department: string | null;
     totals: { minutes: number; onProjects: number; onProjectsCount: number; other: number };
     rows: ProjectHoursRow[];
+}
+
+// ---- PROTOTYPE-SETUP (Timesheet update, 18 Dec): the review screens for managers and Admin / HR ------------------
+
+export type TsReviewTone = 'red' | 'amber' | 'blue';
+export type TsReviewFlagKind = 'short' | 'over' | 'overtime' | 'outside' | 'change';
+
+/** One thing worth a look in a period (tsCheck). */
+export interface TsReviewFlag {
+    /** The day it's about (none for "changed after approval"). */
+    date?: string;
+    kind: TsReviewFlagKind;
+    text: string;
+    tone: TsReviewTone;
+}
+
+export type TsDayCellKind = 'ok' | 'over' | 'short' | 'leave' | 'off' | 'future' | 'none';
+
+/** One day on the board: on target / 1h+ over ▲ / 1h+ short ▼ / leave / off / future. */
+export interface TsDayCell {
+    date: string;
+    kind: TsDayCellKind;
+    /** "7h 30m", "6h ▼", "9h 10m ▲", "Leave", "Off", "–" or "" (a future day with nothing). */
+    text: string;
+    logged: number;
+    target: number;
+}
+
+/** One period waiting for the viewer, with what's worth a look (tsCheck). */
+export interface TsReviewItem {
+    employee: PersonRef;
+    weekStart: string;
+    periodEnd: string;
+    /** "7–13 Dec 2026". */
+    label: string;
+    status: TimesheetStatus;
+    loggedMinutes: number;
+    neededMinutes: number;
+    flags: TsReviewFlag[];
+    clean: boolean;
+    /** Changed after it was approved (a flag). */
+    change: boolean;
+    /** Edited after it was sent or approved: "See changes". */
+    edited: boolean;
+    cells: TsDayCell[];
+    /** Project codes used in the period. */
+    codes: string[];
+    /** The change touches a processed payroll month: it can't be approved. */
+    cannotApprove?: string;
+    /** "Level 1", "With endorser", "Level 2". */
+    stepLabel: string;
+    final: boolean;
+}
+
+/** A past week with working days not sent (Draft or Sent back), inside the how-far-back window. */
+export interface TsLateItem {
+    employee: PersonRef;
+    weekStart: string;
+    label: string;
+    daysLate: number;
+    /** Minutes still to log on those days. */
+    leftMinutes: number;
+    sentBack: boolean;
+}
+
+/** Weeks waiting 2+ days with one person (a manager or endorser). */
+export interface TsStuckGroup {
+    approver: { id: number; name: string };
+    items: { employee: PersonRef; weekStart: string; label: string; waited: number }[];
+}
+
+export interface TsReviewQueue {
+    approvalOn: boolean;
+    ready: TsReviewItem[];
+    look: TsReviewItem[];
+    late: TsLateItem[];
+    /** Admin / HR only. */
+    stuck?: TsStuckGroup[];
+}
+
+export interface TsBoardRow {
+    employee: PersonRef;
+    cells: TsDayCell[];
+    loggedMinutes: number;
+    neededMinutes: number;
+    status: TimesheetStatus;
+    /** Waiting for the viewer: the review item. */
+    item: TsReviewItem | null;
+    late: TsLateItem | null;
+    waitingWith: string | null;
+    note: string | null;
+    /** What the action column offers. */
+    action: 'review' | 'remind' | 'ask' | null;
+}
+
+export interface TsBoard {
+    weekStart: string;
+    days: string[];
+    label: string;
+    approvalOn: boolean;
+    rows: TsBoardRow[];
+}
+
+export interface TsPeopleRow {
+    employee: PersonRef;
+    loggedMinutes: number;
+    neededMinutes: number;
+    shortDays: number;
+    overtimeMinutes: number;
+    topCode: { code: string; name: string } | null;
+    weeksApproved: number;
+    weeks: number;
+}
+
+export interface TsPeopleReport {
+    month: string;
+    monthLabel: string;
+    approvalOn: boolean;
+    totals: { loggedMinutes: number; neededMinutes: number; overtimeMinutes: number; people: number; withShortDays: number };
+    rows: TsPeopleRow[];
+}
+
+export interface TsBulkResult {
+    approved: number;
+    failed: { employeeId: number; weekStart: string; reason: string }[];
 }
