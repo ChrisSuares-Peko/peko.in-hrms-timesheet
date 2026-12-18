@@ -107,7 +107,7 @@ const TsReports = ({ audience }: { audience: TsAudience }) => {
                         { value: 'project', label: 'By project and sub code' },
                     ]}
                 />
-                {view === 'person' && <Segmented<string> value={month} onChange={setMonth} aria-label="Month" options={recentMonths().map(m => ({ value: m, label: monthName(m) }))} />}
+                {view === 'person' && <Segmented<string> style={{ maxWidth: '100%', overflowX: 'auto' }} value={month} onChange={setMonth} aria-label="Month" options={recentMonths().map(m => ({ value: m, label: monthName(m) }))} />}
                 <span className="flex-1" />
                 {view === 'person' && hr && (
                     <Select
