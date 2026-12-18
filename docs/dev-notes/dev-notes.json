@@ -796,16 +796,17 @@
   "pay:timesheet": {
    "title": "Payroll → Timesheet",
    "module": "Timesheet",
-   "what": "Admin view of timesheet.",
+   "what": "Admin / HR view of every timesheet: what to sort out before payroll, the whole company’s weeks, reports, and final approvals.",
    "sections": [
     [
      "Sub-tabs",
      [
-      "Overview: payroll readiness banner (blocked by N employees / ready / processed), counts of periods (Not submitted, With managers, Waiting for you, Update requested, Approved), department table (people, hours logged, hours worked, statuses).",
-      "Details: every employee’s timesheets in the same Week/Month browser the manager uses, department filter. Read-only unless the period is waiting for Payroll.",
-      "Hours by project (new): month (this and the last two), Group by: By project / By sub code, department filter, All logged hours / Approved only. Tiles: Hours logged · On projects (n projects or project / sub code pairs) · Non-project and no code. Table: Project (code + name, “non-project” for BREAK / ADMIN / TRAINING …, or “No project code”) · Sub code (by sub code only, with its name) · Hours · Share (bar in the project colour + %) · People · Entries · People (expands one row per employee with their hours). Sorted by hours. Counts logged entry time only (no breaks or leave); archived projects included.",
-      "Requests: periods waiting for Level 2 (or a team at Level 1). Review opens the shared review screen at that level; \"This approval is final.\"",
-      "The old Level 2 approvals and Timesheet status pages are retired; redirect their routes here."
+      "To sort out (default): the manager “To approve” screen for everyone, at Payroll’s level: Ready to approve (Level 2 / HR-level items that are clean), Needs a look, Not submitted yet (everyone, Remind / Remind all), and “Stuck with a manager” (weeks waiting 2+ days with a manager or endorser, grouped by that person, oldest first, Nudge sends one notice listing them).",
+      "Overview: unchanged (readiness banner, counts, department table).",
+      "All timesheets: the manager’s board for everyone, with a department filter and search; names and days open the full timesheet; Review / Approve for items waiting for Payroll, Remind for late weeks, Ask for update for the rest.",
+      "Reports: By person (with Department column and filter) and By project and sub code (the former Hours by project tab).",
+      "Requests: unchanged.",
+      "The old Details and Hours by project tabs are hidden (their content moved to All timesheets and Reports)."
      ]
     ],
     [
@@ -816,7 +817,7 @@
      ]
     ]
    ],
-   "prompt": "Build: Payroll → Timesheet\n\nContext: we are building the ESS service module by module (Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Timesheet module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules in \"How to use these notes\", and the prototype (docs/prototypes/timesheet-prototype.html): open it and go to this page.\n\nWhat this page is: Admin view of timesheet.\n\nBuild or change:\n- Payroll → Timesheet as described, including the Hours by project sub-tab (by project / by sub code) on a report endpoint.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions, not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Behaviour matches the notes and the prototype on this page.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+   "prompt": "Build: Payroll → Timesheet\n\nContext: we are building the ESS service module by module (Leave first, then Attendance, then Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Timesheet module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules in \"How to use these notes\", and the prototype (docs/prototypes/timesheet-prototype.html): open it and go to this page.\n\nWhat this page is: Admin view of timesheet.\n\nBuild or change:\n- Payroll → Timesheet as described: To sort out, Overview, All timesheets, Reports (by person, by project / sub code), Requests; same components as My team → Team timesheets.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions, not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Behaviour matches the notes and the prototype on this page.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
   },
   "pay:attendance": {
    "title": "Payroll → Attendance",
@@ -1301,6 +1302,82 @@
     ]
    ],
    "prompt": "Build: Payroll settings → Timesheet → Project codes\n\nContext: we are building the ESS service module by module (Leave and Attendance are done; now Timesheet, then Overtime, Reimbursements, Profile). This page is part of the Timesheet (settings) module.\nRead first: the Developer notes for this page (this panel), the Shared platform rules and the Timesheet engine rules in \"How to use these notes\", docs/timesheet/timesheet-module-spec.md, and the prototype (docs/prototypes/timesheet-prototype.html): open it and go to this page.\n\nWhat this page is: Projects, sub codes and non-project codes used on timesheet entries. Opened with “View project codes” in Payroll settings → Timesheet → Project codes (not a tab).\n\nBuild or change:\n- The “View project codes” button in the Project codes panel of Timesheet settings, opening the Project codes page (not a settings tab) with Back to Timesheet settings.\n- The page: header with state chips and + Add project, four tiles, search and Active / Archived / All, the projects table with Action column, expandable sub code table, add / edit modal, non-project codes table, change log.\n\nRules for this run:\n- Reuse the existing components, design system, routing and data layer. Put business rules in tested functions (the timesheet rules layer), not in the component.\n- Don't ask me questions. Make the most reasonable choice, note it in docs/progress.md, and carry on.\n- Work on main, commit in small steps, run type-check, lint and tests, and fix what you break.\n\nDone when:\n- Code rules enforced (unique project codes, sub codes unique within a project); archived projects hidden from new entries; Remove only for unused codes; usage counts correct.\n- No console errors; type-check, lint, tests and the production build pass.\n\nReport: what changed (files), decisions, and each check pass/fail."
+  },
+  "ess:team:teamts:approve": {
+   "module": "Timesheet",
+   "title": "ESS → My team → Team timesheets → To approve",
+   "what": "What the manager has to approve, sorted: clean ones in one tap, the rest with the reason, and late timesheets to chase.",
+   "sections": [
+    [
+     "Layout",
+     [
+      "Header line: “5 waiting for you · 1 late, not submitted”.",
+      "Left: “Ready to approve · n” (ticked by default, untick to skip, Review per row, footer “Approve n timesheets”); “Not submitted yet · n” (past weeks with due days not sent: name, week, days late, “sent back”, time still to log, Remind; Remind all).",
+      "Right: “Needs a look · n”: one block per week with up to 3 reasons (+n more), Review, Ask for update (sends it back with a required note), Approve / Approve change.",
+      "Approval off: the right card says so; the left only shows Not submitted yet."
+     ]
+    ],
+    [
+     "Review side panel",
+     [
+      "Opens from Review: Logged / Difference / Project codes tiles, a bar per day with a dashed line for the hours needed (red = 1h+ short, orange = 1h+ over, purple = leave), “Worth a look” list (or “Nothing to check”).",
+      "Footer: Full timesheet (or See changes for a change → the existing review modal), Ask for update, Approve and next (opens the next waiting one). A change touching a processed payroll month can’t be approved."
+     ]
+    ],
+    [
+     "Rules",
+     [
+      "Shared by My team → Team timesheets and Payroll → Timesheet: the same components with a different set of people (direct reports vs everyone) and a different queue (Level 1 / endorser items for the manager, Level 2 and HR-level items for Payroll).",
+      "The check (tsCheck) per week: a day 1h+ short (past days), a day 1h+ over or overtime suggested and not requested, 30m+ logged outside check-in / check-out (attendance + timesheet), and a change after approval. No flags = clean.",
+      "Remind sends the employee an in-app notice + email “Please submit your timesheet … (2h 30m still to log)”. Ask for update on a waiting week = send back (status Update requested, note in history, employee notified)."
+     ]
+    ]
+   ],
+   "prompt": "Build My team → Team timesheets → To approve as described in docs/dev-notes (this page). Reuse the approval engine (approveWeek, send back). Done when: clean weeks approve in one click, flagged weeks show the right reasons, Approve and next walks the queue, late weeks can be reminded."
+  },
+  "ess:team:teamts:board": {
+   "module": "Timesheet",
+   "title": "ESS → My team → Team timesheets → Team timesheets",
+   "what": "Every direct report’s week at a glance, with the action that fits each person.",
+   "sections": [
+    [
+     "Layout",
+     [
+      "Week picker (defaults to last week). Buttons: “Remind n not submitted”, “Approve n clean”.",
+      "Table: name (opens the person’s full timesheet, any week), one cell per day coloured on target / 1h+ over ▲ / 1h+ short ▼ / leave / off (click opens that day), Week total “of needed”, Status chip + a note (Clean, the first reason, “2h 30m to log · 5 days late”, “With Priya Nair”), Action.",
+      "Action: waiting for you → Review (+ Approve when clean); late → Remind; any other past week → Ask for update (a note to the employee, kept in the week’s history, without changing the status)."
+     ]
+    ],
+    [
+     "Rules",
+     [
+      "Shared by My team → Team timesheets and Payroll → Timesheet: the same components with a different set of people (direct reports vs everyone) and a different queue (Level 1 / endorser items for the manager, Level 2 and HR-level items for Payroll).",
+      "The check (tsCheck) per week: a day 1h+ short (past days), a day 1h+ over or overtime suggested and not requested, 30m+ logged outside check-in / check-out (attendance + timesheet), and a change after approval. No flags = clean."
+     ]
+    ]
+   ],
+   "prompt": "Build the Team timesheets board as described. Done when: each cell colour follows the 1h rule, names open the full timesheet, the action column matches the week’s state."
+  },
+  "ess:team:teamts:reports": {
+   "module": "Timesheet",
+   "title": "ESS → My team → Team timesheets → Reports",
+   "what": "Timesheet reports for the manager’s team.",
+   "sections": [
+    [
+     "By person",
+     [
+      "Month (this and two before). Tiles: Hours logged of needed so far · Overtime logged · People (n with short days).",
+      "Table: Team member · Logged · Needed · Difference · Short days (1h+) · Overtime · Most time on (project code + name) · Weeks approved (n of past weeks in the month)."
+     ]
+    ],
+    [
+     "By project and sub code",
+     [
+      "The Payroll “Hours by project” report limited to the team: month, By project / By sub code, All logged / Approved only, People breakdown per row."
+     ]
+    ]
+   ],
+   "prompt": "Build the team Reports tab: By person and By project and sub code, filtered to the manager’s direct reports, on the same report endpoints Payroll uses with a people filter."
   }
  },
  "guide": {
@@ -1324,6 +1401,20 @@
    "Leave module (done): Payroll settings → Leave → leave rules → ESS Leave → approver views → Payroll Leave → links to Attendance and Timesheet."
   ],
   "shared": [
+   [
+    "Design language (ESS, Dec 2026)",
+    [
+     "Follow the design team’s ESS files (Peko_ESS.html, Peko_Timesheet.html). The prototype’s last CSS layer (“Peko ESS design language”) applies it to every screen in this module.",
+     "Tokens: page and cards #FFFFFF; soft fill #F7F7F7; ink #111111 / #344054; muted #6B7280; faint #A0A4AB; hairline #EAEAEA; red #DF4242 (hover #E65959, soft #FDEDED, text #C93535); green #12A150 / #E8F7EE; amber #B5650B / #FEF4E6. Font “Helvetica Neue”, Helvetica, Arial; body 14.5px.",
+     "Shell: 68px white top bar with a hairline; 248px sidebar under it, items 44px tall with 14px corners, the current one red-soft with red text; count badges are red pills.",
+     "Cards: white, 1px #EAEAEA border, 28px corners, 26px padding, no shadow; card titles 16.5px semibold. Stat tiles are one KPI strip: a single card split into equal columns with hairline dividers, numbers 26px semibold (2-up on tablet and phone).",
+     "Buttons: 42px tall, 14px corners, 14.5px medium. Primary = red fill; secondary = white with a 1px #D9D9D9 inset line; ghost = no line; small = 34px / 11px corners. Approve buttons are primary red. Links are red text, underlined on hover.",
+     "Status chips: 24px pills with a 6px dot in the text colour (grey, green, amber, red, blue). Page tabs: underlined, 15px medium, red 2px line under the current one. Sub-tabs and two-to-four-way choices: pill filters (white with a hairline; selected = red border, red-soft fill, red text).",
+     "Tables: full width inside the card, soft #F7F7F7 header with 12.5px muted labels, 14px cell padding, 26px at the card edges, #F0F0F0 row lines, no line under the last row.",
+     "Fields: 42px, 12px corners, #E4E4E0 border; focus is neutral (grey border + soft ring) so red only ever means a problem. Switches turn red when on.",
+     "Dialogs: 24px corners. Side sheets float 10px in from the edge with 28px corners (bottom sheet on phones). Notices: soft-coloured blocks with 16px corners, no border."
+    ]
+   ],
    [
     "How to read the prototype",
     [

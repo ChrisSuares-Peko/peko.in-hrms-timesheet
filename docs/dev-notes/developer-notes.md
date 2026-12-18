@@ -311,7 +311,7 @@ Every attendance setting, in one tab.
 <!-- module: timesheet -->
 ## Timesheet module
 
-Updated for the Timesheet hand-off (workspace layout, hours-to-log rules, submission frequency, one approval flow, reminders, how far back, email notifications, hours by project, payroll-cycle week). Full spec: docs/timesheet/timesheet-module-spec.md. Rules: see Shared platform → Timesheet engine.
+Updated for the Timesheet hand-off (workspace layout, hours-to-log rules, submission frequency, one approval flow, reminders, how far back, email notifications, hours by project, payroll-cycle week, manager / HR review screens and reports, new ESS design language). Full spec: docs/timesheet/timesheet-module-spec.md. Rules: see Shared platform → Timesheet engine.
 
 ### ESS → Attendance & Timesheet → Timesheet (Timesheet in timesheet-only mode)
 
@@ -477,15 +477,16 @@ Projects, sub codes and non-project codes used on timesheet entries. Opened with
 
 ### Payroll → Timesheet
 
-Admin view of timesheet.
+Admin / HR view of every timesheet: what to sort out before payroll, the whole company’s weeks, reports, and final approvals.
 
 **Sub-tabs**
 
-- Overview: payroll readiness banner (blocked by N employees / ready / processed), counts of periods (Not submitted, With managers, Waiting for you, Update requested, Approved), department table (people, hours logged, hours worked, statuses).
-- Details: every employee’s timesheets in the same Week/Month browser the manager uses, department filter. Read-only unless the period is waiting for Payroll.
-- Hours by project (new): month (this and the last two), Group by: By project / By sub code, department filter, All logged hours / Approved only. Tiles: Hours logged · On projects (n projects or project / sub code pairs) · Non-project and no code. Table: Project (code + name, “non-project” for BREAK / ADMIN / TRAINING …, or “No project code”) · Sub code (by sub code only, with its name) · Hours · Share (bar in the project colour + %) · People · Entries · People (expands one row per employee with their hours). Sorted by hours. Counts logged entry time only (no breaks or leave); archived projects included.
-- Requests: periods waiting for Level 2 (or a team at Level 1). Review opens the shared review screen at that level; "This approval is final."
-- The old Level 2 approvals and Timesheet status pages are retired; redirect their routes here.
+- To sort out (default): the manager “To approve” screen for everyone, at Payroll’s level: Ready to approve (Level 2 / HR-level items that are clean), Needs a look, Not submitted yet (everyone, Remind / Remind all), and “Stuck with a manager” (weeks waiting 2+ days with a manager or endorser, grouped by that person, oldest first, Nudge sends one notice listing them).
+- Overview: unchanged (readiness banner, counts, department table).
+- All timesheets: the manager’s board for everyone, with a department filter and search; names and days open the full timesheet; Review / Approve for items waiting for Payroll, Remind for late weeks, Ask for update for the rest.
+- Reports: By person (with Department column and filter) and By project and sub code (the former Hours by project tab).
+- Requests: unchanged.
+- The old Details and Hours by project tabs are hidden (their content moved to All timesheets and Reports).
 
 **Timesheet rules**
 
@@ -689,7 +690,7 @@ Admin view of timesheet.
 - Settings drive ESS behaviour directly; changing them affects employees from that moment (items already in flight keep their approvers).
 
 ### Tabs
-- Attendance, Timesheet, Overtime, Leave, Reimbursements, ESS settings (one tab each). Project codes open from Timesheet → View project codes. Project codes open from Timesheet → View project codes. Project codes open from Timesheet → View project codes. The old “Attendance, timesheet & overtime” tab is split into the first three.
+- Attendance, Timesheet, Overtime, Leave, Reimbursements, ESS settings (one tab each). Project codes open from Timesheet → View project codes. Project codes open from Timesheet → View project codes. Project codes open from Timesheet → View project codes. Project codes open from Timesheet → View project codes. The old “Attendance, timesheet & overtime” tab is split into the first three.
 - Attendance, Timesheet and Overtime each have an on/off switch, Approvals (Level 1 / Level 2), Extra approval and Also email these people, like Leave.
 - Every settings tab ends with a Settings change log (When · Setting · Before · After · Changed by).
 - Leave (Leave types, Public holidays, Configuration, Approvals) → see the Leave module.

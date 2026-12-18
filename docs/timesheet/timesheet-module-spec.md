@@ -2,6 +2,18 @@
 
 Everything the Timesheet module needs, in one place. Prototype: docs/prototypes/timesheet-prototype.html (open each page and its Developer notes). Attendance is already built; this module reuses its attendance records, breaks, locations and approval engine.
 
+## 0. Design language (ESS, Dec 2026)
+
+- Follow the design team’s ESS files (Peko_ESS.html, Peko_Timesheet.html). The prototype’s last CSS layer (“Peko ESS design language”) applies it to every screen in this module.
+- Tokens: page and cards #FFFFFF; soft fill #F7F7F7; ink #111111 / #344054; muted #6B7280; faint #A0A4AB; hairline #EAEAEA; red #DF4242 (hover #E65959, soft #FDEDED, text #C93535); green #12A150 / #E8F7EE; amber #B5650B / #FEF4E6. Font “Helvetica Neue”, Helvetica, Arial; body 14.5px.
+- Shell: 68px white top bar with a hairline; 248px sidebar under it, items 44px tall with 14px corners, the current one red-soft with red text; count badges are red pills.
+- Cards: white, 1px #EAEAEA border, 28px corners, 26px padding, no shadow; card titles 16.5px semibold. Stat tiles are one KPI strip: a single card split into equal columns with hairline dividers, numbers 26px semibold (2-up on tablet and phone).
+- Buttons: 42px tall, 14px corners, 14.5px medium. Primary = red fill; secondary = white with a 1px #D9D9D9 inset line; ghost = no line; small = 34px / 11px corners. Approve buttons are primary red. Links are red text, underlined on hover.
+- Status chips: 24px pills with a 6px dot in the text colour (grey, green, amber, red, blue). Page tabs: underlined, 15px medium, red 2px line under the current one. Sub-tabs and two-to-four-way choices: pill filters (white with a hairline; selected = red border, red-soft fill, red text).
+- Tables: full width inside the card, soft #F7F7F7 header with 12.5px muted labels, 14px cell padding, 26px at the card edges, #F0F0F0 row lines, no line under the last row.
+- Fields: 42px, 12px corners, #E4E4E0 border; focus is neutral (grey border + soft ring) so red only ever means a problem. Switches turn red when on.
+- Dialogs: 24px corners. Side sheets float 10px in from the edge with 28px corners (bottom sheet on phones). Notices: soft-coloured blocks with 16px corners, no border.
+
 ## 1. How a company can work
 
 - Attendance only: no timesheets. Example: XYZ (shift 9 AM – 6 PM, 1h lunch) checks in 9:00 AM and out 5:00 PM. Nothing to log.
@@ -180,17 +192,68 @@ Projects, sub codes and non-project codes used on timesheet entries. Opened with
 
 ## 4. Manager and Payroll views
 
+### ESS → My team → Team timesheets → To approve
+
+What the manager has to approve, sorted: clean ones in one tap, the rest with the reason, and late timesheets to chase.
+
+**Layout**
+
+- Header line: “5 waiting for you · 1 late, not submitted”.
+- Left: “Ready to approve · n” (ticked by default, untick to skip, Review per row, footer “Approve n timesheets”); “Not submitted yet · n” (past weeks with due days not sent: name, week, days late, “sent back”, time still to log, Remind; Remind all).
+- Right: “Needs a look · n”: one block per week with up to 3 reasons (+n more), Review, Ask for update (sends it back with a required note), Approve / Approve change.
+- Approval off: the right card says so; the left only shows Not submitted yet.
+
+**Review side panel**
+
+- Opens from Review: Logged / Difference / Project codes tiles, a bar per day with a dashed line for the hours needed (red = 1h+ short, orange = 1h+ over, purple = leave), “Worth a look” list (or “Nothing to check”).
+- Footer: Full timesheet (or See changes for a change → the existing review modal), Ask for update, Approve and next (opens the next waiting one). A change touching a processed payroll month can’t be approved.
+
+**Rules**
+
+- Shared by My team → Team timesheets and Payroll → Timesheet: the same components with a different set of people (direct reports vs everyone) and a different queue (Level 1 / endorser items for the manager, Level 2 and HR-level items for Payroll).
+- The check (tsCheck) per week: a day 1h+ short (past days), a day 1h+ over or overtime suggested and not requested, 30m+ logged outside check-in / check-out (attendance + timesheet), and a change after approval. No flags = clean.
+- Remind sends the employee an in-app notice + email “Please submit your timesheet … (2h 30m still to log)”. Ask for update on a waiting week = send back (status Update requested, note in history, employee notified).
+
+### ESS → My team → Team timesheets → Team timesheets
+
+Every direct report’s week at a glance, with the action that fits each person.
+
+**Layout**
+
+- Week picker (defaults to last week). Buttons: “Remind n not submitted”, “Approve n clean”.
+- Table: name (opens the person’s full timesheet, any week), one cell per day coloured on target / 1h+ over ▲ / 1h+ short ▼ / leave / off (click opens that day), Week total “of needed”, Status chip + a note (Clean, the first reason, “2h 30m to log · 5 days late”, “With Priya Nair”), Action.
+- Action: waiting for you → Review (+ Approve when clean); late → Remind; any other past week → Ask for update (a note to the employee, kept in the week’s history, without changing the status).
+
+**Rules**
+
+- Shared by My team → Team timesheets and Payroll → Timesheet: the same components with a different set of people (direct reports vs everyone) and a different queue (Level 1 / endorser items for the manager, Level 2 and HR-level items for Payroll).
+- The check (tsCheck) per week: a day 1h+ short (past days), a day 1h+ over or overtime suggested and not requested, 30m+ logged outside check-in / check-out (attendance + timesheet), and a change after approval. No flags = clean.
+
+### ESS → My team → Team timesheets → Reports
+
+Timesheet reports for the manager’s team.
+
+**By person**
+
+- Month (this and two before). Tiles: Hours logged of needed so far · Overtime logged · People (n with short days).
+- Table: Team member · Logged · Needed · Difference · Short days (1h+) · Overtime · Most time on (project code + name) · Weeks approved (n of past weeks in the month).
+
+**By project and sub code**
+
+- The Payroll “Hours by project” report limited to the team: month, By project / By sub code, All logged / Approved only, People breakdown per row.
+
 ### Payroll → Timesheet
 
-Admin view of timesheet.
+Admin / HR view of every timesheet: what to sort out before payroll, the whole company’s weeks, reports, and final approvals.
 
 **Sub-tabs**
 
-- Overview: payroll readiness banner (blocked by N employees / ready / processed), counts of periods (Not submitted, With managers, Waiting for you, Update requested, Approved), department table (people, hours logged, hours worked, statuses).
-- Details: every employee’s timesheets in the same Week/Month browser the manager uses, department filter. Read-only unless the period is waiting for Payroll.
-- Hours by project (new): month (this and the last two), Group by: By project / By sub code, department filter, All logged hours / Approved only. Tiles: Hours logged · On projects (n projects or project / sub code pairs) · Non-project and no code. Table: Project (code + name, “non-project” for BREAK / ADMIN / TRAINING …, or “No project code”) · Sub code (by sub code only, with its name) · Hours · Share (bar in the project colour + %) · People · Entries · People (expands one row per employee with their hours). Sorted by hours. Counts logged entry time only (no breaks or leave); archived projects included.
-- Requests: periods waiting for Level 2 (or a team at Level 1). Review opens the shared review screen at that level; "This approval is final."
-- The old Level 2 approvals and Timesheet status pages are retired; redirect their routes here.
+- To sort out (default): the manager “To approve” screen for everyone, at Payroll’s level: Ready to approve (Level 2 / HR-level items that are clean), Needs a look, Not submitted yet (everyone, Remind / Remind all), and “Stuck with a manager” (weeks waiting 2+ days with a manager or endorser, grouped by that person, oldest first, Nudge sends one notice listing them).
+- Overview: unchanged (readiness banner, counts, department table).
+- All timesheets: the manager’s board for everyone, with a department filter and search; names and days open the full timesheet; Review / Approve for items waiting for Payroll, Remind for late weeks, Ask for update for the rest.
+- Reports: By person (with Department column and filter) and By project and sub code (the former Hours by project tab).
+- Requests: unchanged.
+- The old Details and Hours by project tabs are hidden (their content moved to All timesheets and Reports).
 
 **Timesheet rules**
 
@@ -230,6 +293,8 @@ Admin view of timesheet.
 - GET/PUT /settings/timesheet (dated keys snapshot to tsHist; approvals for submissions and changes use the one timesheet approval set-up) · GET/POST/PUT /settings/projects (+ /:code/subs, archive) · GET/PUT /settings/non-project-codes · PUT /settings/breaks.
 - GET /timesheet/reports/project-hours?month=&by=project|sub&dept=&approved= → rows { project, name, sub, subName, mins, entries, people: [{ empId, mins }] } + totals (all, on projects, non-project / no code).
 - Reminder job (every few minutes): due-today, late and approver reminders per the settings; emails + in-app. Submit / resubmit sends the “Timesheet submitted / changed” email.
+- GET /timesheet/review?scope=team|all → waiting items with tsCheck flags; GET /timesheet/late?scope=…; GET /timesheet/stuck (HR); POST /timesheet/weeks/:emp/:ws/send-back { note }; POST /timesheet/weeks/:emp/:ws/ask-update { note }; POST /timesheet/remind { emp, ws }; POST /timesheet/nudge { approver }.
+- GET /timesheet/reports/people?month=&dept=&scope= → logged, needed, short days, overtime, top code, weeks approved per person.
 - GET /timesheet/export?from=&to= · POST /timesheet/upload (validate → review → commit) with the Sub code column.
 
 ## 8. Tests to write
@@ -239,6 +304,9 @@ Admin view of timesheet.
 - Targets: timesheet only shift vs fixed; lunch included vs not included (with and without recorded breaks); attendance + timesheet check-in to check-out; missing check-out; half-day leave; weekly off worked.
 - Gaps: first task late, last task early, gap mid-day; none when hours-only.
 - Short/over: daily vs weekly rule; short blocks every submit path and auto-submit; over allowed and feeds overtime.
+- Review queue: tsCheck flags (1h+ short / over, overtime not requested, 30m+ outside check-in/out, change after approval); clean weeks only in Ready to approve; Approve n approves each with the reviewer’s name; Approve and next walks the queue.
+- Ask for update: on a waiting week sends it back (rejected + note); on any other past week sends a note and adds a history line without changing status. Remind / Nudge send one notice each.
+- Same components for manager (direct reports, Level 1 / endorser items) and Payroll (everyone, Level 2 / HR items, Stuck with a manager grouping).
 - Week rule: per-day × working days (9h × 5 = 45h); fixed total 58h (57h blocked, 58h passes); minimum each day 8h (60h week with a 7h day blocked); a part week or single day gets 58 ÷ 5 per working day.
 - Frequency: daily submits one day (w.upTo set), later days stay editable; monthly submits every week in the month up to the last due day; weekly unchanged. Auto-submit for each.
 - Approval switches: submit on / change off → changes go straight to approved with history; both off → submissions approved straight away; both on → changes go through the same Level 1 / Level 2 as submissions.

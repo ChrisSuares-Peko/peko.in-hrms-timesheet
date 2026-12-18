@@ -295,3 +295,96 @@ The docs changed again (spec, notes, prototype). Sections 1–7 stay; this is th
 5. Hours by project (report, endpoint, Payroll tab) + tests
 6. Week start from the payroll cycle (rules, store, screens, Demo control) + tests with a Sunday week
 7. Docs: API notes, progress
+
+## 9. Update (18 Dec 2026): manager / HR review screens and reports, ESS design language
+
+The docs changed again: spec (section 0 "Design language", section 4 manager and Payroll views, section 7 endpoints,
+section 8 tests), dev notes (`pay:timesheet` and three new pages `ess:team:teamts:approve|board|reports`; the shared
+"Design language (ESS, Dec 2026)" guide), the prototype (the review pattern `tsCheck` / `TsToApprove` / `TsBoard` /
+`TsReports` / `TsReviewDrawer`, and the last CSS layer "Peko ESS design language") and the design team's files
+(`docs/design/Peko_ESS.html`, `Peko_Timesheet.html`). Decisions T32+ in `docs/progress.md`.
+
+### Already built (skipped)
+
+Part A items 1–5 of the request are section 8 (T26–T31): extra approval (Level 1 → With endorser → Level 2), emails on
+submit / change, reminders (once per step), how far back (`tsWindow`, server-side), week start from the payroll cycle.
+
+### What differs from what is built
+
+| Area | Built | Now |
+|---|---|---|
+| Review check | None (the reviewer reads the timesheet) | `tsCheck` per waiting period: a past day 1h+ short; a day 1h+ over, or overtime suggested and not requested (that replaces "over"); 30m+ logged outside check-in / check-out (attendance + timesheet); changed after approval. No flags = clean |
+| Late weeks | Only the reminder job | "Not submitted yet": the last 5 past weeks with working days not sent (Draft / Sent back) inside the how-far-back window: days late, time still to log, sent back. Remind = notice + email "Please submit your timesheet … (2h 30m still to log)" |
+| Stuck | None | Weeks waiting 2+ days with a manager or endorser (a person), grouped by that person, oldest first; Nudge = one notice listing them (Payroll only) |
+| My team → Team timesheets | Week grid / month summary (read-only, click opens the member page) | Sub-tabs: **To approve** (Ready to approve with ticks + "Approve n timesheets", Needs a look with up to 3 reasons + Ask for update / Approve, Not submitted yet with Remind / Remind all; header "n waiting for you · n late, not submitted"; approval off → only Not submitted yet), **Team timesheets** (week board, defaults to last week; cells on target / ▲ 1h+ over / ▼ 1h+ short / leave / off; name and day open the full timesheet; Week total "of needed"; status chip + note; action Review (+ Approve when clean) / Remind / Ask for update; "Remind n not submitted", "Approve n clean"), **Reports** (By person; By project and sub code for the team) |
+| Review side panel | The 960px review drawer only | A side sheet: Logged / Difference / Project codes tiles, a bar per day with the needed line, "Worth a look" (or "Nothing to check"); Full timesheet (or See changes) → the existing review drawer; Ask for update; **Approve and next** walks the queue. A change touching a processed payroll month can't be approved |
+| Ask for update | Only on a waiting period (= send back) | Also on a past week that isn't waiting for you: a note to the employee + a history line, status unchanged |
+| Send back | No notice to the employee | Notice + email to the employee "Timesheet sent back" |
+| Payroll → Timesheet | Overview · Details · Hours by project · Requests | **To sort out** (default: the same To approve screen for everyone at Payroll's level, + Stuck with a manager) · Overview · **All timesheets** (the board for everyone, department filter, search) · **Reports** (By person with Department; By project and sub code = the former Hours by project) · Requests. Details and Hours by project are removed (old links open All timesheets / Reports) |
+| Look | Peko One (Roboto, #FF4F4F, 8px cards with shadow, 36px controls, segmented sub-tabs) | ESS design language (Part B below) |
+
+### Data model / types
+
+- No stored changes. New read types: `TsReviewFlag { date?, kind: 'short'|'over'|'overtime'|'outside'|'change', text, tone }`,
+  `TsReviewDayCell { date, kind: 'ok'|'over'|'short'|'leave'|'off'|'future', text, logged, target }`,
+  `TsReviewItem` (employee, period, level, logged, needed, flags, clean, change, cannotApprove), `TsLateItem`,
+  `TsStuckGroup`, `TsReviewQueue { approvalOn, ready, look, late, stuck?, waiting }`, `TsBoard` / `TsBoardRow`,
+  `TsPeopleReport` / `TsPeopleRow`.
+
+### Rules (tested functions, `src/prototype/rules/timesheetReview.ts`)
+
+- `TS_FLAG = 60`, `TS_OUT_FLAG = 30`; `outsideMinutes(entries, checkIn, checkOut, outDays)`; `tsCheck(days, { change })`;
+  `dayCell(day)`; `daysLate(periodEnd, today)`; `stuckGroups(list, minDays)`; `noteFor(row)` (Clean / first reason /
+  "2h 30m to log · 5 days late" / "With Priya Nair").
+
+### Endpoints (spec section 7, checked on the server against role and team)
+
+ESS (the manager: direct reports; approvals = what's waiting for them, including endorser items):
+
+- `GET team/timesheets/review` → `TsReviewQueue` · `GET team/timesheets/board?date=` → `TsBoard`
+- `POST team/timesheets/approve { items: [{ employeeId, weekStart }] }` → `{ approved, failed }` (Approve n / Approve n clean)
+- `POST team/timesheets/remind { items }` (late weeks of direct reports only) · `POST team/timesheets/:employeeId/:weekStart/ask-update { note }`
+  (waiting for you → send back; otherwise note + history)
+- `GET team/timesheets/reports/people?month=` · `GET team/timesheets/reports/project-hours?month=&by=&approved=`
+
+Payroll (Admin / HR: everyone; approvals = what's waiting with a team):
+
+- `GET payroll/admin/timesheet/review` (+ `stuck`) · `GET payroll/admin/timesheet/board?date=&department=&q=`
+- `POST payroll/admin/timesheet/approve { items }` · `POST payroll/admin/timesheet/remind { items }` ·
+  `POST payroll/admin/timesheet/nudge { approverId }` · `POST payroll/admin/timesheet/:employeeId/:weekStart/ask-update { note }`
+- `GET payroll/admin/timesheet/reports/people?month=&department=` · project hours as before.
+
+### Screens
+
+- Shared components in `src/domains/attendanceTimesheet/review/` (`TsToApprove`, `TsReviewSheet`, `TsBoard`,
+  `TsReports`) with an adapter per audience (manager / Payroll). My team → Team timesheets hosts the three sub-tabs;
+  Payroll → Timesheet the five tabs. Dev-notes keys `ess:team:teamts:<sub>` and `pay:timesheet:<view>`.
+
+### Part B: ESS design language (look only)
+
+- Tokens in one place (`pekoTokens.ts` → `PekoScope` + CSS variables in `peko.css`): white page, "Helvetica Neue",
+  Helvetica, Arial; ink #111111 / #344054, muted #6B7280, faint #A0A4AB; red #DF4242 (hover #E65959, soft #FDEDED, text
+  #C93535); hairline #EAEAEA; soft fill #F7F7F7; green #12A150 / #E8F7EE; amber #B5650B / #FEF4E6; body 14.5px.
+- Shared components first: ESS shell (68px top bar, 248px sidebar, 44px items with 14px corners, current red-soft),
+  cards (28px, hairline, no shadow, 26px padding) and KPI strips (one card split into columns, 2-up below 1020px),
+  buttons (42px, 14px corners; small 34px / 11px; primary red, including Approve), status chips (24px pills with a 6px
+  dot), page tabs (underlined, 15px, red 2px), sub-tabs and 2–4-way choices as pill filters, tables (full width, soft
+  header 12.5px muted, 14px cells, 26px at the card edges, #F0F0F0 lines, none under the last row), fields (42px, 12px
+  corners, #E4E4E0, neutral focus ring), red switches, dialogs (24px), side sheets floating 10px in with 28px corners
+  (bottom sheet on phones), notices (soft blocks, 16px corners, no border).
+- Then each screen at desktop / tablet / phone: Leave (employee, manager, Payroll, settings), Attendance (Overview card,
+  check-in / check-out popup, Attendance page and day panel, manager screens, Payroll, settings), Timesheet (employee
+  workspace, manager and Payroll screens, settings). Calendars keep their status colours.
+- Snapshot / visual tests updated on purpose and each noted in `docs/progress.md`.
+
+### Build order
+
+1. Docs + this section
+2. Review rules (`timesheetReview.ts`) + tests (flags, cells, late, stuck)
+3. Store + endpoints: review queue, board, approve n, remind, ask for update, nudge, people report, team project hours;
+   send back notifies + tests (manager vs HR scope, Approve n, send back vs ask for update, Sunday week)
+4. Shared review UI + My team → Team timesheets (To approve, board, reports, Approve and next)
+5. Payroll → Timesheet tabs (To sort out, All timesheets, Reports; Details / Hours by project removed)
+6. Docs: API notes, dev-notes keys
+7. Part B: tokens + shared components
+8. Part B: screens (Leave, Attendance, Timesheet) at three widths; snapshot updates logged
