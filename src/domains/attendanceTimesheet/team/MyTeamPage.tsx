@@ -5,6 +5,7 @@
 // PROTOTYPE-SETUP (Leave & team, Slice 4): Team reimbursements; the Leave calendar has "Leave to approve" beside it.
 // Team today and Team attendance are hidden in Timesheet only mode (no check-in), Team timesheets in Attendance only
 // mode. The old per-type approval tabs (timesheet-approvals, attendance-approvals, …) open Approvals.
+// PROTOTYPE-SETUP (Timesheet update, 18 Dec): Team timesheets has To approve · Team timesheets · Reports (TeamTimesheetsHub).
 import { useCallback, useEffect, useState } from 'react';
 
 import { Badge, Flex, Skeleton, Tabs, Typography } from 'antd';
@@ -22,7 +23,7 @@ import TeamAttendanceGrid from './TeamAttendanceGrid';
 import TeamLeaveCalendar from './TeamLeaveCalendar';
 import TeamReimbursements from './TeamReimbursements';
 import { ALL_TEAM_TABS, useTeamSettings, visibleTeamTabs } from './teamShared';
-import TeamTimesheets from './TeamTimesheets';
+import TeamTimesheetsHub from './TeamTimesheetsHub';
 import TeamToday from './TeamToday';
 
 const TAB_LABEL: Record<MyTeamTab, string> = {
@@ -72,7 +73,8 @@ const MyTeamPage = () => {
     // PROTOTYPE-SETUP (Developer notes): Approvals → ess:team:approvals, Leave calendar → ess:team:leavecal, other tabs → ess:team:<tab>.
     // PROTOTYPE-SETUP (Attendance module): the notes key for Team attendance is ess:team:att.
     const NOTES_KEY: Record<string, string> = { 'leave-calendar': 'ess:team:leavecal', attendance: 'ess:team:att' };
-    useDevPage(NOTES_KEY[active] ?? `ess:team:${active}`);
+    // PROTOTYPE-SETUP (Timesheet update, 18 Dec): Team timesheets sets its own key per sub-tab (ess:team:teamts:<sub>).
+    useDevPage(active === 'timesheets' ? null : (NOTES_KEY[active] ?? `ess:team:${active}`));
 
     // Unknown or hidden tab in the URL → the first visible tab.
     useEffect(() => {
@@ -87,7 +89,7 @@ const MyTeamPage = () => {
         if (tab === 'attendance') return <TeamAttendanceGrid />;
         if (tab === 'leave-calendar') return <TeamLeaveCalendar onChanged={refreshCounts} />;
         if (tab === 'reimbursements') return <TeamReimbursements onChanged={refreshCounts} />;
-        return <TeamTimesheets />;
+        return <TeamTimesheetsHub waiting={settings.approvalOn ? (counts?.timesheets ?? 0) : 0} mode={settings.mode} onChanged={refreshCounts} />;
     };
 
     return (

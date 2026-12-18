@@ -2,6 +2,8 @@
 // ProjectHours. Month (this and the last two) · Group by: By project / By sub code · department · All logged hours /
 // Approved only. Tiles: Hours logged · On projects · Non-project and no code. Table: Project · Sub code · Hours ·
 // Share · People · Entries · People (expands one row per employee). Logged entry time only (no breaks or leave).
+// PROTOTYPE-SETUP (Timesheet update, 18 Dec): also Reports → By project and sub code (Payroll), and the same report for a
+// manager's team (`load` = the team endpoint, no department filter).
 import { useEffect, useState } from 'react';
 
 import { Button, Flex, Segmented, Select, Skeleton, Table, Typography } from 'antd';
@@ -26,7 +28,18 @@ const colorOf = (r: ProjectHoursRow) => {
 
 const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
-const ProjectHoursTab = ({ month, onMonth }: { month: string; onMonth: (m: string) => void }) => {
+type ProjectHoursQuery = { month: string; by: 'project' | 'sub'; department?: string; approved?: boolean };
+
+interface ProjectHoursTabProps {
+    month: string;
+    onMonth: (m: string) => void;
+    /** Where the report comes from (default: Payroll's, for everyone). */
+    load?: (q: ProjectHoursQuery) => Promise<ProjectHoursReport | false>;
+    /** Show the department filter (default: yes). */
+    departments?: boolean;
+}
+
+const ProjectHoursTab = ({ month, onMonth, load, departments: showDepartments = true }: ProjectHoursTabProps) => {
     const scope = usePayrollScope();
     const [by, setBy] = useState<'project' | 'sub'>('project');
     const [dept, setDept] = useState('all');
@@ -35,18 +48,19 @@ const ProjectHoursTab = ({ month, onMonth }: { month: string; onMonth: (m: strin
     const [report, setReport] = useState<ProjectHoursReport | null>(null);
     const [open, setOpen] = useState<string[]>([]);
     useEffect(() => {
-        getAdminDepartments(scope).then(res => setDepartments(res || []));
-    }, [scope]);
+        if (showDepartments) getAdminDepartments(scope).then(res => setDepartments(res || []));
+    }, [scope, showDepartments]);
     useEffect(() => {
         let live = true;
         setReport(null);
-        getProjectHours(scope, { month, by, department: dept === 'all' ? undefined : dept, approved: which === 'approved' }).then(res => {
+        const q = { month, by, department: dept === 'all' ? undefined : dept, approved: which === 'approved' };
+        (load ? load(q) : getProjectHours(scope, q)).then(res => {
             if (live) setReport(res || null);
         });
         return () => {
             live = false;
         };
-    }, [scope, month, by, dept, which]);
+    }, [scope, month, by, dept, which, load]);
 
     const total = report?.totals.minutes ?? 0;
     let pairsWord = report?.totals.onProjectsCount === 1 ? 'project' : 'projects';
@@ -141,13 +155,15 @@ const ProjectHoursTab = ({ month, onMonth }: { month: string; onMonth: (m: strin
                     aria-label="Group by"
                 />
                 <span className="flex-1" />
-                <Select
-                    value={dept}
-                    onChange={setDept}
-                    options={[{ value: 'all', label: 'All departments' }, ...departments.map(d => ({ value: d, label: d }))]}
-                    className="!w-[180px]"
-                    aria-label="Department"
-                />
+                {showDepartments && (
+                    <Select
+                        value={dept}
+                        onChange={setDept}
+                        options={[{ value: 'all', label: 'All departments' }, ...departments.map(d => ({ value: d, label: d }))]}
+                        className="!w-[180px]"
+                        aria-label="Department"
+                    />
+                )}
                 <Select
                     value={which}
                     onChange={setWhich}

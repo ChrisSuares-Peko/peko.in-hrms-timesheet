@@ -23,6 +23,9 @@ const KEYS_IN_CODE = [
     'ess:team:today',
     'ess:team:attendance',
     'ess:team:timesheets',
+    'ess:team:teamts:approve',
+    'ess:team:teamts:board',
+    'ess:team:teamts:reports',
     'ess:team:reimbursements',
     'ess:team:member',
     'ess:reimbursement',
@@ -33,6 +36,9 @@ const KEYS_IN_CODE = [
     'pay:leave:requests',
     'pay:leave:details',
     'pay:timesheet:overview',
+    'pay:timesheet:sort',
+    'pay:timesheet:board',
+    'pay:timesheet:reports',
     'pay:attendance:1',
     'pay:overtime:requests',
     'pay:reimbursement:details',
@@ -52,6 +58,7 @@ describe('notesFor', () => {
     it('finds a page, or falls back by trimming the last ":" segment', () => {
         expect(notesFor('ess:leave:overview')?.key).toBe('ess:leave:overview');
         expect(notesFor('ess:team:timesheets')?.key).toBe('ess:team');
+        expect(notesFor('ess:team:teamts:approve')?.key).toBe('ess:team:teamts:approve');
         expect(notesFor('pay:timesheet:requests')?.key).toBe('pay:timesheet');
         expect(notesFor('pay:settings:other')).toBeNull();
         expect(notesFor(null)).toBeNull();

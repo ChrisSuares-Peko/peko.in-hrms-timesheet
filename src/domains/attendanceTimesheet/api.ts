@@ -28,6 +28,10 @@ import type {
     AdminRequestType,
     AdminTimesheetOverview,
     ProjectHoursReport,
+    TsBoard,
+    TsBulkResult,
+    TsPeopleReport,
+    TsReviewQueue,
     PersonRef,
     ReimbursementRules,
     ApprovalCounts,
@@ -418,6 +422,27 @@ export const getProjectHours = (s: AtsScope, q: { month: string; by: 'project' |
     call<ProjectHoursReport>(s, 'get', 'payroll/admin/timesheet/project-hours', {
         params: { month: q.month, by: q.by, ...(q.department ? { department: q.department } : {}), ...(q.approved ? { approved: 'true' } : {}) },
     });
+// ---- PROTOTYPE-SETUP (Timesheet update, 18 Dec): the review screens (My team → Team timesheets, Payroll → Timesheet) --
+
+export type TsAudience = 'manager' | 'hr';
+export type TsTarget = { employeeId: number; weekStart: string };
+
+/** The same calls for both audiences: My team (`team/timesheets/…`) or Payroll (`payroll/admin/timesheet/…`). */
+const tsBase = (a: TsAudience) => (a === 'manager' ? 'team/timesheets' : 'payroll/admin/timesheet');
+export const getTsReviewQueue = (s: AtsScope, a: TsAudience) => call<TsReviewQueue>(s, 'get', `${tsBase(a)}/review`);
+export const getTsBoard = (s: AtsScope, a: TsAudience, q: { date: string; department?: string; q?: string }) =>
+    call<TsBoard>(s, 'get', `${tsBase(a)}/board`, { params: { date: q.date, ...(q.department ? { department: q.department } : {}), ...(q.q ? { q: q.q } : {}) } });
+export const tsApproveMany = (s: AtsScope, a: TsAudience, items: TsTarget[]) => call<TsBulkResult>(s, 'post', `${tsBase(a)}/approve`, { body: { items } });
+export const tsRemind = (s: AtsScope, a: TsAudience, items: TsTarget[]) =>
+    call<{ sent: number; failed: TsBulkResult['failed'] }>(s, 'post', `${tsBase(a)}/remind`, { body: { items } });
+export const tsAskUpdate = (s: AtsScope, a: TsAudience, employeeId: number, weekStart: string, note: string) =>
+    call<{ sentBack: boolean }>(s, 'post', `${tsBase(a)}/${employeeId}/${weekStart}/ask-update`, { body: { note } });
+export const tsNudge = (s: AtsScope, approverId: number) => call<{ sent: number }>(s, 'post', 'payroll/admin/timesheet/nudge', { body: { approverId } });
+export const getTsPeopleReport = (s: AtsScope, a: TsAudience, month: string, department?: string) =>
+    call<TsPeopleReport>(s, 'get', `${tsBase(a)}/reports/people`, { params: { month, ...(department ? { department } : {}) } });
+export const getTeamProjectHours = (s: AtsScope, q: { month: string; by: 'project' | 'sub'; approved?: boolean }) =>
+    call<ProjectHoursReport>(s, 'get', 'team/timesheets/reports/project-hours', { params: { month: q.month, by: q.by, ...(q.approved ? { approved: 'true' } : {}) } });
+
 export const getAdminWeek = (s: AtsScope, date: string, department?: string) =>
     call<TeamWeekGrid>(s, 'get', 'payroll/admin/timesheet/week', { params: { date, ...(department ? { department } : {}) } });
 export const getAdminMonth = (s: AtsScope, month: string, department?: string) =>
