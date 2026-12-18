@@ -35,7 +35,7 @@ const TONE_BG: Record<TsReviewTone, string> = {
 
 /** One reason worth a look, on its tone's soft fill. */
 export const FlagLine = ({ flag }: { flag: Pick<TsReviewFlag, 'text' | 'tone'> }) => (
-    <div className="rounded-[var(--peko-radius-notice,14px)] px-3 py-2 text-[13px] text-[var(--peko-text)]" style={{ background: TONE_BG[flag.tone] }} data-flag={flag.tone}>
+    <div className="rounded-[var(--peko-radius-notice)] px-3 py-2 text-[13px] text-[var(--peko-text)]" style={{ background: TONE_BG[flag.tone] }} data-flag={flag.tone}>
         {flag.text}
     </div>
 );
@@ -52,7 +52,7 @@ export const ReviewCard = ({ icon, tone = 'neutral', title, sub, right, children
 }) => {
     const iconCls = { good: 'bg-[var(--peko-success-bg)] text-[var(--peko-success-ink)]', warn: 'bg-[var(--peko-warning-bg)] text-[var(--peko-warning-ink)]', neutral: 'bg-[var(--peko-track)] text-[var(--peko-text-2)]' }[tone];
     return (
-        <section className="peko-review-card min-w-0 overflow-hidden rounded-[var(--peko-radius-card,8px)] border border-solid border-[var(--peko-border)] bg-white" {...rest}>
+        <section className="peko-review-card peko-table-card" {...rest}>
             <div className="flex items-center gap-3 border-0 border-b border-solid border-[var(--peko-border)] px-4 py-3.5">
                 <span className={`flex h-[34px] w-[34px] flex-none items-center justify-center rounded-xl text-[15px] font-semibold ${iconCls}`}>{icon}</span>
                 <div className="min-w-0 flex-1">

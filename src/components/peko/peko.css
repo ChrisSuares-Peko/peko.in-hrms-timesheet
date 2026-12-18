@@ -1,95 +1,285 @@
-/* PROTOTYPE-SETUP (Leave settings rework: Peko One): the design tokens as CSS variables — hand-built blocks use these
-   (`text-[var(--peko-muted)]`), never raw hex values. Values: src/components/peko/pekoTokens.ts. */
+/* PROTOTYPE-SETUP (Update 18 Dec: Peko ESS design language): the design tokens as CSS variables — hand-built blocks
+   use these (`text-[var(--peko-muted)]`), never raw hex values. Values: src/components/peko/pekoTokens.ts.
+   Source: the design team's docs/design/Peko_ESS.html and the prototype's last CSS layer. */
 :root {
-    --peko-primary: #ff4f4f;
-    --peko-primary-hover: #dc2626;
-    --peko-primary-active: #b91c1c;
-    --peko-primary-surface: #fff2f2;
-    --peko-primary-tint: #ffe7e7;
-    --peko-primary-border: #ffd6d6;
-    --peko-text: #0f172a;
-    --peko-title: #0f172a;
-    --peko-text-2: #475569;
-    --peko-muted: #64748b;
-    --peko-faint: #94a3b8;
-    --peko-border: #e2e8f0;
-    --peko-border-strong: #cbd5e1;
-    --peko-line: #f1f5f9;
-    --peko-subtle: #f8fafc;
-    --peko-track: #f1f5f9;
-    --peko-info-icon: #8993a4;
-    --peko-success: #43b75d;
-    --peko-success-ink: #308242;
-    --peko-success-bg: #ecf8ef;
-    --peko-warning: #f59e0b;
-    --peko-warning-ink: #b45309;
-    --peko-warning-bg: #fffbeb;
-    --peko-error: #ef4444;
-    --peko-error-ink: #dc2626;
-    --peko-error-bg: #fef2f2;
-    --peko-info-ink: #1d4ed8;
-    --peko-info-bg: #eff6ff;
+    --peko-font: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --peko-primary: #df4242;
+    --peko-primary-hover: #e65959;
+    --peko-primary-active: #c93535;
+    --peko-primary-ink: #c93535;
+    --peko-primary-surface: #fdeded;
+    --peko-primary-bg: #fdeded;
+    --peko-primary-tint: #fdeded;
+    --peko-primary-border: #f5c2c2;
+    --peko-text: #111111;
+    --peko-title: #111111;
+    --peko-text-2: #344054;
+    --peko-muted: #6b7280;
+    --peko-faint: #a0a4ab;
+    --peko-border: #eaeaea;
+    --peko-border-strong: #d9d9d9;
+    --peko-line: #f0f0f0;
+    --peko-subtle: #f7f7f7;
+    --peko-track: #f2f2f2;
+    --peko-info-icon: #a0a4ab;
+    --peko-success: #12a150;
+    --peko-success-ink: #0e8442;
+    --peko-success-bg: #e8f7ee;
+    --peko-warning: #b5650b;
+    --peko-warning-ink: #9a5508;
+    --peko-warning-bg: #fef4e6;
+    --peko-error: #df4242;
+    --peko-error-ink: #c93535;
+    --peko-error-bg: #fdeded;
+    --peko-info: #2f6fed;
+    --peko-info-ink: #1f4fb8;
+    --peko-info-text: #1f4fb8;
+    --peko-info-bg: #eef3fe;
     --peko-leave-ink: #6d28d9;
-    --peko-leave-bg: #f5f3ff;
+    --peko-leave-bg: #f4f0fe;
+    --peko-radius-card: 28px;
+    --peko-radius-inner: 20px;
+    --peko-radius-notice: 14px;
+    --peko-radius-control: 14px;
+    --peko-pad-card: 26px;
+}
+@media (max-width: 860px) {
+    :root {
+        --peko-radius-card: 18px;
+        --peko-radius-inner: 16px;
+        --peko-pad-card: 18px;
+    }
 }
 
-/* PROTOTYPE-SETUP (Design update: Peko design language): the few details antd tokens can't express. Classes come from
-   PekoScope (ConfigProvider component class names), so they reach modals and drawers rendered in portals too.
-   Values: src/components/peko/pekoTokens.ts. */
+/* PROTOTYPE-SETUP (Update 18 Dec: Peko ESS design language): what antd tokens can't express. Classes come from
+   PekoScope (ConfigProvider component class names), so they reach modals and drawers rendered in portals too. */
 
-/* Content width (rule 16). */
+/* Page: white, Helvetica Neue, content up to 1264px. */
 .peko-scope {
-    max-width: 1320px;
-}
-
-/* Cards (rule 4): 1px var(--peko-border), 8px corners, soft shadow; titles 16px medium var(--peko-text). */
-.ant-card.peko-card {
-    border: 1px solid var(--peko-border);
-    box-shadow: 0px 1px 12px 1px rgba(122, 122, 122, 0.06);
-}
-.ant-card.peko-card .ant-card-head {
-    border-bottom-color: var(--peko-line);
-}
-.ant-card.peko-card .ant-card-head-title {
-    font-size: 16px;
-    font-weight: 500;
+    max-width: 1264px;
+    font-family: var(--peko-font);
     color: var(--peko-text);
 }
+.peko-scope :is(button, input, select, textarea),
+.peko-modal,
+.peko-drawer {
+    font-family: var(--peko-font);
+}
+.peko-scope :focus-visible {
+    outline: 2px solid var(--peko-primary);
+    outline-offset: 2px;
+}
 
-/* Tabs (rule 2): 1px var(--peko-line) bottom border, 2px ink bar, medium active label, count badges as small red pills. */
-.peko-tabs.ant-tabs > .ant-tabs-nav::before {
-    border-bottom-color: var(--peko-line);
-}
-.peko-tabs.ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
-    font-weight: 500;
-}
-.peko-tabs .ant-badge .ant-badge-count {
+/* ---- Cards: 28px corners, hairline, no shadow, 26px padding (18px / 18px on phones) ------------------------- */
+.peko-panel {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid var(--peko-border);
+    border-radius: var(--peko-radius-card);
+    padding: var(--peko-pad-card);
     box-shadow: none;
 }
-
-/* Segmented (rule 3): white selected item, medium weight, soft shadow. */
-.peko-segmented.ant-segmented .ant-segmented-item-selected,
-.peko-segmented.ant-segmented .ant-segmented-thumb {
-    font-weight: 500;
-    box-shadow:
-        0 1px 2px 0 rgba(0, 0, 0, 0.03),
-        0 1px 6px -1px rgba(0, 0, 0, 0.02),
-        0 2px 4px 0 rgba(0, 0, 0, 0.02);
+.ant-card.peko-card {
+    border: 1px solid var(--peko-border);
+    border-radius: var(--peko-radius-card);
+    box-shadow: none;
+}
+.ant-card.peko-card .ant-card-head {
+    border-bottom-color: var(--peko-border);
+    border-radius: var(--peko-radius-card) var(--peko-radius-card) 0 0;
+}
+.ant-card.peko-card .ant-card-head-title {
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 24px;
+    letter-spacing: -0.005em;
+    color: var(--peko-text);
+}
+@media (max-width: 860px) {
+    .ant-card.peko-card > .ant-card-body {
+        padding: 18px;
+    }
+    .ant-card.peko-card > .ant-card-head {
+        padding-inline: 18px;
+    }
 }
 
-/* Tags (rule 9): every tag in scope is a borderless pill; status colours come from StatusTag. */
-.ant-tag.peko-tag {
+/* ---- KPI strip: one card split into equal columns (2-up at ≤1020px) ---------------------------------------- */
+.peko-kpis {
+    display: grid;
+    grid-template-columns: repeat(var(--peko-kpi-n, 4), minmax(0, 1fr));
+    gap: 0;
+    background: #fff;
+    border: 1px solid var(--peko-border);
+    border-radius: var(--peko-radius-card);
+    overflow: hidden;
+}
+.peko-kpis > * {
+    min-width: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 22px 26px !important;
+    background: #fff;
+}
+.peko-kpis > * + * {
+    border-left: 1px solid var(--peko-border) !important;
+}
+@media (max-width: 1020px) {
+    .peko-kpis {
+        grid-template-columns: repeat(min(var(--peko-kpi-n, 4), 2), minmax(0, 1fr));
+    }
+    .peko-kpis > *:nth-child(odd) {
+        border-left: 0 !important;
+    }
+    .peko-kpis > *:nth-child(n + 3) {
+        border-top: 1px solid var(--peko-border) !important;
+    }
+    .peko-kpis[data-kpi-n='1'] > *,
+    .peko-kpis[data-kpi-n='3'] > *:nth-child(2) {
+        border-left: 1px solid var(--peko-border) !important;
+    }
+    .peko-kpis[data-kpi-n='1'] > * {
+        border-left: 0 !important;
+    }
+    .peko-kpis[data-kpi-n='3'] > *:nth-child(3) {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 860px) {
+    .peko-kpis > * {
+        padding: 16px !important;
+    }
+}
+
+/* ---- Page tabs: underline, 15px medium, red line under the selected one ---------------------------------- */
+.peko-tabs.ant-tabs > .ant-tabs-nav {
+    margin-bottom: 22px;
+}
+.peko-tabs.ant-tabs > .ant-tabs-nav::before {
+    border-bottom-color: var(--peko-border);
+}
+.peko-tabs.ant-tabs .ant-tabs-tab .ant-tabs-tab-btn {
+    font-weight: 500;
+}
+.peko-tabs .ant-badge .ant-badge-count,
+.peko-tab-count.ant-badge .ant-badge-count {
+    background: var(--peko-primary-surface);
+    color: var(--peko-primary-ink);
+    box-shadow: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    min-width: 20px;
+    height: 20px;
+    line-height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+}
+
+/* ---- Sub-tabs, segmented choices and toggles: pill filters ----------------------------------------------- */
+.peko-segmented.ant-segmented {
+    background: transparent;
+    padding: 0;
+    max-width: 100%;
+}
+.peko-segmented.ant-segmented .ant-segmented-group {
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.peko-segmented.ant-segmented .ant-segmented-thumb {
+    display: none;
+}
+.peko-segmented.ant-segmented .ant-segmented-item {
+    border: 1px solid var(--peko-border);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--peko-text-2);
+    font-weight: 400;
+    box-shadow: none;
+    transition:
+        border-color 0.15s,
+        background-color 0.15s,
+        color 0.15s;
+}
+.peko-segmented.ant-segmented .ant-segmented-item:hover:not(.ant-segmented-item-selected):not(.ant-segmented-item-disabled) {
+    border-color: #cfcfcf;
+    background: #fff;
+    color: var(--peko-text);
+}
+.peko-segmented.ant-segmented .ant-segmented-item::after {
+    display: none;
+}
+.peko-segmented.ant-segmented .ant-segmented-item-selected {
+    border-color: var(--peko-primary);
+    background: var(--peko-primary-surface);
+    color: var(--peko-primary-ink);
+    font-weight: 500;
+    box-shadow: none;
+}
+.peko-segmented.ant-segmented .ant-segmented-item-label {
+    min-height: 32px;
+    line-height: 32px;
+    padding: 0 14px;
+    font-size: 13.5px;
+}
+.peko-segmented.ant-segmented.ant-segmented-sm .ant-segmented-item-label {
+    min-height: 28px;
+    line-height: 28px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+.peko-segmented.ant-segmented.ant-segmented-block .ant-segmented-group {
+    flex-wrap: nowrap;
+}
+
+/* ---- Status chips: 24px pills with a 6px dot in the text colour ------------------------------------------ */
+.ant-tag.peko-tag,
+.ant-tag.peko-status-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    border: 0;
     border-color: transparent;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 500;
-    line-height: 20px;
-    padding-inline: 8px;
+    line-height: 24px;
+    padding-inline: 10px;
+    white-space: nowrap;
+}
+.ant-tag.peko-status-tag::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+}
+.ant-tag.peko-status-tag[data-dot='false']::before {
+    display: none;
 }
 
-/* Alerts (rule 10): body var(--peko-text), title in the accent colour. */
+/* ---- Banners: 16px corners, soft fill, no border; title in the accent colour ------------------------------ */
+.ant-alert.peko-alert {
+    border: 0;
+    border-radius: 16px;
+    padding: 14px 16px;
+}
+.ant-alert.peko-alert.ant-alert-info {
+    background: var(--peko-info-bg);
+}
+.ant-alert.peko-alert.ant-alert-warning {
+    background: var(--peko-warning-bg);
+}
+.ant-alert.peko-alert.ant-alert-error {
+    background: var(--peko-error-bg);
+}
+.ant-alert.peko-alert.ant-alert-success {
+    background: var(--peko-success-bg);
+}
 .ant-alert.peko-alert .ant-alert-description {
-    color: var(--peko-text);
+    color: var(--peko-text-2);
 }
 .ant-alert.peko-alert.ant-alert-with-description.ant-alert-info .ant-alert-message {
     color: var(--peko-info-ink);
@@ -104,87 +294,200 @@
     color: var(--peko-success-ink);
 }
 .ant-alert.peko-alert.ant-alert-with-description .ant-alert-message {
-    font-weight: 500;
+    font-weight: 600;
 }
 
-/* Modals (rule 11): 16px semibold title, var(--peko-line) dividers under the header and above the footer, 24px sides. */
+/* ---- Dialogs: 24px corners, 19px title, no line under the header, hairline above the footer ------------- */
 .ant-modal .ant-modal-content.peko-modal {
     padding: 0;
+    border-radius: 24px;
+    box-shadow:
+        0 40px 80px -40px rgba(0, 0, 0, 0.35),
+        0 0 0 1px rgba(17, 17, 17, 0.04);
 }
 .ant-modal .peko-modal-header.ant-modal-header {
     margin: 0;
-    padding: 16px 56px 16px 24px;
-    border-bottom: 1px solid var(--peko-line);
+    padding: 20px 56px 12px 24px;
+    border-bottom: 0;
+    border-radius: 24px 24px 0 0;
 }
 .ant-modal .peko-modal-header .ant-modal-title {
-    font-size: 16px;
+    font-size: 19px;
     font-weight: 600;
-    line-height: 24px;
+    line-height: 26px;
+    color: var(--peko-text);
 }
 .ant-modal .peko-modal-body.ant-modal-body {
-    padding: 20px 24px;
+    padding: 10px 24px 20px;
 }
 .ant-modal .peko-modal-footer.ant-modal-footer {
     margin: 0;
-    padding: 12px 24px;
-    border-top: 1px solid var(--peko-line);
+    padding: 14px 24px 20px;
+    border-top: 1px solid var(--peko-border);
 }
 .ant-modal .ant-modal-content.peko-modal > .ant-modal-close {
-    top: 17px;
-    inset-inline-end: 16px;
+    top: 20px;
+    inset-inline-end: 18px;
+    border-radius: 10px;
 }
 
-/* Drawers (rule 11). */
+/* ---- Side sheets: float 10px in from the edge with 28px corners; a bottom sheet on phones ---------------- */
+.ant-drawer-right > .ant-drawer-content-wrapper:has(> .peko-drawer),
+.ant-drawer-right > .ant-drawer-content-wrapper:has(> .ant-drawer-content.peko-drawer) {
+    top: 10px;
+    bottom: 10px;
+    right: 10px;
+    max-width: calc(100vw - 20px);
+    border-radius: 28px;
+    box-shadow: -24px 0 60px -30px rgba(0, 0, 0, 0.3);
+}
+.ant-drawer-left > .ant-drawer-content-wrapper:has(> .peko-drawer) {
+    top: 10px;
+    bottom: 10px;
+    left: 10px;
+    max-width: calc(100vw - 20px);
+    border-radius: 28px;
+}
+.ant-drawer-right .ant-drawer-content.peko-drawer,
+.ant-drawer-left .ant-drawer-content.peko-drawer {
+    border-radius: 28px;
+}
+.ant-drawer-bottom .ant-drawer-content.peko-drawer,
+.ant-drawer-bottom > .ant-drawer-content-wrapper:has(> .peko-drawer) {
+    border-radius: 24px 24px 0 0;
+}
+@media (max-width: 575px) {
+    .ant-drawer-right > .ant-drawer-content-wrapper:has(> .peko-drawer) {
+        top: auto;
+        bottom: 0;
+        right: 0;
+        height: 92%;
+        width: 100% !important;
+        max-width: 100vw;
+        border-radius: 24px 24px 0 0;
+    }
+    .ant-drawer-right .ant-drawer-content.peko-drawer {
+        border-radius: 24px 24px 0 0;
+    }
+}
 .ant-drawer .peko-drawer-header.ant-drawer-header {
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--peko-line);
+    padding: 22px 24px 12px;
+    border-bottom: 0;
 }
 .ant-drawer .peko-drawer-header .ant-drawer-title {
-    font-size: 16px;
+    font-size: 19px;
     font-weight: 600;
+    color: var(--peko-text);
 }
 .ant-drawer .peko-drawer-body.ant-drawer-body {
-    padding: 20px 24px;
+    padding: 10px 24px 22px;
 }
 .ant-drawer .peko-drawer-footer.ant-drawer-footer {
-    padding: 12px 24px;
-    border-top: 1px solid var(--peko-line);
+    padding: 14px 24px 20px;
+    border-top: 1px solid var(--peko-border);
 }
 
-/* Tables (rule 8): header 14px medium var(--peko-text) on #FAFAFA; clickable rows show a pointer. */
+/* ---- Tables: full width, soft header, hairline rows, none under the last row ---------------------------- */
 .peko-scope .ant-table-thead > tr > th,
 .ant-modal .peko-modal-body .ant-table-thead > tr > th,
 .ant-drawer .peko-drawer-body .ant-table-thead > tr > th {
-    font-size: 14px;
+    font-size: 12.5px;
     font-weight: 500;
-    color: var(--peko-text);
+    color: var(--peko-muted);
+    padding-top: 11px;
+    padding-bottom: 11px;
+    white-space: nowrap;
+}
+.peko-scope .ant-table-thead > tr > th::before {
+    display: none;
+}
+.peko-scope .ant-table-tbody > tr > td {
+    color: var(--peko-text-2);
+}
+.peko-scope .ant-table-tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+.peko-scope .ant-table-wrapper .ant-table {
+    border-radius: 0;
+}
+/* A table in a card runs edge to edge, its first and last cells in line with the card's 26px padding. */
+.peko-scope .ant-table-thead > tr > th:first-child,
+.peko-scope .ant-table-tbody > tr > td:first-child {
+    padding-left: 26px !important;
+}
+.peko-scope .ant-table-thead > tr > th:last-child,
+.peko-scope .ant-table-tbody > tr > td:last-child {
+    padding-right: 26px !important;
+}
+.peko-scope .ant-table-thead > tr > th.ant-table-selection-column:first-child,
+.peko-scope .ant-table-tbody > tr > td.ant-table-selection-column:first-child {
+    padding-left: 22px !important;
+}
+@media (max-width: 860px) {
+    .peko-scope .ant-table-thead > tr > th:first-child,
+    .peko-scope .ant-table-tbody > tr > td:first-child {
+        padding-left: 18px !important;
+    }
+    .peko-scope .ant-table-thead > tr > th:last-child,
+    .peko-scope .ant-table-tbody > tr > td:last-child {
+        padding-right: 18px !important;
+    }
 }
 
-/* The secondary button (Peko One): red outline, light red hover — Approve in request rows. */
-.ant-btn.peko-approve.ant-btn-default:not(:disabled),
+/* ---- Buttons: 42px, 14px corners (small 34px / 11px), red primary; pressed shrinks a little ------------- */
+.peko-scope .ant-btn:not(.ant-btn-circle):not(.ant-btn-round):not(.ant-btn-link):not(.ant-btn-text),
+.ant-modal .peko-modal .ant-btn:not(.ant-btn-circle):not(.ant-btn-round):not(.ant-btn-link):not(.ant-btn-text),
+.ant-drawer .peko-drawer .ant-btn:not(.ant-btn-circle):not(.ant-btn-round):not(.ant-btn-link):not(.ant-btn-text) {
+    border-radius: 14px;
+}
+.peko-scope .ant-btn.ant-btn-sm:not(.ant-btn-circle):not(.ant-btn-round):not(.ant-btn-link):not(.ant-btn-text),
+.ant-modal .peko-modal .ant-btn.ant-btn-sm:not(.ant-btn-circle):not(.ant-btn-round):not(.ant-btn-link):not(.ant-btn-text),
+.ant-drawer .peko-drawer .ant-btn.ant-btn-sm:not(.ant-btn-circle):not(.ant-btn-round):not(.ant-btn-link):not(.ant-btn-text) {
+    border-radius: 11px;
+}
+.peko-scope .ant-btn:active:not(:disabled),
+.peko-modal .ant-btn:active:not(:disabled),
+.peko-drawer .ant-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+.peko-scope .ant-btn:disabled,
+.peko-modal .ant-btn:disabled,
+.peko-drawer .ant-btn:disabled {
+    opacity: 0.4;
+}
+.peko-scope .ant-btn-link,
+.peko-modal .ant-btn-link,
+.peko-drawer .ant-btn-link {
+    color: var(--peko-primary-ink);
+    font-weight: 500;
+}
+/* Approve in request rows: red, like every primary action. */
+.ant-btn.peko-approve.ant-btn-default:not(:disabled) {
+    border-color: var(--peko-primary);
+    background: var(--peko-primary);
+    color: #fff;
+}
+.ant-btn.peko-approve.ant-btn-default:not(:disabled):hover {
+    border-color: var(--peko-primary-hover);
+    background: var(--peko-primary-hover);
+    color: #fff;
+}
+/* The red-line secondary button (Reject and the like). */
 .ant-btn.peko-secondary.ant-btn-default:not(:disabled) {
     border-color: var(--peko-primary);
-    color: var(--peko-primary);
+    color: var(--peko-primary-ink);
 }
-.ant-btn.peko-approve.ant-btn-default:not(:disabled):hover,
 .ant-btn.peko-secondary.ant-btn-default:not(:disabled):hover {
-    border-color: var(--peko-primary-hover);
-    color: var(--peko-primary-hover);
+    border-color: var(--peko-primary);
+    color: var(--peko-primary-ink);
     background: var(--peko-primary-surface);
 }
 
-/* StatusTag outside a scope (e.g. a page that only renders the tag) keeps its pill shape. */
-.ant-tag.peko-status-tag {
-    border: 0;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 20px;
-    padding-inline: 8px;
+/* ---- Switches: red when on. The platform's index.css paints every checked switch green with !important;
+   inside the scope the red wins. ---------------------------------------------------------------------------- */
+.ant-switch.peko-switch {
+    background: var(--peko-border-strong);
 }
-
-/* Switches (rule 12): primary red when on. The platform's index.css paints every checked switch green with
-   !important; inside the scope the Peko red wins. */
 .ant-switch.peko-switch.ant-switch-checked {
     background: var(--peko-primary) !important;
 }
@@ -192,16 +495,8 @@
     background: var(--peko-primary-hover) !important;
 }
 
-/* Buttons (rule 6): the theme radius (6px) even where an older shared component adds its own rounded-* class. */
-.peko-scope .ant-btn:not(.ant-btn-circle):not(.ant-btn-round),
-.ant-modal .peko-modal .ant-btn:not(.ant-btn-circle):not(.ant-btn-round),
-.ant-drawer .peko-drawer-body .ant-btn:not(.ant-btn-circle):not(.ant-btn-round),
-.ant-drawer .peko-drawer-footer .ant-btn:not(.ant-btn-circle):not(.ant-btn-round) {
-    border-radius: 6px;
-}
-
-/* Tags on pages ESS shares with the /employee portal (their markup stays theirs): antd preset colours land on the
-   same six pairs as StatusTag (rule 9). */
+/* ---- Tags on pages ESS shares with the /employee portal (their markup stays theirs): antd preset colours land
+   on the same six pairs as StatusTag. ---------------------------------------------------------------------- */
 .peko-scope .ant-tag.peko-tag.ant-tag-success,
 .peko-scope .ant-tag.peko-tag.ant-tag-green {
     background: var(--peko-success-bg);
@@ -232,9 +527,14 @@
     color: var(--peko-leave-ink);
 }
 
-/* Inputs (rule 7): the platform's `.rounded-select` (index.css, 0.3rem !important) gets the theme radius in scope. */
+/* ---- Fields: 42px, 12px corners, neutral focus ring. The platform's `.rounded-select` (index.css,
+   0.3rem !important) gets the field radius in scope. -------------------------------------------------------- */
 .peko-scope .rounded-select .ant-select-selector {
-    border-radius: 6px !important;
+    border-radius: 12px !important;
+}
+.peko-scope input[type='checkbox'],
+.peko-scope input[type='radio'] {
+    accent-color: var(--peko-primary);
 }
 
 /* Info tips (InfoTip): a 13px grey info icon next to a label, panel title or button; keyboard-focusable. */
@@ -254,19 +554,25 @@
     outline-offset: 2px;
 }
 
-/* Type (Peko One): card titles 16/24 semibold; form labels 13 medium; hints 12/18. */
-.ant-card.peko-card .ant-card-head-title {
-    font-weight: 600;
-    line-height: 24px;
-}
+/* Type: form labels 13.5px semibold; hints 12/18. */
 .peko-scope .ant-form-item-label > label,
 .ant-drawer .peko-drawer-body .ant-form-item-label > label,
 .ant-modal .peko-modal-body .ant-form-item-label > label {
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--peko-text);
 }
 .peko-scope .ant-form-item-extra,
 .peko-scope .ant-form-item-explain {
     font-size: 12px;
     line-height: 18px;
+}
+
+/* A card that holds a full-width table (or list): hairline, 28px corners, the table runs edge to edge. */
+.peko-table-card {
+    min-width: 0;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--peko-border);
+    border-radius: var(--peko-radius-card);
 }

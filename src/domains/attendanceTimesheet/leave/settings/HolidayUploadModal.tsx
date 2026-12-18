@@ -132,7 +132,7 @@ const HolidayUploadModal = ({ open, existing, onClose, onImported }: { open: boo
                         <Text className="text-sm" data-holiday-summary>
                             {fileName}: {holidayReviewSummary(rows)}
                         </Text>
-                        <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)]">
+                        <div className="peko-table-card">
                             <Table<HolidayImportRow>
                                 rowKey="row"
                                 size="small"

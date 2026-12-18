@@ -64,7 +64,7 @@ const LeaveToApprove = ({
             <Flex align="center" gap={8}>
                 <h3 className="m-0 text-base font-medium text-[var(--peko-text)]">Leave to approve</h3>
                 <span className="flex-1" />
-                {items && items.length > 0 && <Badge count={items.length} color="#FF3A3A" data-approve-count />}
+                {items && items.length > 0 && <Badge count={items.length} color="var(--peko-primary)" data-approve-count />}
             </Flex>
             <Text type="secondary" className="text-xs">
                 Check who else is off before you approve.

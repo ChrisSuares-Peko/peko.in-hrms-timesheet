@@ -78,7 +78,7 @@ export const breaksLine = (t: AtsOverview['today'], now: number) => {
     return `${t.breaks.length} break${t.breaks.length === 1 ? '' : 's'} today · ${formatDuration(total)}`;
 };
 
-const RED = { backgroundColor: '#FF3A3A', borderColor: '#FF3A3A', color: '#fff' };
+const RED = { backgroundColor: 'var(--peko-primary)', borderColor: 'var(--peko-primary)', color: '#fff' };
 const AMBER = { backgroundColor: '#FFFAEB', borderColor: '#F79009', color: '#B54708' };
 
 type Busy = 'in' | 'out' | 'start' | 'end' | 'previous' | null;

@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { Button, Flex, Segmented, Select, Skeleton, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
+import KpiStrip from '@src/components/peko/KpiStrip';
 import { formatDuration } from '@src/prototype/rules/attendance';
 
 import { CountTile, recentMonths } from './adminShared';
@@ -179,7 +180,7 @@ const ProjectHoursTab = ({ month, onMonth, load, departments: showDepartments = 
                 <Skeleton active paragraph={{ rows: 6 }} />
             ) : (
                 <>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <KpiStrip>
                         <CountTile label="Hours logged" value={formatDuration(report.totals.minutes)} sub={`${report.monthLabel}${report.approvedOnly ? ' · approved' : ''}`} />
                         <CountTile
                             label="On projects"
@@ -187,8 +188,8 @@ const ProjectHoursTab = ({ month, onMonth, load, departments: showDepartments = 
                             sub={`${report.totals.onProjectsCount} ${pairsWord}`}
                         />
                         <CountTile label="Non-project and no code" value={formatDuration(report.totals.other)} sub="Admin, training, untagged…" />
-                    </div>
-                    <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+                    </KpiStrip>
+                    <div className="peko-table-card">
                         <Table<ProjectHoursRow>
                             rowKey="key"
                             columns={columns}

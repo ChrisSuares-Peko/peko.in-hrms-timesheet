@@ -148,7 +148,7 @@ const LeaveTypes = ({
                     <Input allowClear prefix={<SearchOutlined />} placeholder="Search by name" aria-label="Search leave types" value={q} onChange={e => setQ(e.target.value)} />
                 </div>
             </Flex>
-            <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+            <div className="peko-table-card">
                 <Table<LeaveTypeConfig>
                     rowKey="id"
                     columns={columns}
@@ -284,7 +284,7 @@ const Holidays = ({ view, onView }: { view: LeaveSettingsView; onView: (v: Leave
                         : `${dayjs(removing.from).format('D MMM')} to ${dayjs(removing.to).format('D MMM YYYY')} will be working days again.`)}{' '}
                 Calendars, timesheets and leave counts update for everyone.
             </ConfirmDialog>
-            <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+            <div className="peko-table-card">
                 <Table<HolidayGroup>
                     rowKey="from"
                     size="middle"

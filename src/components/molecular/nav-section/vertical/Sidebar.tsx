@@ -35,7 +35,8 @@ const Sidebar = () => {
     );
     return (
         <div className="px-1 pb-4 overflow-x-hidden bg-white border-r border-gray-200 border-solid min-h-svh">
-            <Flex className="w-full pt-2 pb-4 pl-6 ">
+            {/* PROTOTYPE-SETUP (Update 18 Dec: ESS design language): a 68px logo row in line with the top bar. */}
+            <Flex className="w-full pt-2 pb-4 pl-6 peko-shell-logo">
                 <Image
                     src={
                         packageName === PekoPackages.Basic || role !== 'corporate' ? logo : logo // PekoOne

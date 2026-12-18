@@ -280,7 +280,7 @@ const TsBoard = ({ audience, onChanged }: { audience: TsAudience; onChanged?: ()
             {!board && loading ? (
                 <Skeleton active paragraph={{ rows: 6 }} />
             ) : (
-                <div className="min-w-0 overflow-hidden rounded-[var(--peko-radius-card,8px)] border border-solid border-[var(--peko-border)] bg-white">
+                <div className="peko-table-card">
                     <Table<TsBoardRow>
                         rowKey={r => r.employee.id}
                         columns={columns}

@@ -64,7 +64,7 @@ export const visibleTeamTabs = ({ mode }: Pick<TeamSettings, 'mode' | 'approvalO
 
 // ---- people ---------------------------------------------------------------------------------------------
 
-const AVATAR_COLORS = ['#FF3A3A', '#7A5AF8', '#12B76A', '#F79009', '#2E90FA', '#EE46BC'];
+const AVATAR_COLORS = ['#DF4242', '#7A5AF8', '#12B76A', '#F79009', '#2E90FA', '#EE46BC'];
 
 export const initialsOf = (name: string) =>
     name
@@ -108,18 +108,19 @@ export const PersonCell = ({
 
 // ---- layout bits ------------------------------------------------------------------------------------------
 
-/** PROTOTYPE-SETUP (Design update, rule 5): a stat card — label 13px #8B8B8B, value 24px medium #121212. */
+/** PROTOTYPE-SETUP (Update 18 Dec: ESS design language): a KPI block — label 13px muted, value 26px semibold. Put
+ * several in a KpiStrip (one card split into columns); alone it is a 28px card. */
 export const CountTile = ({ label, value, onClick }: { label: string; value: number | string; onClick?: () => void }) => {
     const body = (
-        <Flex vertical gap={4} className="px-5 py-4">
+        <Flex vertical gap={4}>
             <span className={PEKO_STAT_LABEL}>{label}</span>
             <span className={`leading-8 tabular-nums ${PEKO_STAT_VALUE}`}>{value}</span>
         </Flex>
     );
-    const cls = 'w-full text-left rounded-lg border border-solid border-[var(--peko-border)] bg-white font-[inherit] shadow-[0px_1px_12px_1px_rgba(122,122,122,0.06)]';
+    const cls = 'peko-panel w-full text-left font-[inherit]';
     if (!onClick) return <div className={cls}>{body}</div>;
     return (
-        <button type="button" onClick={onClick} className={`${cls} cursor-pointer p-0 transition-colors hover:border-[var(--peko-primary-border)]`}>
+        <button type="button" onClick={onClick} className={`${cls} cursor-pointer transition-colors hover:!bg-[var(--peko-subtle)]`}>
             {body}
         </button>
     );

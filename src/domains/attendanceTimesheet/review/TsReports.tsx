@@ -10,6 +10,7 @@ import { InfoCircleOutlined } from '@ant-design/icons';
 import { Flex, Segmented, Select, Skeleton, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
+import KpiStrip from '@src/components/peko/KpiStrip';
 import StatusTag from '@src/components/peko/StatusTag';
 import { formatDuration } from '@src/prototype/rules/attendance';
 import { differenceText } from '@src/prototype/rules/timesheetReview';
@@ -125,12 +126,12 @@ const TsReports = ({ audience }: { audience: TsAudience }) => {
                     <Skeleton active paragraph={{ rows: 6 }} />
                 ) : (
                     <>
-                        <div className="peko-kpi-strip grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <KpiStrip>
                             <CountTile label="Hours logged" value={formatDuration(report.totals.loggedMinutes)} sub={`of ${formatDuration(report.totals.neededMinutes)} needed so far`} />
                             <CountTile label="Overtime logged" value={formatDuration(report.totals.overtimeMinutes)} sub="beyond the day’s hours" />
                             <CountTile label="People" value={report.totals.people} sub={`${report.totals.withShortDays} with short days`} />
-                        </div>
-                        <div className="min-w-0 overflow-hidden rounded-[var(--peko-radius-card,8px)] border border-solid border-[var(--peko-border)] bg-white">
+                        </KpiStrip>
+                        <div className="peko-table-card">
                             <Table<TsPeopleRow>
                                 rowKey={r => r.employee.id}
                                 columns={columns}

@@ -159,7 +159,7 @@ export const LeaveLogTable = ({
                   { title: 'Reason', key: 'reason', render: (_, r) => <span className="block max-w-[260px] whitespace-normal break-words">{r.reason || '–'}</span> },
               ];
     return (
-        <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+        <div className="peko-table-card">
             <Table<LeaveLogRow>
                 rowKey="key"
                 size="middle"

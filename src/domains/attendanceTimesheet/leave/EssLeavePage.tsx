@@ -330,7 +330,7 @@ const MyRequests = ({ view, onOpen }: { view: LeaveView; onOpen: (it: DrawerItem
                     data-request-filter
                 />
             </div>
-            <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+            <div className="peko-table-card">
                 <Table<ReqRow>
                     rowKey="key"
                     size="middle"

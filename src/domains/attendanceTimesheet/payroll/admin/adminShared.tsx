@@ -146,9 +146,9 @@ export const MonthSwitcher = ({ value, onChange }: { value: string; onChange: (m
     </div>
 );
 
-/** A stat card: label 13px grey, value 24px medium #121212, and a small line under it. */
+/** A KPI block: label 13px muted, value 26px semibold, a small line under it. Several go in a KpiStrip. */
 export const CountTile = ({ label, value, sub }: { label: string; value: string | number; sub?: string }) => (
-    <div className={`flex min-w-0 flex-col gap-1 ${PEKO_CARD} !p-5`} data-count-tile={label}>
+    <div className={`flex min-w-0 flex-col gap-1 ${PEKO_CARD}`} data-count-tile={label}>
         <span className={PEKO_STAT_LABEL}>{label}</span>
         <span className={`truncate leading-8 tabular-nums ${PEKO_STAT_VALUE}`} data-count-value>
             {value}

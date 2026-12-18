@@ -18,10 +18,10 @@ const BAR: Record<TsDayCell['kind'], string> = {
     short: 'var(--peko-error)',
     over: 'var(--peko-warning)',
     leave: '#A78BFA',
-    ok: 'var(--peko-info-ink)',
-    off: 'var(--peko-info-ink)',
-    future: 'var(--peko-info-ink)',
-    none: 'var(--peko-info-ink)',
+    ok: 'var(--peko-info)',
+    off: 'var(--peko-info)',
+    future: 'var(--peko-info)',
+    none: 'var(--peko-info)',
 };
 
 const dayShort = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' });

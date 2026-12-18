@@ -52,7 +52,7 @@ export const PekoTabRow = ({ children, actions, className = 'mb-6' }: { children
 export const PekoTabLabel = ({ label, count = 0 }: { label: ReactNode; count?: number }) => (
     <span className="inline-flex items-center gap-1.5">
         {label}
-        {count > 0 && <Badge count={count} size="small" color="#FF3A3A" className="peko-tab-count" data-tab-count />}
+        {count > 0 && <Badge count={count} size="small" className="peko-tab-count" data-tab-count />}
     </span>
 );
 

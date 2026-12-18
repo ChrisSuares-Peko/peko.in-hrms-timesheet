@@ -367,7 +367,7 @@ export const MonthlySummary = ({ reloadKey = 0, loadMonth, loadRecord, showDept 
             </Flex>
             {!view && <Skeleton active paragraph={{ rows: 6 }} />}
             {view && kind === 'calendar' && (
-                <div className="overflow-x-auto rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+                <div className="peko-table-card !overflow-x-auto">
                     <table className="border-collapse text-xs">
                         <thead>
                             <tr>

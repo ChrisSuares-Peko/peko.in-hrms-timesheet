@@ -17,6 +17,7 @@ import { Alert, Button, Empty, Flex, Skeleton, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useSearchParams } from 'react-router-dom';
 
+import KpiStrip from '@src/components/peko/KpiStrip';
 import StatusTag from '@src/components/peko/StatusTag';
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 import { formatDuration } from '@src/prototype/rules/attendance';
@@ -101,12 +102,12 @@ const Overview = ({ month, onMonth, onSeeWho }: { month: string; onMonth: (m: st
                             }
                         />
                     )}
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    <KpiStrip>
                         {COUNT_TILES.map(t => (
                             <CountTile key={t.key} label={t.label} value={o.counts[t.key]} sub="timesheet periods" />
                         ))}
-                    </div>
-                    <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+                    </KpiStrip>
+                    <div className="peko-table-card">
                         <Table<DeptRow>
                             rowKey="department"
                             columns={columns}

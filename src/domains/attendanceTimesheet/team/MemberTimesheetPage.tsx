@@ -16,6 +16,7 @@ import { Button, Flex, Modal, Result, Skeleton, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import KpiStrip from '@src/components/peko/KpiStrip';
 import StatusTag from '@src/components/peko/StatusTag';
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 import { hasCheckIn, hasTimesheets } from '@src/prototype/rules/attendance';
@@ -99,11 +100,11 @@ const AttendanceSummary = ({ employeeId, initialMonth }: { employeeId: number; i
             {loading && !data && <Skeleton active paragraph={{ rows: 1 }} />}
             {!loading && !data && <Typography.Text type="secondary">Attendance isn&apos;t available for this month.</Typography.Text>}
             {data && (
-                <div className={`grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2 ${loading ? 'opacity-60' : ''}`}>
+                <KpiStrip className={loading ? 'opacity-60' : ''}>
                     {tiles.map(t => (
                         <CountTile key={t.label} label={t.label} value={t.value} />
                     ))}
-                </div>
+                </KpiStrip>
             )}
             {data && (
                 <div className="mt-3 max-h-[320px] overflow-y-auto rounded-lg border border-solid border-[var(--peko-line)]" data-member-days>

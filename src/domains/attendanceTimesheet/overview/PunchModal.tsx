@@ -219,11 +219,11 @@ const PunchModal = ({
                                         aria-checked={on}
                                         onClick={() => setLocation(l.id)}
                                         className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-solid px-3 py-2 text-left font-[inherit] text-sm ${
-                                            on ? 'border-[var(--peko-primary,#FF3A3A)] bg-[#FFF1F1] font-medium' : 'border-[var(--peko-border)] bg-white'
+                                            on ? 'border-[var(--peko-primary)] bg-[var(--peko-primary-surface)] font-medium' : 'border-[var(--peko-border)] bg-white'
                                         }`}
                                         data-location={l.id}
                                     >
-                                        <span className={on ? 'text-[var(--peko-primary,#FF3A3A)]' : 'text-[var(--peko-muted)]'}>{LOCATION_ICON[l.id] ?? <EnvironmentOutlined />}</span>
+                                        <span className={on ? 'text-[var(--peko-primary-ink)]' : 'text-[var(--peko-muted)]'}>{LOCATION_ICON[l.id] ?? <EnvironmentOutlined />}</span>
                                         {l.name}
                                     </button>
                                 );

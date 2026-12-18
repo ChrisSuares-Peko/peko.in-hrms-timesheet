@@ -182,7 +182,7 @@ const AttendanceUploadModal = ({ open, onClose, onImported }: { open: boolean; o
                                 </Checkbox>
                             )}
                         </Flex>
-                        <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)]">
+                        <div className="peko-table-card">
                             <Table<AttendanceImportRow>
                                 rowKey="row"
                                 size="small"

@@ -81,7 +81,7 @@ const OvNotifications = ({
         <section aria-label="Notifications" className={`flex min-w-0 flex-col gap-5 ${ESS_PANEL} ${className}`}>
             <EssSectionHeading
                 title="Notifications"
-                extra={actions.length > 0 && <Badge count={`${actions.length} to do`} style={{ backgroundColor: '#FF3A3A' }} />}
+                extra={actions.length > 0 && <Badge count={`${actions.length} to do`} style={{ backgroundColor: 'var(--peko-primary)' }} />}
             />
             {/* PROTOTYPE-SETUP (Overview v4, Slice 1): at a fixed height the feed scrolls inside the card, starting at the top. */}
             <div ref={feed} className="-mx-1 flex flex-col gap-5 px-1 pt-0.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">

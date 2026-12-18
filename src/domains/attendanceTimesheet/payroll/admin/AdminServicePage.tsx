@@ -12,6 +12,7 @@ import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 
 import { ESS_CARD } from '@src/components/ess/essTokens';
+import KpiStrip from '@src/components/peko/KpiStrip';
 import StatusTag from '@src/components/peko/StatusTag';
 import { useDevPage } from '@src/prototype/devNotes/devPage';
 import { formatDuration } from '@src/prototype/rules/attendance';
@@ -67,13 +68,13 @@ const Overview = ({ service }: { service: Service }) => {
                 <Skeleton active paragraph={{ rows: 6 }} />
             ) : (
                 <>
-                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <KpiStrip>
                         <CountTile label="Requested" value={fmt(o.totals.requested.value)} sub={requestsText(o.totals.requested.count)} />
                         <CountTile label="With managers" value={fmt(o.totals.withManagers.value)} sub={requestsText(o.totals.withManagers.count)} />
                         <CountTile label="Waiting for you" value={fmt(o.totals.waiting.value)} sub={requestsText(o.totals.waiting.count)} />
                         <CountTile label="Approved" value={fmt(o.totals.approved.value)} sub={requestsText(o.totals.approved.count)} />
-                    </div>
-                    <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+                    </KpiStrip>
+                    <div className="peko-table-card">
                         <Table<Dept>
                             rowKey="department"
                             columns={columns}
@@ -128,7 +129,7 @@ const Details = ({ service }: { service: Service }) => {
     return (
         <Flex vertical gap={12} className="min-w-0" data-type-details={service}>
             <MonthSwitcher value={month} onChange={setMonth} />
-            <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+            <div className="peko-table-card">
                 <Table<Row>
                     rowKey={r => r.employee.id}
                     columns={columns}

@@ -14,6 +14,7 @@ import { Avatar, Col, Flex, Row, Segmented, Skeleton, Table, Typography } from '
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 
+import KpiStrip from '@src/components/peko/KpiStrip';
 import StatusTag from '@src/components/peko/StatusTag';
 import { hasCheckIn as checkInOn, hasTimesheets } from '@src/prototype/rules/attendance';
 import { editedNote } from '@src/prototype/rules/attendanceEngine';
@@ -160,13 +161,11 @@ const TeamToday = ({ mode }: { mode: AtsMode }) => {
     if (loading) {
         return (
             <Flex vertical gap={16}>
-                <Row gutter={[12, 12]}>
+                <KpiStrip>
                     {[0, 1, 2, 3].map(i => (
-                        <Col key={i} xs={12} md={6}>
-                            <Skeleton.Button active block style={{ height: 72 }} />
-                        </Col>
+                        <Skeleton.Button key={i} active block style={{ height: 52 }} />
                     ))}
-                </Row>
+                </KpiStrip>
                 <Skeleton active avatar paragraph={{ rows: 4 }} />
             </Flex>
         );
@@ -192,13 +191,11 @@ const TeamToday = ({ mode }: { mode: AtsMode }) => {
     return (
         <Flex vertical gap={16}>
             <Typography.Text type="secondary">{fmtDay(data.date)} · {rows.length} direct reports</Typography.Text>
-            <Row gutter={[12, 12]}>
+            <KpiStrip>
                 {tiles.map(tile => (
-                    <Col key={tile.label} xs={12} md={6}>
-                        <CountTile label={tile.label} value={Math.max(0, tile.value)} />
-                    </Col>
+                    <CountTile key={tile.label} label={tile.label} value={Math.max(0, tile.value)} />
                 ))}
-            </Row>
+            </KpiStrip>
             <Flex justify="end">
                 <Segmented<ViewKind>
                     value={view}

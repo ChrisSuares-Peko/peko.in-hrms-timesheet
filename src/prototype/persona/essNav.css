@@ -1,21 +1,127 @@
-/* PROTOTYPE-SETUP (ESS design, Slice 5): the ESS - Employee sidebar group (desktop sidebar and mobile drawer).
-   Only that group has sub-items, so these rules only ever touch it: no grey submenu panel, rounded sub-items
-   with the ESS red-soft selection, 14px labels. */
-.ess-nav-menu .ant-menu-sub.ant-menu-inline {
+/* PROTOTYPE-SETUP (ESS design, Slice 5; Update 18 Dec: Peko ESS design language): the app shell — the sidebar
+   (desktop and the mobile drawer) and the top bar, as in the design team's ESS files: 248px sidebar under a 68px
+   logo row, 44px items with 14px corners, the current item red-soft with red text, sub-items in a hairline rail. */
+.ess-nav-menu.ant-menu-root.ant-menu-inline {
+    border-inline-end: 0 !important;
+    padding: 0 14px;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     background: transparent;
+}
+
+.ess-nav-menu.ant-menu-inline > .ant-menu-item,
+.ess-nav-menu.ant-menu-inline > .ant-menu-submenu > .ant-menu-submenu-title {
+    height: 44px;
+    line-height: 44px;
+    margin-block: 1px;
+    margin-inline: 0;
+    width: 100%;
+    padding-inline: 14px !important;
+    border-radius: 14px;
+    color: #344054;
+    font-size: 14px;
+}
+
+.ess-nav-menu .ant-menu-title-content .ant-typography {
+    color: inherit;
+    font-size: 14px;
+}
+
+.ess-nav-menu.ant-menu-inline > .ant-menu-item:hover:not(.ant-menu-item-selected),
+.ess-nav-menu.ant-menu-inline > .ant-menu-submenu > .ant-menu-submenu-title:hover {
+    background: #f7f7f7 !important;
+    color: #111111;
+}
+
+.ess-nav-menu.ant-menu-inline > .ant-menu-item.ant-menu-item-selected,
+.ess-nav-menu.ant-menu-inline > .ant-menu-submenu.ant-menu-submenu-selected > .ant-menu-submenu-title {
+    background: #fdeded !important;
+    color: #c93535;
+    font-weight: 500;
+}
+
+.ess-nav-menu .ant-menu-item-selected .ant-typography,
+.ess-nav-menu .ant-menu-submenu-selected > .ant-menu-submenu-title .ant-typography {
+    color: #c93535;
+    font-weight: 500;
+}
+
+/* Count badges: red pills. */
+.ess-nav-menu .ant-badge .ant-badge-count {
+    background: #df4242;
+    box-shadow: none;
+    font-size: 11px;
+    font-weight: 600;
+    min-width: 20px;
+    height: 20px;
+    line-height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+}
+
+/* Sub-items: a hairline rail, 38px items, the current one in red text (no fill). */
+.ess-nav-menu .ant-menu-sub.ant-menu-inline {
+    background: transparent !important;
+    margin: 4px 0 8px 22px;
+    padding-left: 10px;
+    border-left: 1px solid #eaeaea;
 }
 
 .ess-nav-menu .ant-menu-sub .ant-menu-item {
     height: 38px;
     line-height: 38px;
-    margin-block: 2px;
-    border-radius: 10px;
+    margin-block: 1px;
+    margin-inline: 0;
+    width: 100%;
+    padding-inline: 12px !important;
+    border-radius: 12px;
+    color: #344054;
 }
 
 .ess-nav-menu .ant-menu-sub .ant-menu-item .ant-typography {
-    font-size: 14px;
+    font-size: 13.5px;
 }
 
-.ess-nav-menu .ant-menu-sub .ant-menu-item-selected {
-    background-color: #ffecec;
+.ess-nav-menu .ant-menu-sub .ant-menu-item:hover:not(.ant-menu-item-selected) {
+    background: #f7f7f7 !important;
+}
+
+.ess-nav-menu .ant-menu-sub .ant-menu-item-selected,
+.app-sidebar-menu.ess-nav-menu .ant-menu-sub .ant-menu-item-selected {
+    background-color: transparent !important;
+}
+
+.ess-nav-menu .ant-menu-sub .ant-menu-item-selected .ant-typography {
+    color: #c93535;
+    font-weight: 600;
+}
+
+/* The sidebar's logo row lines up with the 68px top bar. */
+.peko-shell-logo {
+    height: 68px;
+    align-items: center;
+    padding: 0 28px !important;
+    margin: 0 -4px 18px;
+    border-bottom: 1px solid #eaeaea;
+}
+
+.peko-shell-sider {
+    border-right: 1px solid #eaeaea;
+}
+
+.peko-shell-sider > .ant-layout-sider-children > div {
+    border-right: 0 !important;
+}
+
+/* The top bar: 68px, hairline under it. */
+.ant-layout-header.peko-shell-header {
+    height: 68px !important;
+    min-height: 68px;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-bottom: 1px solid #eaeaea !important;
+    line-height: normal;
+}
+
+.ant-layout-header.peko-shell-header > .ant-flex {
+    height: 100% !important;
 }

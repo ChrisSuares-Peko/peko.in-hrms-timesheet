@@ -83,7 +83,7 @@ const lookFor = (overview: AtsOverview, onClock: boolean): BoxLook => {
     }
     return {
         bg: '#F7F7F7',
-        accent: '#FF3A3A',
+        accent: 'var(--peko-primary)',
         icon: <EnvironmentFilled />,
         title: 'Not checked in yet',
         sub: `${shiftLine} · ${overview.graceMinutes} min grace`,
@@ -189,7 +189,7 @@ const TodayPunch = ({ overview, onOverview }: TodayPunchProps) => {
                             icon={<ClockCircleOutlined />}
                             onClick={open('in')}
                             className="font-medium"
-                            style={{ backgroundColor: '#FF3A3A', borderColor: '#FF3A3A' }}
+                            style={{ backgroundColor: 'var(--peko-primary)', borderColor: 'var(--peko-primary)' }}
                         >
                             Check in
                         </Button>
@@ -199,7 +199,7 @@ const TodayPunch = ({ overview, onOverview }: TodayPunchProps) => {
                             block
                             onClick={open('out')}
                             className="font-medium"
-                            style={{ color: '#FF3A3A', borderColor: '#FF3A3A' }}
+                            style={{ color: 'var(--peko-primary-ink)', borderColor: 'var(--peko-primary)' }}
                         >
                             Check out
                         </Button>

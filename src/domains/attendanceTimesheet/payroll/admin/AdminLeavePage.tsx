@@ -22,6 +22,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import { ESS_CARD } from '@src/components/ess/essTokens';
 import InfoTip from '@src/components/peko/InfoTip';
+import KpiStrip from '@src/components/peko/KpiStrip';
 import { PekoSectionTabs } from '@src/components/peko/PageHeader';
 import StatusTag from '@src/components/peko/StatusTag';
 import { downloadSheet } from '@src/domains/dashboard/globalBusinessSetup/utils/excel/downloadSheet';
@@ -81,12 +82,12 @@ const Overview = ({ reloadKey }: { reloadKey: number }) => {
             {!o ? (
                 <Skeleton active paragraph={{ rows: 2 }} />
             ) : (
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-leave-tiles>
+                <KpiStrip data-leave-tiles>
                     <CountTile label="Off today" value={o.offToday.length} sub={`of ${o.employees} employees`} />
                     <CountTile label="Off this week" value={o.offThisWeek} sub="people" />
                     <CountTile label="Waiting for you" value={o.waitingForYou} sub="requests" />
                     <CountTile label={`Leave taken in ${o.monthLabel}`} value={fmtDays(o.takenThisMonth)} sub="days, approved" />
-                </div>
+                </KpiStrip>
             )}
             <section aria-label="Off today" className={`${ESS_CARD} !py-4`} data-off-today>
                 <h3 className="m-0 mb-2 text-base font-medium text-[var(--peko-text)]">Off today</h3>
@@ -250,7 +251,7 @@ const Leaves = ({ reloadKey, onChanged }: { reloadKey: number; onChanged: () => 
                     Export
                 </Button>
             </Flex>
-            <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+            <div className="peko-table-card">
                 <Table<AdminLeaveEntry>
                     rowKey="id"
                     columns={columns}
@@ -480,7 +481,7 @@ const Balances = ({ reloadKey, onChanged }: { reloadKey: number; onChanged: () =
                     Export
                 </Button>
             </Flex>
-            <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] bg-white">
+            <div className="peko-table-card">
                 <Table<AdminLeaveRow>
                     rowKey={r => r.employee.id}
                     columns={columns}

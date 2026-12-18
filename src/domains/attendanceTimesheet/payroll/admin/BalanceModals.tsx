@@ -268,7 +268,7 @@ export const OpeningBalancesModal = ({ open, onClose, onImported }: { open: bool
                             {fileName}: {openingReviewSummary(rows)}
                             <InfoTip title="Only Ready rows are imported." label="About the review" />
                         </Text>
-                        <div className="min-w-0 overflow-hidden rounded-lg border border-solid border-[var(--peko-border)]">
+                        <div className="peko-table-card">
                             <Table<OpeningRow>
                                 rowKey="row"
                                 size="small"

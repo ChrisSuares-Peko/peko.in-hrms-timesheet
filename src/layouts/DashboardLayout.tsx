@@ -49,15 +49,16 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                     <Sider
                         breakpoint="lg"
                         collapsedWidth="0"
-                        width={270}
+                        // PROTOTYPE-SETUP (Update 18 Dec: ESS design language): a 248px sidebar (was 270px).
+                        width={248}
                         style={{ background: '#ffffff' }}
-                        className="hidden overflow-y-scroll hide-scroll lg:block myNavClass"
+                        className="hidden overflow-y-scroll hide-scroll lg:block myNavClass peko-shell-sider"
                     >
                         <Sidebar />
                     </Sider>
                 )}
                 <Layout>
-                    <Header className="px-0 py-2 bg-white border-b border-solid lg:py-0 lg:pr-9 xl:pr-5 xxl:pr-9 lg:ps-10 hidden lg:block h-fit myHeaderClass">
+                    <Header className="px-0 py-2 bg-white border-b border-solid lg:py-0 lg:pr-9 xl:pr-5 xxl:pr-9 lg:ps-10 hidden lg:block h-fit myHeaderClass peko-shell-header">
                         <Flex justify="space-between" align="center" className="h-fit">
                             <Flex gap={5} align="center" className="myFlexClass">
                                 <Button
