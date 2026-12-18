@@ -41,11 +41,12 @@ It is shown only in the prototype build (`VITE_PROTOTYPE`, see the root `README.
 | `ess:team:leavecal` | My team → Leave calendar | `team/MyTeamPage.tsx` |
 | `ess:team:today` · `ess:team:att` · `ess:team:timesheets` · `ess:team:reimbursements` | Other My team tabs (Team today and Team attendance have notes; the rest fall back to `ess:team`) | `team/MyTeamPage.tsx` |
 | `ess:team:member` | My team → a member's timesheets (falls back to `ess:team`) | `team/MemberTimesheetPage.tsx` |
+| `ess:team:teamts:approve` · `…:board` · `…:reports` | My team → Team timesheets → To approve · Team timesheets · Reports | `team/TeamTimesheetsHub.tsx` |
 | `ess:reimbursement` | ESS → Reimbursements | `employee/pages/Reimbursements.tsx` |
 | `ess:profile` | ESS → My profile | `employee/pages/Profile.tsx` |
 | `pay:dashboard` | Payroll dashboard | `dashboard/Payroll/pages/Dash.tsx` |
 | `pay:leave:overview` · `pay:leave:leaves` · `pay:leave:requests` · `pay:leave:details` | Payroll → Leave → Overview · Leaves · Requests · Balances | `payroll/admin/AdminLeavePage.tsx` |
-| `pay:timesheet:<view>` | Payroll → Timesheet (Overview / Details / Requests → `pay:timesheet`) | `payroll/admin/AdminTimesheetPage.tsx` |
+| `pay:timesheet:<view>` | Payroll → Timesheet (To sort out / Overview / All timesheets / Reports / Requests → `pay:timesheet`) | `payroll/admin/AdminTimesheetPage.tsx` |
 | `pay:attendance:daily` · `summary` · `holidays` · `shifts` · `requests` | Payroll → Attendance tabs | `dashboard/Payroll/pages/Timesheet.tsx` |
 | `pay:overtime:<view>` · `pay:reimbursement:<view>` | Payroll → Overtime / Reimbursements (→ the service key) | `payroll/admin/AdminServicePage.tsx` |
 | `pay:employees` | Payroll → Employees | `dashboard/Payroll/pages/Employees.tsx` |

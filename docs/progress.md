@@ -62,6 +62,28 @@ Source: the docs commit `7cde509`; plan section 8. Steps:
 6. Week start from the payroll cycle — done
 7. Docs: API notes, this log — done
 
+### Update 18 Dec 2026: manager / HR review screens and reports, ESS design language
+
+Source: the docs commit `b73db81`; plan section 9. Part A items 1–5 were already built (section above, T26–T31).
+
+1. Review rules (`rules/timesheetReview.ts`: tsCheck, cells, stuck, wording) + tests — done (`9dad41b`)
+2. Server: review queue, board, Approve n, Remind, Ask for update, Nudge, people report, team project hours; send back
+   notifies — done (`22df745`)
+3. My team → Team timesheets (To approve, review side panel with Approve and next, board, Reports) — done (`a3eb743`)
+4. Payroll → Timesheet (To sort out, Overview, All timesheets, Reports, Requests) — done (`2067c06`)
+5. Docs: API notes, dev-notes keys, this log — done
+6. Part B: tokens and shared components — pending
+7. Part B: screens at desktop / tablet / phone — pending
+
+Tests for Part A: `rules/__tests__/timesheetReview.test.ts` (flags, cells, outside time, stuck, wording),
+`mocks/store/__tests__/atsTimesheetReview.test.ts` (queue, Approve n, Approve and next, send back vs ask for update,
+late + Remind, stuck + Nudge, manager vs HR scope, the board with a Sunday week, reports),
+`review/__tests__/TsReviewSheet.test.tsx` (Approve and next, a change that can't be approved); the Sunday week start,
+how-far-back and reminders-once-per-step tests are from part 2 (`atsTimesheetWeekStart`, `atsTimesheetWindow`,
+`atsTimesheetReminders`). Baseline on 18 Dec: 2 date-dependent failures that also fail without these changes —
+`ats.test.ts` "my team: ask for update › leave" (its leave dates fall on a weekend today) and `atsLeaveModule.test.ts`
+"probation" (T25's list moves with the date).
+
 ## Decisions
 
 - **T1 Filing frequency stays.** The prototype is weekly only, but daily / monthly filing exists and the notes keep
@@ -223,6 +245,45 @@ Update run (17 Dec 2026):
   like a frequency change; submitted, approved and sent-back periods keep their dates, and the new weeks are clipped
   around them (so the week after a change can be shorter). Attendance and Leave calendars stay Monday-first: the
   update names only timesheet weeks. Tests: a Sunday week (rules and store).
+
+- **T32 The review check (tsCheck).** As the spec: a past day 1h+ short; a day 1h+ over, or overtime suggested and not
+  requested (that replaces "over"); 30m+ of timed entries outside check-in / check-out (attendance + timesheet, once
+  checked out); changed after approval. One change from the prototype: overtime is flagged only at 1h+ too — the seed
+  has 11–16 minute overtime suggestions on ordinary days, and the same "small differences are noise" bar applies.
+  "Changed after approval" is only a period edited after it was approved; one edited while it was with someone shows
+  "See changes" but isn't flagged. Requested overtime = any request for the date that isn't cancelled.
+- **T33 Late weeks.** The last five payroll-cycle weeks before this one; a day counts when it's a working day before
+  today, its period is Draft or Sent back and has ended (so with monthly filing the current month's weeks aren't late
+  yet), and it's inside the how-far-back window. "Days late" counts from the week's last day; "to log" is the target
+  minus logged on those days.
+- **T34 Who sees what.** Manager: the people are their direct reports (board, late, reports, Remind and the note-type
+  Ask for update are refused for anyone else, 403); the queue is everything waiting for them — Level 1, the endorser
+  step or a named Level 2 — even for someone outside the team (it's theirs to decide). Admin / HR: everyone still
+  employed; the queue is what waits with a team (Level 2, or a team at Level 1). People who left are not listed.
+- **T35 Ask for update, one endpoint.** `…/:employeeId/:weekStart/ask-update { note }`: waiting for the viewer → send
+  back (as before); any other week that has started → a note to the employee (notice + email) and a history line
+  `UPDATE_REQUESTED` ("Asked for an update (note)"), status unchanged. A note is required.
+- **T36 Send back notifies.** Sending a timesheet back (any level, any endpoint) now sends the employee "Timesheet sent
+  back" (in-app + email) with the note; before, they only saw the status.
+- **T37 Approve n.** `…/approve { items }` approves each with the normal approval (recorded with the reviewer's name)
+  and lists what failed and why. A change touching a processed payroll month is refused there (the existing single
+  approve endpoints are unchanged; in practice it can't happen, as a month is only processed once every period in it is
+  approved and processed days can't be edited).
+- **T38 Stuck and Nudge.** Admin / HR only: periods with a manager or endorser (Submitted / With endorser, waiting with
+  a person) for 2+ days, counted from `sentAt` (else submitted / last history); grouped by that person, oldest first.
+  Nudge = one in-app notice + email listing them, link My team → Approvals.
+- **T39 "With Payroll" on the team grid.** The week status combining a week's periods treated With Payroll as Approved;
+  it now shows With Payroll (the board's chip uses it).
+- **T40 The board.** Defaults to last week; can't go past this week. Ask for update is offered on weeks before this one
+  that aren't waiting for you and aren't late. Names open the existing review drawer (full timesheet) at that week,
+  days at that day. Department filter and search (name or employee ID) for Admin / HR only.
+- **T41 Retired.** Payroll → Timesheet Details and Hours by project are removed; `?view=details` opens All timesheets
+  and `?view=projects` Reports; "See who" on the Overview banner opens To sort out. The old week grid component
+  (`team/TeamTimesheets.tsx`) and its client calls are removed; its endpoints (`team/timesheets/week|month`,
+  `payroll/admin/timesheet/week|month`) stay, documented, for older callers.
+- **T42 Sub-tabs.** My team → Team timesheets: To approve (n) · Team timesheets · Reports, as a segmented control (the
+  pill filter after Part B), kept in `?sub=`; opens on To approve while something waits. Dev-notes keys
+  `ess:team:teamts:approve|board|reports` and `pay:timesheet:sort|board|reports` (→ `pay:timesheet`).
 
 ---
 

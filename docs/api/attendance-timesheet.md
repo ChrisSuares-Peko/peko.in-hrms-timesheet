@@ -530,3 +530,49 @@ Decisions T26–T31 in `docs/progress.md`. Tests: `mocks/store/__tests__/atsTime
 
 - `GET …/timesheet/week` returns `weekStartDay`; the client starts its timesheet calendars on it. Demo controls →
   "Payroll cycle: weeks start on" sends `PUT settings` with `weekStart`.
+
+### Update 18 Dec 2026: review screens for managers and Admin / HR, reports
+
+Decisions T32–T42 in `docs/progress.md`. Rules: `src/prototype/rules/timesheetReview.ts`; store:
+`src/prototype/mocks/store/atsTimesheetReview.ts`. Tests: `rules/__tests__/timesheetReview.test.ts`,
+`mocks/store/__tests__/atsTimesheetReview.test.ts`, `domains/attendanceTimesheet/review/__tests__/TsReviewSheet.test.tsx`.
+
+One engine, two audiences. **Manager** (ESS, `team/timesheets/…`): people = direct reports; queue = what waits for
+them (Level 1, endorser, a named Level 2). **Admin / HR** (`payroll/admin/timesheet/…`): people = everyone employed;
+queue = what waits with a team. Acting on someone outside the manager's team → 403 "You can only view and approve your
+direct reports."
+
+**The check (tsCheck)** per period: `flags: [{ date?, kind: 'short'|'over'|'overtime'|'outside'|'change', text, tone:
+'red'|'amber'|'blue' }]` — a past day 1h+ short ("Tue 8 Dec: 1h short"), 1h+ overtime not requested ("…: 1h 5m
+overtime, not requested yet") else 1h+ over ("…: 1h 5m over the day (9h 5m logged)"), 30m+ outside check-in /
+check-out (attendance + timesheet), "Changed after it was approved" (first). `clean` = no flags.
+
+| Method | Manager path | Admin / HR path | Body / query | Returns |
+|---|---|---|---|---|
+| GET | `team/timesheets/review` | `payroll/admin/timesheet/review` | — | `TsReviewQueue { approvalOn, ready, look, late, stuck? }` (`stuck` for Admin / HR) |
+| GET | `team/timesheets/board` | `payroll/admin/timesheet/board` | `date` (any day; default last week), `department`, `q` (Admin / HR) | `TsBoard { weekStart, days, label, approvalOn, rows }` |
+| POST | `team/timesheets/approve` | `payroll/admin/timesheet/approve` | `{ items: [{ employeeId, weekStart }] }` | `{ approved, failed: [{ employeeId, weekStart, reason }] }` |
+| POST | `team/timesheets/remind` | `payroll/admin/timesheet/remind` | `{ items }` (late weeks only) | `{ sent, failed }` |
+| POST | `team/timesheets/:employeeId/:weekStart/ask-update` | `payroll/admin/timesheet/:employeeId/:weekStart/ask-update` | `{ note }` (required) | `{ sentBack }` |
+| POST | — | `payroll/admin/timesheet/nudge` | `{ approverId }` | `{ sent }` (400 when nothing has waited 2+ days with them) |
+| GET | `team/timesheets/reports/people` | `payroll/admin/timesheet/reports/people` | `month`, `department` (Admin / HR) | `TsPeopleReport` |
+| GET | `team/timesheets/reports/project-hours` | `payroll/admin/timesheet/project-hours` | `month`, `by`, `approved` | `ProjectHoursReport` (the team's people only) |
+
+- `TsReviewItem`: `employee, weekStart, periodEnd, label, status, loggedMinutes, neededMinutes, flags, clean, change,
+  edited, cells, codes, cannotApprove?, stepLabel ('Level 1' | 'Endorsement' | 'Level 2'), final`. Ready = clean, look =
+  the rest, both oldest first (the order "Approve and next" walks).
+- `TsLateItem`: `employee, weekStart, label, daysLate, leftMinutes, sentBack` — the last five weeks, working days not
+  sent (Draft / Sent back) whose period has ended, inside `tsWindow`.
+- `TsStuckGroup`: `approver { id, name }, items [{ employee, weekStart, label, waited }]` — Submitted / With endorser
+  with a person for 2+ days.
+- `TsBoardRow`: `employee, cells [{ date, kind: 'ok'|'over'|'short'|'leave'|'off'|'future'|'none', text, logged,
+  target }], loggedMinutes, neededMinutes, status, item (waiting for you) | null, late | null, waitingWith, note
+  ("Clean" / the first reason / "2h 30m to log · 5 days late" / "With Priya Nair"), action: 'review'|'remind'|'ask'|null`.
+- `TsPeopleRow`: `employee, loggedMinutes, neededMinutes, shortDays (1h+), overtimeMinutes, topCode { code, name } |
+  null, weeksApproved, weeks` (weeks before this one in the month).
+- Ask for update on a period waiting for the viewer = send back (status Sent back); on any other week that has started:
+  a note to the employee and a history event `UPDATE_REQUESTED` ("Update requested: …"); status unchanged.
+- Notices (in-app + email, `kind: 'timesheet'`): send back → employee "Timesheet sent back"; Remind → employee "Please
+  submit your timesheet" ("{by} asked you to submit your timesheet for the week of 7–13 Dec (2h 30m still to log).");
+  Ask for update (note) → employee "Update requested on your timesheet"; Nudge → approver "Timesheets waiting for you".
+- The week status of a team row now shows `WITH_PAYROLL` (it was reported as `APPROVED`).
