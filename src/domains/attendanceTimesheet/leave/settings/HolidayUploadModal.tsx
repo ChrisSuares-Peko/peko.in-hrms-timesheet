@@ -96,7 +96,7 @@ const HolidayUploadModal = ({ open, existing, onClose, onImported }: { open: boo
                 <Steps size="small" current={step} items={[{ title: 'Upload file' }, { title: 'Review' }]} />
                 {step === 0 && (
                     <>
-                        <Flex align="center" justify="space-between" gap={8} wrap="wrap" className="rounded-lg bg-[var(--peko-subtle)] px-3 py-2">
+                        <Flex align="center" justify="space-between" gap={8} wrap="wrap" className="rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2">
                             <Text className="inline-flex items-center text-sm">
                                 One row per holiday: Start date, End date, Holiday name
                                 <InfoTip

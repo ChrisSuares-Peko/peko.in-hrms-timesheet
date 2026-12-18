@@ -48,7 +48,7 @@ export const WeekStatusBar = ({ view, perspective, actions, note }: WeekStatusBa
     const checks = view.mode === 'none' ? '' : reviewSummary(reviewPeriod({ days: view.days, fields: view.filing.fields, mode: view.mode, today: todayIso() }));
 
     return (
-        <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-solid border-[var(--peko-border)] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2 rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-[var(--peko-text)]">{view.filing.period.label}</span>

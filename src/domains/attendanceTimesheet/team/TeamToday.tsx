@@ -67,13 +67,13 @@ const MemberCard = ({ row, hasCheckIn, hasTs, onOpen }: { row: TeamTodayRow; has
         <button
             type="button"
             onClick={onOpen}
-            className="h-full w-full cursor-pointer rounded-lg border border-solid border-[var(--peko-border)] bg-white p-4 text-left transition-colors hover:border-[var(--peko-primary)]"
+            className="h-full w-full cursor-pointer rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-4 text-left transition-colors hover:border-[var(--peko-primary)]"
             data-team-card={row.employee.employeeId}
         >
             <Flex vertical gap={12}>
                 <Flex justify="space-between" align="flex-start" gap={8}>
                     <Flex gap={10} align="center" className="min-w-0">
-                        <Avatar className="shrink-0 !bg-[var(--peko-primary-bg,#FFF1F0)] !text-[var(--peko-primary)]">{initials(row.employee.name)}</Avatar>
+                        <Avatar className="shrink-0 !bg-[var(--peko-primary-bg,#FFF1F0)] !text-[var(--peko-primary-ink)]">{initials(row.employee.name)}</Avatar>
                         <Flex vertical className="min-w-0">
                             <Typography.Text strong className="truncate">
                                 {row.employee.name}

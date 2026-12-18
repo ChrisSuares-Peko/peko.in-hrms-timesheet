@@ -373,7 +373,7 @@ export const MonthlySummary = ({ reloadKey = 0, loadMonth, loadRecord, showDept 
                             <tr>
                                 <th className="sticky left-0 z-10 min-w-[180px] bg-white px-3 py-2 text-left font-medium">Employee</th>
                                 {view.dates.map(d => (
-                                    <th key={d} className={`px-0.5 py-2 text-center font-normal ${d === view.today ? 'font-semibold text-[var(--peko-primary)]' : 'text-[var(--peko-muted)]'}`}>
+                                    <th key={d} className={`px-0.5 py-2 text-center font-normal ${d === view.today ? 'font-semibold text-[var(--peko-primary-ink)]' : 'text-[var(--peko-muted)]'}`}>
                                         {dayjs(d).format('dd').charAt(0)}
                                         <br />
                                         {dayjs(d).date()}

@@ -39,7 +39,7 @@ export interface TimesheetFrameProps {
 }
 
 const Panel = ({ children }: { children: ReactNode }) => (
-    <div className="rounded-lg border border-solid border-[var(--peko-border)] bg-white p-3">{children}</div>
+    <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-3">{children}</div>
 );
 
 const LoadError = ({ what, onRetry }: { what: string; onRetry: () => void }) => (

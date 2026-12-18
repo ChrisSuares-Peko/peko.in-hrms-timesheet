@@ -132,7 +132,7 @@ const EntrySidePanel = ({
         );
     }
     return (
-        <aside className="rounded-lg border border-solid border-[var(--peko-border)] bg-white p-3 lg:sticky lg:top-3" data-entry-panel>
+        <aside className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-3 lg:sticky lg:top-3" data-entry-panel>
             {body}
         </aside>
     );

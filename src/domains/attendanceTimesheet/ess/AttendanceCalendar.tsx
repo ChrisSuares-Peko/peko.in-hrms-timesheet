@@ -110,7 +110,7 @@ const DayCell = ({
             >
                 <span
                     className={`text-xs sm:text-sm leading-none tabular-nums ${
-                        isToday ? 'font-bold text-[var(--peko-primary)]' : 'font-medium text-valueText'
+                        isToday ? 'font-bold text-[var(--peko-primary-ink)]' : 'font-medium text-valueText'
                     }`}
                 >
                     {dayjs(day.date).date()}
@@ -225,7 +225,7 @@ const AttendanceCalendar = ({
                     ? Array.from({ length: 35 }, (_, i) => (
                           <span
                               key={i}
-                              className="block rounded-lg bg-[var(--peko-track)] animate-pulse min-h-[44px] sm:min-h-[62px]"
+                              className="block rounded-[14px] bg-[var(--peko-track)] animate-pulse min-h-[44px] sm:min-h-[62px]"
                           />
                       ))
                     : [

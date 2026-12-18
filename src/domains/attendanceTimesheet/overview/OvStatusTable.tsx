@@ -130,7 +130,7 @@ const OvStatusTable = ({
             withDate: true,
             hint: `Open in ${dateTab === 'attendance' ? 'Attendance' : 'Timesheet'}`,
             cell: d => (
-                <span className={`whitespace-nowrap font-medium ${d.date === today ? 'text-[var(--peko-primary)]' : 'text-[var(--peko-text)]'}`}>
+                <span className={`whitespace-nowrap font-medium ${d.date === today ? 'text-[var(--peko-primary-ink)]' : 'text-[var(--peko-text)]'}`}>
                     {dayjs(d.date).format('ddd D MMM')}
                     {d.date === today && <span className="font-normal text-[var(--peko-muted)]"> today</span>}
                 </span>
@@ -196,7 +196,7 @@ const OvStatusTable = ({
         <EssCard label="Last 10 working days" heading={<EssSectionHeading title="Last 10 working days" />} className={className}>
             {/* PROTOTYPE-SETUP (Overview v4, Slice 1): at a fixed height the table fills the card — its rows share the
                 spare height (ov-stretch-table) and, if there are more days than fit, it scrolls inside. */}
-            <div className="ov-stretch-table overflow-hidden rounded-lg border border-solid border-[var(--peko-border)] xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
+            <div className="ov-stretch-table overflow-hidden rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
                 <Table<OverviewDay>
                     rowKey="date"
                     columns={columns}

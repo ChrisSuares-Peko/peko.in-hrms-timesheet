@@ -48,7 +48,7 @@ const ManagerDayStrip = ({ days, selected, today, onSelect, onPrevWeek, onNextWe
                             aria-pressed={isSel}
                             aria-label={`${dayjs(d.date).format('dddd D MMMM')}, ${shortHours(d.loggedMinutes)} logged`}
                             onClick={() => onSelect(d.date)}
-                            className={`relative flex min-w-[52px] flex-1 cursor-pointer snap-center flex-col items-center rounded-lg border border-solid px-1 py-1.5 ${tone}`}
+                            className={`relative flex min-w-[52px] flex-1 cursor-pointer snap-center flex-col items-center rounded-[var(--peko-radius-inner)] border border-solid px-1 py-1.5 ${tone}`}
                         >
                             <span className="text-[11px] uppercase leading-4 opacity-80">
                                 {dayjs(d.date).format('ddd')}

@@ -130,7 +130,7 @@ const PayrollMonthPanel = () => {
                         Run payroll
                     </Text>
                     {justProcessed && (
-                        <Flex align="start" gap={8} className="rounded-lg bg-green-50 px-3 py-2">
+                        <Flex align="start" gap={8} className="rounded-[14px] bg-[var(--peko-success-bg)] px-3 py-2">
                             <CheckCircleFilled className="mt-1 text-green-600" />
                             <Text>
                                 Payroll for <Text strong>{justProcessed.monthLabel}</Text> processed

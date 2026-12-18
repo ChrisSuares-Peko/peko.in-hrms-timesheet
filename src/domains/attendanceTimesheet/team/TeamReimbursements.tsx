@@ -120,7 +120,7 @@ const TeamReimbursements = ({ onChanged }: { onChanged?: () => void }) => {
                         />
                     </div>
                     {list.length === 0 ? (
-                        <div className="rounded-lg border border-dashed border-[var(--peko-line)] py-10" data-reimb-empty>
+                        <div className="rounded-[var(--peko-radius-inner)] border border-dashed border-[var(--peko-line)] py-10" data-reimb-empty>
                             <Empty
                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                                 description={

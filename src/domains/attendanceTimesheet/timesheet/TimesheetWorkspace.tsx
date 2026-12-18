@@ -110,7 +110,7 @@ const TimesheetWorkspace = ({
     const filing = period?.filing;
     return (
         <div className="flex min-w-0 flex-col gap-3" data-timesheet-workspace>
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-solid border-[var(--peko-border)] bg-white px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white px-3 py-2">
                 <Button size="small" icon={<LeftOutlined />} aria-label="Previous week" onClick={() => onStepWeek(-1)} />
                 <span className="min-w-[150px] text-center text-sm font-medium" data-week-range>
                     {fmtWeekRange(weekStart)}
@@ -159,7 +159,7 @@ const TimesheetWorkspace = ({
                     busy={busy}
                 />
                 {day ? (
-                    <div className="min-w-0 rounded-lg border border-solid border-[var(--peko-border)] bg-white p-3" data-workspace-day>
+                    <div className="min-w-0 rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-3" data-workspace-day>
                         <div className="mb-3 flex flex-wrap items-center gap-2">
                             <b className="text-sm font-medium">{dayjs(day.date).format('dddd, D MMMM')}</b>
                             <span className="ml-auto text-xs text-[var(--peko-muted)]">

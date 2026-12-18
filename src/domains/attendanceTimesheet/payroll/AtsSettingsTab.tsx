@@ -341,7 +341,7 @@ const ModeCards = ({
                 <label
                     key={m.value}
                     htmlFor={`ats-mode-${m.value}`}
-                    className={`block cursor-pointer rounded-lg border border-solid p-4 transition-colors ${
+                    className={`block cursor-pointer rounded-[var(--peko-radius-inner)] border border-solid p-4 transition-colors ${
                         value === m.value ? 'border-[var(--peko-primary)] bg-[#FFF8F8]' : 'border-[var(--peko-border)] bg-white'
                     }`}
                 >

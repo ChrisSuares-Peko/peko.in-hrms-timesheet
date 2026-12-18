@@ -12,7 +12,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 
 import { DownOutlined } from '@ant-design/icons';
 import { Button, ConfigProvider, Dropdown, Flex, Modal, Segmented, Tooltip, message } from 'antd';
-import type { MenuProps } from 'antd';
+import type { MenuProps, ThemeConfig } from 'antd';
 
 import { essTheme } from '@src/components/ess/EssThemeProvider';
 import {
@@ -31,6 +31,17 @@ import { useAppDispatch, useAppSelector } from '@src/hooks/store';
 import { demoDay, resetAllCollections } from '@src/prototype/mocks/store/persistentStore';
 import { DataMode, setDataMode } from '@src/slices/dataModeSlice';
 import { persistor } from '@store/store';
+
+/** The ESS theme, compact: small controls and a classic segmented track. */
+const TOGGLE_THEME: ThemeConfig = {
+    ...essTheme,
+    token: { ...essTheme.token, controlHeight: 36, controlHeightSM: 28 },
+    components: {
+        ...essTheme.components,
+        Button: { ...essTheme.components?.Button, paddingInline: 15, paddingInlineSM: 7 },
+        Segmented: { trackBg: '#F2F2F2', trackPadding: 2, itemSelectedBg: '#FFFFFF', itemSelectedColor: '#111111', itemColor: '#344054', borderRadius: 999, borderRadiusSM: 999, borderRadiusXS: 999 },
+    },
+};
 
 // PROTOTYPE-SETUP (Developer notes): the "Developer notes" button sits in these demo controls, only in the prototype
 // build — VITE_PROTOTYPE=true (on by default with `yarn dev`; VITE_PROTOTYPE=false hides it). The condition is written
@@ -246,8 +257,9 @@ const DataModeToggle = () => {
     };
 
     return (
-        // PROTOTYPE-SETUP (ESS design, Slice 5): the control uses the ESS tokens (segmented track, red accents).
-        <ConfigProvider theme={essTheme}>
+        // PROTOTYPE-SETUP (ESS design, Slice 5; Update 18 Dec): the control uses the ESS tokens, kept compact (a 28px
+        // segmented track, not the 34px pill filters) so it fits a phone screen.
+        <ConfigProvider theme={TOGGLE_THEME}>
         <Flex
             align="center"
             gap={8}

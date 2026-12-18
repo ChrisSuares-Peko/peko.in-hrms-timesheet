@@ -195,7 +195,7 @@ const HoursToLogCard = ({
                         {lunchInfo}
                     </Flex>
                 </Step>
-                <Text className="rounded-lg bg-[var(--peko-info-bg,#eff4ff)] px-3 py-2 text-xs text-[var(--peko-info-text,#1d4ed8)]" data-ts-in-short>
+                <Text className="rounded-[14px] bg-[var(--peko-info-bg,#eff4ff)] px-3 py-2 text-xs text-[var(--peko-info-text,#1d4ed8)]" data-ts-in-short>
                     <Text strong className="text-xs text-inherit">
                         In short:
                     </Text>{' '}

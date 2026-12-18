@@ -36,7 +36,7 @@ const toTime = (v: string | null) => (v ? dayjs(`2000-01-01T${v}`) : null);
 
 /** The line under a request that was sent back: "{by} asked for an update: {comment}" and the button. */
 export const UpdateRequestedNote = ({ ask, onResubmit }: { ask: UpdateAsk; onResubmit: () => void }) => (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-[var(--peko-warning-bg)] px-3 py-2" data-update-requested>
+    <div className="flex flex-wrap items-center gap-2 rounded-[14px] bg-[var(--peko-warning-bg)] px-3 py-2" data-update-requested>
         <Text className="min-w-0 flex-1 basis-[200px] text-xs text-[var(--peko-text)]">
             <b className="font-medium">{ask.by} asked for an update:</b> {ask.comment}
         </Text>

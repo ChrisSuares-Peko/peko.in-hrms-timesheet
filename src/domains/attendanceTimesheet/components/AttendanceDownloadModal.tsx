@@ -188,7 +188,7 @@ const AttendanceDownloadModal = ({
                                         Select all
                                     </Checkbox>
                                 </Flex>
-                                <div className="max-h-[220px] overflow-y-auto rounded-lg border border-solid border-[var(--peko-border)] p-2">
+                                <div className="max-h-[220px] overflow-y-auto rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] p-2">
                                     <Checkbox.Group value={some} onChange={v => setSome(v as number[])} className="flex flex-col gap-1">
                                         {shown.map(p => (
                                             <Checkbox key={p.id} value={p.id}>

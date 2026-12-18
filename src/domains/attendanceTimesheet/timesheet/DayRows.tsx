@@ -191,7 +191,7 @@ export interface DayRowsProps {
 const DayRows = ({ days, mode, today, shift, view, selected, overtimeOf, onToggle, panel }: DayRowsProps) => {
     const axisEnd = axisEndFor(days);
     return (
-        <section aria-label="Days" className="min-w-0 overflow-hidden rounded-lg bg-white py-3 shadow-[0_1.66px_8.28px_rgba(0,0,0,0.06)]">
+        <section aria-label="Days" className="peko-table-card py-3">
             <Axis axisEnd={axisEnd} />
             {days.map(d => {
                 const expanded = view === 'day' || selected === d.date;

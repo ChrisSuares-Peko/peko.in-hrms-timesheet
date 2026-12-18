@@ -126,7 +126,7 @@ const AttendanceUploadModal = ({ open, onClose, onImported }: { open: boolean; o
                 {step === 0 && (
                     <>
                         <Alert type="info" showIcon message={LOP_UPLOAD_NOTE} data-att-lop-note />
-                        <Flex align="center" justify="space-between" gap={8} wrap="wrap" className="rounded-lg bg-[var(--peko-subtle)] px-3 py-2">
+                        <Flex align="center" justify="space-between" gap={8} wrap="wrap" className="rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2">
                             <Text className="inline-flex items-center text-sm">
                                 One row per employee per day: Employee ID, Date, Check-in, Check-out
                                 <InfoTip

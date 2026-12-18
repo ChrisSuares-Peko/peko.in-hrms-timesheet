@@ -329,7 +329,7 @@ const CorrectionModal = ({ open, date, initial, current, fromTimesheet, shiftEnd
                 </Form.Item>
 
                 {picked && (
-                    <div className="rounded-lg bg-[var(--peko-track)] px-4 py-3 mb-4" data-recorded-now>
+                    <div className="rounded-[14px] bg-[var(--peko-track)] px-4 py-3 mb-4" data-recorded-now>
                         <Text className="block text-[11px] uppercase tracking-wide text-titleText">Recorded now</Text>
                         {loadingDay && !recorded ? <Spin size="small" /> : <Text className="text-sm text-valueText">{recordedText(recorded)}</Text>}
                     </div>

@@ -46,7 +46,7 @@ const statusText = (d: MonthDay, atsMode: AtsMode) => {
 };
 
 const Stat = ({ label, value, tone }: { label: string; value: string; tone?: string }) => (
-    <div className="flex min-w-0 flex-col rounded-lg border border-solid border-[var(--peko-border)] bg-white px-3 py-2">
+    <div className="flex min-w-0 flex-col rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white px-3 py-2">
         <span className="text-xs text-[var(--peko-muted)]">{label}</span>
         <span className={`text-base font-semibold tabular-nums ${tone ?? 'text-[var(--peko-text)]'}`}>{value}</span>
     </div>
@@ -76,7 +76,7 @@ const ManagerMonthView = ({ month, today, atsMode, selected, onOpenDay, onOpenWe
                 <Stat label="Extra time" value={formatDuration(totals.extraMinutes)} />
             </div>
 
-            <div className="min-w-0 rounded-lg border border-solid border-[var(--peko-border)] bg-white p-2 sm:p-3">
+            <div className="min-w-0 rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-2 sm:p-3">
                 <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] font-medium uppercase text-[var(--peko-muted)]">
                     {head().map(h => (
                         <span key={h}>{h}</span>

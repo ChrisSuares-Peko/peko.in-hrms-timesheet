@@ -99,7 +99,7 @@ const DayCard = ({ day, period, open, today, mode, shiftText, overtime: ot, over
     } else if (mode === 'timesheet' && exp > 0 && !['weekly-off', 'holiday'].includes(a.status)) where = shiftText;
     return (
         <div
-            className={`overflow-hidden rounded-lg border border-solid bg-white ${open ? 'border-[var(--peko-primary,#E11D48)] shadow-sm' : 'border-[var(--peko-border)]'} ${day.date === today ? 'ring-1 ring-[#B2CCFF]' : ''}`}
+            className={`overflow-hidden rounded-[var(--peko-radius-inner)] border border-solid bg-white ${open ? 'border-[var(--peko-primary,#E11D48)] shadow-sm' : 'border-[var(--peko-border)]'} ${day.date === today ? 'ring-1 ring-[#B2CCFF]' : ''}`}
             data-day-card={day.date}
         >
             <button type="button" className="flex w-full cursor-pointer flex-col gap-1.5 border-0 bg-transparent px-3 py-2 text-left" aria-expanded={open} onClick={() => onPick(day.date)}>
@@ -186,7 +186,7 @@ const DayCards = ({
                 );
             })}
             {period && block && (
-                <div className="mt-1 flex flex-col gap-2 rounded-lg border border-solid border-[var(--peko-border)] bg-white p-3" data-submit-block>
+                <div className="mt-1 flex flex-col gap-2 rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-3" data-submit-block>
                     <div className="flex items-center gap-2 text-xs">
                         <span className="text-[var(--peko-muted)]">{block.title}</span>
                         <span className="ml-auto font-medium text-[var(--peko-text)]">

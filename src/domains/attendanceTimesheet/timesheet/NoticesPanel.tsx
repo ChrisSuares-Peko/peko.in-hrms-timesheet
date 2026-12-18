@@ -123,7 +123,7 @@ const NoticesPanel = ({ week, focusWeekStart, notices, unlogged, today, period, 
                     )}
                 </div>
                 <div className="ts-notices-body -mx-1.5 px-1.5" data-notices-body>
-                    <div className="rounded-lg border border-solid border-[var(--peko-line)] px-3 py-2.5">{week}</div>
+                    <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-line)] px-3 py-2.5">{week}</div>
 
                     {items.length > 0 && <Group>Needs your action</Group>}
                     {items.map(x => (

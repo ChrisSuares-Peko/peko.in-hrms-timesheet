@@ -30,7 +30,7 @@ export const TypeCard = ({ b, onOpen }: { b: LeaveBalance; onOpen: () => void })
         type="button"
         onClick={onOpen}
         aria-label={`${b.label}: ${availableOfTotal(b)} available. View details`}
-        className="flex min-w-0 cursor-pointer flex-col items-start gap-1 rounded-lg border border-solid border-[var(--peko-border)] bg-white p-4 text-left font-[inherit] shadow-[0px_1px_12px_1px_rgba(122,122,122,0.06)] transition-[border-color,box-shadow] hover:border-[var(--peko-primary-border)] hover:shadow-[0px_4px_16px_2px_rgba(122,122,122,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--peko-primary)] sm:px-5"
+        className="peko-panel flex min-w-0 cursor-pointer flex-col items-start gap-1 !p-5 text-left font-[inherit] transition-colors hover:border-[var(--peko-border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--peko-primary)] sm:px-5"
         data-type-card={b.type}
     >
         <Text className="w-full truncate text-[13px] !text-[var(--peko-muted)]">{b.label}</Text>
@@ -38,7 +38,7 @@ export const TypeCard = ({ b, onOpen }: { b: LeaveBalance; onOpen: () => void })
             <span className="text-[22px] font-medium leading-7 text-[var(--peko-text)]">{fmtDays(b.available)}</span>
             <span className="text-[13px] text-[var(--peko-muted)]"> / {fmtDays(b.type === COMP_OFF ? b.credited : b.allocated)} days</span>
         </Text>
-        <span className="mt-0.5 text-[13px] font-medium text-[var(--peko-primary)]">View details ›</span>
+        <span className="mt-0.5 text-[13px] font-medium text-[var(--peko-primary-ink)]">View details ›</span>
     </button>
 );
 
@@ -47,11 +47,11 @@ export const TypeCard = ({ b, onOpen }: { b: LeaveBalance; onOpen: () => void })
  * just "Up to 7 days per event · Working days · apply when needed".
  */
 export const EventTypeCard = ({ t, onApply }: { t: LeaveTypeConfig; onApply: () => void }) => (
-    <div className="flex min-w-0 flex-col items-start gap-1 rounded-lg border border-solid border-[var(--peko-border)] bg-[var(--peko-subtle)] p-4 sm:px-5" data-event-card={t.id}>
+    <div className="flex min-w-0 flex-col items-start gap-1 rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-[var(--peko-subtle)] p-4 sm:px-5" data-event-card={t.id}>
         <Text className="w-full truncate text-[13px] !text-[var(--peko-muted)]">{typeLabel(t.name)}</Text>
         <Text className="text-sm font-medium !text-[var(--peko-text)]">Up to {limitText(t)} per event</Text>
         <Text className="text-[13px] !text-[var(--peko-muted)]">{COUNT_LABEL[t.count]} · apply when needed</Text>
-        <button type="button" onClick={onApply} className="mt-0.5 cursor-pointer border-0 bg-transparent p-0 text-[13px] font-medium text-[var(--peko-primary)] font-[inherit]">
+        <button type="button" onClick={onApply} className="mt-0.5 cursor-pointer border-0 bg-transparent p-0 text-[13px] font-medium text-[var(--peko-primary-ink)] font-[inherit]">
             Apply ›
         </button>
     </div>

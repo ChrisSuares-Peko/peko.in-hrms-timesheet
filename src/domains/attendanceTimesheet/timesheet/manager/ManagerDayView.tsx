@@ -88,7 +88,7 @@ const ManagerDayView = ({
     return (
         <div
             id={`ts-day-${day.date}`}
-            className={`flex min-w-0 flex-col gap-2.5 rounded-lg border border-solid p-4 ${
+            className={`flex min-w-0 flex-col gap-2.5 rounded-[var(--peko-radius-inner)] border border-solid p-4 ${
                 isToday ? 'border-blue-300 shadow-sm' : 'border-[var(--peko-border)]'
             } ${noWindow && !day.entries.length ? 'bg-[var(--peko-subtle)]' : 'bg-white'}`}
         >

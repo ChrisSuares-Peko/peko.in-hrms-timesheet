@@ -73,7 +73,7 @@ const ManagerEntryEditor = ({ date, initial, others, busy, onSave, onCancel }: E
     };
 
     return (
-        <div className="flex w-full min-w-0 flex-col gap-2 rounded-lg border border-solid border-blue-200 bg-blue-50/40 p-2">
+        <div className="flex w-full min-w-0 flex-col gap-2 rounded-[var(--peko-radius-inner)] border border-solid border-blue-200 bg-blue-50/40 p-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <TimePicker
                     size="small"

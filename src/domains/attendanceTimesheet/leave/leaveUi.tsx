@@ -117,11 +117,11 @@ export const BalanceCard = ({ b, onProbation = false, onOpen }: { b: LeaveBalanc
                 type="button"
                 aria-label={`${b.label}: ${fmtDays(b.available)} available. View details`}
                 onClick={onOpen}
-                className={`${ESS_CARD} flex cursor-pointer flex-col gap-1 border-0 text-left transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.10)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--peko-primary)]`}
+                className={`${ESS_CARD} flex cursor-pointer flex-col gap-1 text-left font-[inherit] transition-colors hover:border-[var(--peko-border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--peko-primary)]`}
                 data-balance={b.type}
             >
                 {body}
-                <span className="mt-1 text-sm font-medium text-[var(--peko-primary)]">View details ›</span>
+                <span className="mt-1 text-sm font-medium text-[var(--peko-primary-ink)]">View details ›</span>
             </button>
         );
     }
@@ -138,7 +138,7 @@ export const BalanceCard = ({ b, onProbation = false, onOpen }: { b: LeaveBalanc
 
 export const LossOfPayCard = ({ days }: { days: number }) =>
     days > 0 ? (
-        <section aria-label="Loss of pay" className="rounded-lg border border-solid border-[#FFCCC7] bg-[var(--peko-error-bg)] p-4 sm:p-6" data-lop-card>
+        <section aria-label="Loss of pay" className="rounded-[var(--peko-radius-inner)] border border-solid border-[#FFCCC7] bg-[var(--peko-error-bg)] p-4 sm:p-6" data-lop-card>
             <Text className="block text-sm text-[var(--peko-error-ink)]">Loss of pay</Text>
             <Text className="block text-2xl font-semibold text-[var(--peko-error-ink)]">{daysText(days)}</Text>
             <Text className="block text-xs text-[var(--peko-error-ink)]">From late check-ins with no leave left</Text>

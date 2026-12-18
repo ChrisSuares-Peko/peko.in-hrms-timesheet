@@ -459,11 +459,11 @@ const Configuration = ({ view, onView }: { view: LeaveSettingsView; onView: (v: 
                         </Flex>
                     )}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-credit-cards>
-                        <div className="rounded-lg border border-solid border-[var(--peko-border)] px-3 py-2" data-credit-card="monthly">
+                        <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] px-3 py-2" data-credit-card="monthly">
                             <Text className="block text-[13px] font-medium">Monthly credits</Text>
                             <Text className="text-sm text-[var(--peko-text-2)]">{cards.monthly}</Text>
                         </div>
-                        <div className="rounded-lg border border-solid border-[var(--peko-border)] px-3 py-2" data-credit-card="daily">
+                        <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] px-3 py-2" data-credit-card="daily">
                             <Text className="block text-[13px] font-medium">Daily credits</Text>
                             <Text className="text-sm text-[var(--peko-text-2)]">{cards.daily}</Text>
                         </div>

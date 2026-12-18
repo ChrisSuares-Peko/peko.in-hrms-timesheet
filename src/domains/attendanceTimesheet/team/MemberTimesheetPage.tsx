@@ -80,7 +80,7 @@ const AttendanceSummary = ({ employeeId, initialMonth }: { employeeId: number; i
         : [];
 
     return (
-        <div className="rounded-lg border border-solid border-[var(--peko-border)] bg-white p-4">
+        <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-4">
             <Flex justify="space-between" align="center" wrap="wrap" gap={8} className="mb-3">
                 <Typography.Text strong>Attendance</Typography.Text>
                 <Flex gap={6} align="center">
@@ -107,7 +107,7 @@ const AttendanceSummary = ({ employeeId, initialMonth }: { employeeId: number; i
                 </KpiStrip>
             )}
             {data && (
-                <div className="mt-3 max-h-[320px] overflow-y-auto rounded-lg border border-solid border-[var(--peko-line)]" data-member-days>
+                <div className="mt-3 max-h-[320px] overflow-y-auto rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-line)]" data-member-days>
                     {[...data.days]
                         .filter(d => d.date <= dayjs().format('YYYY-MM-DD') && d.status !== 'none')
                         .reverse()
@@ -161,7 +161,7 @@ const AttendanceSummary = ({ employeeId, initialMonth }: { employeeId: number; i
 /** Holidays · Overtime · Reimbursements, with Review for anything waiting on this manager. */
 const MemberLists = ({ summary, onReview }: { summary: MemberSummaryView; onReview: (type: 'overtime' | 'reimbursement') => void }) => (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3" data-member-lists>
-        <div className="rounded-lg border border-solid border-[var(--peko-border)] bg-white p-4">
+        <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-4">
             <Typography.Text strong className="mb-2 block">
                 Holidays
             </Typography.Text>
@@ -177,7 +177,7 @@ const MemberLists = ({ summary, onReview }: { summary: MemberSummaryView; onRevi
                 {!summary.holidays.length && <Typography.Text type="secondary">No holidays this year.</Typography.Text>}
             </div>
         </div>
-        <div className="rounded-lg border border-solid border-[var(--peko-border)] bg-white p-4">
+        <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-4">
             <Flex justify="space-between" className="mb-2">
                 <Typography.Text strong>Overtime</Typography.Text>
                 <Typography.Text type="secondary" className="text-xs">
@@ -204,7 +204,7 @@ const MemberLists = ({ summary, onReview }: { summary: MemberSummaryView; onRevi
                 {!summary.overtime.length && <Typography.Text type="secondary">No overtime requests.</Typography.Text>}
             </div>
         </div>
-        <div className="rounded-lg border border-solid border-[var(--peko-border)] bg-white p-4">
+        <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-4">
             <Flex justify="space-between" className="mb-2">
                 <Typography.Text strong>Reimbursements</Typography.Text>
                 <Typography.Text type="secondary" className="text-xs">

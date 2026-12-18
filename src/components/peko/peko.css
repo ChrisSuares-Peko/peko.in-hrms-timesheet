@@ -162,7 +162,7 @@
 .peko-tabs.ant-tabs .ant-tabs-tab .ant-tabs-tab-btn {
     font-weight: 500;
 }
-.peko-tabs .ant-badge .ant-badge-count,
+.peko-tabs > .ant-tabs-nav .ant-badge .ant-badge-count,
 .peko-tab-count.ant-badge .ant-badge-count {
     background: var(--peko-primary-surface);
     color: var(--peko-primary-ink);
@@ -450,11 +450,6 @@
 .peko-drawer .ant-btn:active:not(:disabled) {
     transform: scale(0.97);
 }
-.peko-scope .ant-btn:disabled,
-.peko-modal .ant-btn:disabled,
-.peko-drawer .ant-btn:disabled {
-    opacity: 0.4;
-}
 .peko-scope .ant-btn-link,
 .peko-modal .ant-btn-link,
 .peko-drawer .ant-btn-link {
@@ -575,4 +570,45 @@
     background: #fff;
     border: 1px solid var(--peko-border);
     border-radius: var(--peko-radius-card);
+}
+
+/* Toggles (radio button groups): separate 34px pills, the chosen one with a red line, red-soft fill and red text. */
+:is(.peko-scope, .peko-modal, .peko-drawer) .ant-radio-group .ant-radio-button-wrapper {
+    height: 34px;
+    line-height: 32px;
+    padding-inline: 14px;
+    margin: 0 6px 6px 0;
+    border: 1px solid var(--peko-border);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--peko-text-2);
+    font-size: 13.5px;
+}
+:is(.peko-scope, .peko-modal, .peko-drawer) .ant-radio-group .ant-radio-button-wrapper::before {
+    display: none;
+}
+:is(.peko-scope, .peko-modal, .peko-drawer) .ant-radio-group .ant-radio-button-wrapper:hover:not(.ant-radio-button-wrapper-checked):not(.ant-radio-button-wrapper-disabled) {
+    border-color: #cfcfcf;
+    color: var(--peko-text);
+}
+:is(.peko-scope, .peko-modal, .peko-drawer) .ant-radio-group .ant-radio-button-wrapper.ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+    border-color: var(--peko-primary);
+    background: var(--peko-primary-surface);
+    color: var(--peko-primary-ink);
+    font-weight: 500;
+    box-shadow: none;
+}
+:is(.peko-scope, .peko-modal, .peko-drawer) .ant-radio-group .ant-radio-button-wrapper-checked.ant-radio-button-wrapper-disabled {
+    border-color: var(--peko-border-strong);
+}
+:is(.peko-scope, .peko-modal, .peko-drawer) .ant-radio-group.ant-radio-group-large .ant-radio-button-wrapper {
+    height: 42px;
+    line-height: 40px;
+    font-size: 14px;
+}
+:is(.peko-scope, .peko-modal, .peko-drawer) .ant-radio-group.ant-radio-group-small .ant-radio-button-wrapper {
+    height: 30px;
+    line-height: 28px;
+    padding-inline: 12px;
+    font-size: 13px;
 }

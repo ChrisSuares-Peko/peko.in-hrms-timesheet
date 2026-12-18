@@ -158,7 +158,7 @@ export const AttendancePunch = ({
             <EssStatusBlock tone={strip.tone} title={strip.text} sub={sub} />
             {/* PROTOTYPE-SETUP (Final batch, Slice 5): the deduction for today's late check-in. */}
             {t.lateDeduction && t.lateDeduction.state !== 'reversed' && t.lateMinutes > 0 && (
-                <span className="-mt-1 rounded-lg bg-[var(--peko-warning-bg)] px-3 py-2 text-xs leading-4 text-[var(--peko-text)]" data-late-note>
+                <span className="-mt-1 rounded-[14px] bg-[var(--peko-warning-bg)] px-3 py-2 text-xs leading-4 text-[var(--peko-text)]" data-late-note>
                     {lateTodayNote(t.lateDeduction, formatDuration(t.lateMinutes))}
                 </span>
             )}

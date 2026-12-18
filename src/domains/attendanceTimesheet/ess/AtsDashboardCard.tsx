@@ -21,7 +21,7 @@ import type { AtsOverview, AtsTab } from '../types';
 const { Text } = Typography;
 
 const CARD =
-    'h-full flex flex-col gap-4 p-5 bg-white rounded-lg shadow-[0px_1.66px_8.28px_rgba(0,0,0,0.06)] min-w-0';
+    'peko-panel h-full flex flex-col gap-4 min-w-0';
 
 /** Off days and leave are worth a tag in timesheet mode; "Upcoming" / "Present" are not. */
 const TIMESHEET_TAG_STATUSES = ['on-leave', 'holiday', 'weekly-off', 'worked-off-day'];
@@ -142,7 +142,7 @@ const AtsDashboardCard = () => {
             aria-label={`Open ${overview.title}`}
             onClick={onCardClick}
             onKeyDown={onCardKey}
-            className={`${CARD} cursor-pointer transition-shadow hover:shadow-[0px_4px_16px_rgba(0,0,0,0.10)]`}
+            className={`${CARD} cursor-pointer transition-colors hover:border-[var(--peko-border-strong)]`}
         >
             <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex flex-col gap-1">
@@ -168,7 +168,7 @@ const AtsDashboardCard = () => {
             {punchMode && <TodayPunch overview={overview} onOverview={setOverview} />}
 
             {mode === 'timesheet' && (
-                <div className="flex flex-col gap-1 rounded-lg bg-[var(--peko-track)] px-4 py-3">
+                <div className="flex flex-col gap-1 rounded-[14px] bg-[var(--peko-track)] px-4 py-3">
                     <Text className="text-xs text-[var(--peko-muted)]">Logged today</Text>
                     <Text className="text-2xl font-semibold text-valueText tabular-nums leading-tight">
                         {formatDuration(today.loggedMinutes)}
@@ -208,7 +208,7 @@ const AtsDashboardCard = () => {
                     >
                         <span
                             className={`block text-lg font-semibold leading-tight tabular-nums ${
-                                c.value ? 'text-[var(--peko-primary)]' : 'text-valueText'
+                                c.value ? 'text-[var(--peko-primary-ink)]' : 'text-valueText'
                             }`}
                         >
                             {c.value}

@@ -35,7 +35,7 @@ const STATE_COLOR: Record<string, string> = {
 };
 
 const Tile = ({ label, value, warn, note, place }: { label: string; value: ReactNode; warn?: boolean; note?: ReactNode; place?: string }) => (
-    <div className={`flex min-w-0 flex-col gap-0.5 rounded-lg border border-solid px-3 py-2 ${warn ? 'border-[#FEDF89] bg-[#FFFAEB]' : 'border-[var(--peko-border)] bg-white'}`} data-tile={label}>
+    <div className={`flex min-w-0 flex-col gap-0.5 rounded-[var(--peko-radius-inner)] border border-solid px-3 py-2 ${warn ? 'border-[#FEDF89] bg-[#FFFAEB]' : 'border-[var(--peko-border)] bg-white'}`} data-tile={label}>
         <Text className="text-[11px] text-[var(--peko-muted)]">{label}</Text>
         <Text className={`text-[15px] font-semibold tabular-nums ${warn ? '!text-[var(--peko-warning-ink)]' : ''}`}>{value}</Text>
         {place && (
@@ -55,7 +55,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 const DeductionNote = ({ x }: { x: DayDeduction }) => (
-    <div className="rounded-lg border border-solid border-[#FEDF89] bg-[#FFFAEB] px-3 py-2" data-deduction-note>
+    <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[#FEDF89] bg-[#FFFAEB] px-3 py-2" data-deduction-note>
         <Text className="block text-sm font-medium !text-[var(--peko-warning-ink)]">
             {ATT_EVENT_LABEL[x.kind ?? 'late']} · −{x.days} day · {x.from === 'LOP' ? 'Loss of pay' : x.fromLabel}
             {x.state === 'reversed' ? ' (given back)' : ''}
@@ -143,7 +143,7 @@ const DayDetailDrawer = ({ day, today, correction, onClose, onRequest }: DayDeta
                 )}
 
                 {day.correction && (
-                    <div className="flex flex-col gap-2 rounded-lg border border-solid border-[var(--peko-border)] px-4 py-3" data-day-dispute>
+                    <div className="flex flex-col gap-2 rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] px-4 py-3" data-day-dispute>
                         <Flex justify="space-between" align="center" gap={8} wrap="wrap">
                             <Text className="text-sm font-semibold">Dispute</Text>
                             {correction ? (

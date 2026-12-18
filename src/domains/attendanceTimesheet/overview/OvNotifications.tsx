@@ -7,12 +7,13 @@
 // antd Empty when there's nothing to show.
 import { useEffect, useRef, useState } from 'react';
 
-import { Badge, Button, Empty, List } from 'antd';
+import { Button, Empty, List } from 'antd';
 import dayjs from 'dayjs';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { ESS_GROUP_LABEL, ESS_PANEL, ESS_SECTION_LINK } from '@src/components/ess/essTokens';
+import { ESS_CARD, ESS_GROUP_LABEL, ESS_SECTION_LINK } from '@src/components/ess/essTokens';
 import { EssSectionHeading } from '@src/components/ess/EssUi';
+import StatusTag from '@src/components/peko/StatusTag';
 
 import type { EssHomeView, OverviewAction, OverviewLink, OverviewRequest } from '../types';
 
@@ -78,10 +79,10 @@ const OvNotifications = ({
     }, [home]);
 
     return (
-        <section aria-label="Notifications" className={`flex min-w-0 flex-col gap-5 ${ESS_PANEL} ${className}`}>
+        <section aria-label="Notifications" className={`flex min-w-0 flex-col gap-5 ${ESS_CARD} ${className}`}>
             <EssSectionHeading
                 title="Notifications"
-                extra={actions.length > 0 && <Badge count={`${actions.length} to do`} style={{ backgroundColor: 'var(--peko-primary)' }} />}
+                extra={actions.length > 0 && <StatusTag tone="error">{actions.length} to do</StatusTag>}
             />
             {/* PROTOTYPE-SETUP (Overview v4, Slice 1): at a fixed height the feed scrolls inside the card, starting at the top. */}
             <div ref={feed} className="-mx-1 flex flex-col gap-5 px-1 pt-0.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
@@ -93,7 +94,7 @@ const OvNotifications = ({
                         dataSource={actions}
                         rowKey={a => `${a.kind}-${a.title}`}
                         renderItem={a => (
-                            <List.Item className={`!mb-2 !flex-col !items-stretch !gap-2 rounded-lg border border-solid !px-4 !py-3 last:!mb-0 ${TONE[a.tone]}`}>
+                            <List.Item className={`!mb-2 !flex-col !items-stretch !gap-2 rounded-[var(--peko-radius-inner)] border border-solid !px-4 !py-3 last:!mb-0 ${TONE[a.tone]}`}>
                                 <div className="min-w-0">
                                     <b className="block text-sm font-semibold text-[var(--peko-text)]">{a.title}</b>
                                     <span className="block text-xs text-[var(--peko-muted)]">{a.text}</span>

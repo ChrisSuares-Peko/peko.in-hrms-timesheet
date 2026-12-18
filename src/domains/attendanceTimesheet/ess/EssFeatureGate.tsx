@@ -35,7 +35,7 @@ export const EssFeatureGate = ({ feature, children }: { feature: keyof EssShow; 
  * part of this prototype); only its visibility is built here, so it shows a placeholder.
  */
 export const MyPayPlaceholder = () => (
-    <div className="rounded-lg border border-solid border-[var(--peko-border)] bg-white p-8" data-my-pay>
+    <div className="rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] bg-white p-8" data-my-pay>
         <h1 className="m-0 mb-4 text-xl font-semibold text-[var(--peko-text)]">My pay</h1>
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Your salary structure, earnings, deductions and tax details will show here." />
     </div>

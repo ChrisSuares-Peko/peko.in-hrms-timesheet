@@ -126,7 +126,7 @@ export const AdjustBalanceModal = ({ employeeId, onClose, onSaved }: { employeeI
                             data-adjust-days
                         />
                     </Flex>
-                    <div className="rounded-lg bg-[var(--peko-subtle)] px-3 py-2" data-adjust-preview>
+                    <div className="rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2" data-adjust-preview>
                         <Text className="text-sm">
                             <b className="font-medium tabular-nums">
                                 {fmtDays(now)} → {fmtDays(after)} days
@@ -225,7 +225,7 @@ export const OpeningBalancesModal = ({ open, onClose, onImported }: { open: bool
                 <Steps size="small" current={step} items={[{ title: 'Upload file' }, { title: 'Review' }]} />
                 {step === 0 && (
                     <>
-                        <Flex align="center" justify="space-between" gap={8} wrap="wrap" className="rounded-lg bg-[var(--peko-subtle)] px-3 py-2">
+                        <Flex align="center" justify="space-between" gap={8} wrap="wrap" className="rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2">
                             <Text className="inline-flex items-center text-sm">
                                 One row per employee and leave type
                                 <InfoTip

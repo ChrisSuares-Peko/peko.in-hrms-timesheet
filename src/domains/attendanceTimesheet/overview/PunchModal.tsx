@@ -191,7 +191,7 @@ const PunchModal = ({
                 <div className={`rounded-xl px-4 py-4 ${isIn ? 'bg-[var(--peko-success-bg,#ECFDF3)]' : 'bg-[var(--peko-track,#F2F4F7)]'}`} data-punch-hero={isIn ? 'in' : 'out'}>
                     {hero}
                 </div>
-                <div className="grid grid-cols-2 gap-3 rounded-lg border border-solid border-[var(--peko-border)] px-3 py-2 sm:grid-cols-3" data-punch-facts>
+                <div className="grid grid-cols-2 gap-3 rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] px-3 py-2 sm:grid-cols-3" data-punch-facts>
                     <Fact label="Shift">
                         {dayLong(shiftDay)}
                         {shift ? ` · ${shift}` : ''}
@@ -218,7 +218,7 @@ const PunchModal = ({
                                         role="radio"
                                         aria-checked={on}
                                         onClick={() => setLocation(l.id)}
-                                        className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-solid px-3 py-2 text-left font-[inherit] text-sm ${
+                                        className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[var(--peko-radius-inner)] border border-solid px-3 py-2 text-left font-[inherit] text-sm ${
                                             on ? 'border-[var(--peko-primary)] bg-[var(--peko-primary-surface)] font-medium' : 'border-[var(--peko-border)] bg-white'
                                         }`}
                                         data-location={l.id}

@@ -184,11 +184,11 @@ const TeamLeaveCalendar = ({ onChanged, loadMonth, loadPending: pendingLoader, d
                             return (
                                 <div
                                     key={d}
-                                    className={`flex min-h-[86px] min-w-0 flex-col gap-1 rounded-lg border border-solid p-1.5 ${shaded ? 'border-transparent bg-[var(--peko-track)]' : 'border-[var(--peko-line)]'} ${d === view.today ? '!border-[var(--peko-primary)]' : ''}`}
+                                    className={`flex min-h-[86px] min-w-0 flex-col gap-1 rounded-[var(--peko-radius-inner)] border border-solid p-1.5 ${shaded ? 'border-transparent bg-[var(--peko-track)]' : 'border-[var(--peko-line)]'} ${d === view.today ? '!border-[var(--peko-primary)]' : ''}`}
                                     data-cal-day={d}
                                 >
                                     <div className="flex items-center justify-between">
-                                        <span className={`text-xs ${d === view.today ? 'font-semibold text-[var(--peko-primary)]' : 'text-[var(--peko-text-2)]'}`}>{dayjs(d).date()}</span>
+                                        <span className={`text-xs ${d === view.today ? 'font-semibold text-[var(--peko-primary-ink)]' : 'text-[var(--peko-text-2)]'}`}>{dayjs(d).date()}</span>
                                         {off.length > 0 && <span className="text-[10px] font-medium text-[#5925DC]" data-off-count>{off.length} off</span>}
                                     </div>
                                     {off.map(({ person, leave }) => (

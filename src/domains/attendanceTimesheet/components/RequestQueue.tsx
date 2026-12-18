@@ -27,7 +27,7 @@ dayjs.extend(relativeTime);
 const ProfileChanges = ({ item }: { item: RequestItem }) => {
     const changes = item.profile?.changes ?? [];
     return (
-        <div className="max-w-[520px] rounded-lg bg-[var(--peko-subtle)] px-3 py-2">
+        <div className="max-w-[520px] rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2">
             <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                 {changes.map(c => (
                     <Fragment key={c.field}>
@@ -89,7 +89,7 @@ const CorrectionTimes = ({ item }: { item: RequestItem }) => {
         },
     ];
     return (
-        <div className="rounded-lg bg-[var(--peko-subtle)] px-3 py-2 max-w-[420px]">
+        <div className="rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2 max-w-[420px]">
             <Flex gap={6} align="center" className="mb-1">
                 <StatusTag color="blue" className="!m-0">
                     Dispute
@@ -142,13 +142,13 @@ export const RequestCard = ({ item, onDecide, viewAs }: { item: RequestItem; onD
     };
     return (
         <div
-            className={`rounded-lg border border-solid bg-white p-4 ${
-                item.waitingForYou ? 'border-[var(--peko-primary-border)]' : 'border-[var(--peko-border)]'
+            className={`rounded-[var(--peko-radius-inner)] border border-solid border-[var(--peko-border)] p-4 sm:px-5 ${
+                item.waitingForYou ? 'bg-white' : 'bg-[var(--peko-subtle)]'
             }`}
         >
             <Flex gap={12} align="flex-start" wrap="wrap" justify="space-between">
                 <Flex gap={12} align="flex-start" className="min-w-0 flex-1 basis-[260px]">
-                    <Avatar className="!bg-[var(--peko-primary)] shrink-0">
+                    <Avatar className="!bg-[var(--peko-primary-surface)] !text-[var(--peko-primary-ink)] font-semibold shrink-0">
                         {item.employee.name
                             .split(' ')
                             .slice(0, 2)

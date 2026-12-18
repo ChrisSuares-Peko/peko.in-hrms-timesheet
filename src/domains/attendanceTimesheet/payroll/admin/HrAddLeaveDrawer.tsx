@@ -227,7 +227,7 @@ const HrAddLeaveDrawer = ({ open, onClose, onAdded }: { open: boolean; onClose: 
                         </Text>
                     )}
                     {ev && (
-                        <div className="flex items-center rounded-lg bg-[var(--peko-subtle)] px-3 py-2" data-hr-event-line>
+                        <div className="flex items-center rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2" data-hr-event-line>
                             <Text className="text-sm">
                                 <b className="font-medium">{maternity && !child ? 'Days depend on the child' : `${daysText(entitlement)} for this event`}</b>
                                 <span className="text-[var(--peko-muted)]"> · {COUNT_LABEL[ev.count].toLowerCase()}</span>
@@ -326,7 +326,7 @@ const HrAddLeaveDrawer = ({ open, onClose, onAdded }: { open: boolean; onClose: 
                         {maxEnd ? ` · ends ${dayjs(maxEnd).format('ddd D MMM')} at the latest` : ''}
                     </Text>
                 )}
-                <div className="rounded-lg bg-[var(--peko-subtle)] px-3 py-2" data-hr-duration>
+                <div className="rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2" data-hr-duration>
                     {count && count.working > 0 ? (
                         <Text className="text-sm">
                             <b className="font-medium">{halfOf ? `${count.working} half day${count.working === 1 ? '' : 's'} = ${daysText(count.days)}` : daysText(count.days)}</b>

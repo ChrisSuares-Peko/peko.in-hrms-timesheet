@@ -323,7 +323,7 @@ const ApplyLeaveModal = ({
                     </Text>
                 )}
                 {was && (
-                    <div className="rounded-lg bg-[var(--peko-subtle)] px-3 py-2" data-change-was>
+                    <div className="rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2" data-change-was>
                         <Text type="secondary" className="block text-xs">
                             Was (approved)
                         </Text>
@@ -347,7 +347,7 @@ const ApplyLeaveModal = ({
                         data-leave-type
                     />
                     {ev && (
-                        <div className="flex items-center rounded-lg bg-[var(--peko-subtle)] px-3 py-2" data-event-line>
+                        <div className="flex items-center rounded-[14px] bg-[var(--peko-subtle)] px-3 py-2" data-event-line>
                             <Text className="text-sm">
                                 <b className="font-medium">{maternity && !child ? 'Days depend on the child' : `${daysText(entitlement)} for this event`}</b>
                                 <span className="text-[var(--peko-muted)]"> · {COUNT_LABEL[ev.count].toLowerCase()}</span>

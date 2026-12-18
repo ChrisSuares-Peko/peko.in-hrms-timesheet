@@ -225,7 +225,7 @@ const AttendanceTab = ({ overview, onOverview, onChanged, initialDate }: Attenda
                             {Array.from({ length: 9 }, (_, i) => (
                                 <span
                                     key={i}
-                                    className="block h-[58px] rounded-lg bg-[var(--peko-track)] animate-pulse"
+                                    className="block h-[58px] rounded-[14px] bg-[var(--peko-track)] animate-pulse"
                                 />
                             ))}
                         </div>
