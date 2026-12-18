@@ -72,8 +72,11 @@ Source: the docs commit `b73db81`; plan section 9. Part A items 1–5 were alrea
 3. My team → Team timesheets (To approve, review side panel with Approve and next, board, Reports) — done (`a3eb743`)
 4. Payroll → Timesheet (To sort out, Overview, All timesheets, Reports, Requests) — done (`2067c06`)
 5. Docs: API notes, dev-notes keys, this log — done
-6. Part B: tokens and shared components — pending
-7. Part B: screens at desktop / tablet / phone — pending
+6. Part B: tokens and shared components (theme, shell, cards, KPI strip, buttons, chips, tabs, pill filters, tables,
+   fields, switches, dialogs, side sheets) — done (`d823d16`)
+7. Part B: screens at desktop / tablet / phone (Leave, Attendance, Timesheet; ESS, My team, Payroll, settings) — done
+   (`f7fbd28`); checked in Chrome at 1440, 1024 and 375 against the prototype
+8. Part B docs: `docs/design/peko-design-language.md` rewritten for the ESS values; this log — done
 
 Tests for Part A: `rules/__tests__/timesheetReview.test.ts` (flags, cells, outside time, stuck, wording),
 `mocks/store/__tests__/atsTimesheetReview.test.ts` (queue, Approve n, Approve and next, send back vs ask for update,
@@ -82,7 +85,20 @@ late + Remind, stuck + Nudge, manager vs HR scope, the board with a Sunday week,
 how-far-back and reminders-once-per-step tests are from part 2 (`atsTimesheetWeekStart`, `atsTimesheetWindow`,
 `atsTimesheetReminders`). Baseline on 18 Dec: 2 date-dependent failures that also fail without these changes —
 `ats.test.ts` "my team: ask for update › leave" (its leave dates fall on a weekend today) and `atsLeaveModule.test.ts`
-"probation" (T25's list moves with the date).
+"probation" (T25's list moves with the date). `ats.test.ts` "overview home › needs your action" can time out (5s) when
+the whole suite runs at once; it passes alone, with and without these changes.
+
+Snapshot and visual tests for Part B (each change on purpose):
+- No snapshot or screenshot test covered Leave, Attendance or Timesheet before Part B, so none was updated. The
+  snapshot tests in the repo (invoice, legal, corporate cards, reports) don't render the Peko scope; they pass or
+  fail exactly as before (`src/domains/dashboard/corporateCards`, `src/domains/employee`, `src/components`: 76
+  failures before Part B and 76 after, all in hooks and API mocks unrelated to the look).
+- New: `src/components/peko/__tests__/essDesignLanguage.test.tsx` pins the design values (red #DF4242 / #E65959 /
+  #FDEDED / #C93535, hairline, soft fill, green, amber, 42px / 14px controls, 28px flat cards, 24px dialogs, Helvetica
+  Neue, neutral focus ring, the chip pairs) and the shared pieces (KpiStrip columns, StatusTag tone). A future change
+  to the look has to change this test too.
+- Existing UI tests that read text, roles or `data-*` hooks (`TsReviewSheet.test.tsx` and the Attendance / Leave
+  component tests) pass unchanged: Part B changed classes and tokens only.
 
 ## Decisions
 
@@ -284,6 +300,31 @@ Update run (17 Dec 2026):
 - **T42 Sub-tabs.** My team → Team timesheets: To approve (n) · Team timesheets · Reports, as a segmented control (the
   pill filter after Part B), kept in `?sub=`; opens on To approve while something waits. Dev-notes keys
   `ess:team:teamts:approve|board|reports` and `pay:timesheet:sort|board|reports` (→ `pay:timesheet`).
+- **T43 One theme layer, new values.** Part B changes the values in the existing layer (`pekoTokens.ts`, `PekoScope`,
+  `peko.css`, the ESS aliases) instead of adding a second theme, so every screen inside `PekoScope` moves together —
+  that includes the Payroll dashboard, Overtime, Reimbursements and Employees pages, which share the scope. The global
+  Payroll theme (`antd.config.tsx`, #FF3A3A) is left alone for the rest of the platform.
+- **T44 App shell.** The shell is the platform's own (`DashboardLayout`, `Sidebar`), shared by every page, so it changes
+  everywhere rather than switching size between pages: 248px sidebar (was 270), 68px top bar and logo row, the ESS nav
+  item style. On phones and tablets the existing hamburger drawer stays (same nav styles) instead of the prototype's
+  top strip: same content, no new navigation behaviour.
+- **T45 Body size.** antd's base font stays 14px (the prototype body is 14.5px): fractional base sizes make antd's
+  computed line heights uneven. Tabs 15px, nav 14px, table headers 12.5px, pill filters 13.5px follow the prototype.
+- **T46 Side sheets.** Every drawer in scope floats (10px in, 28px corners) through `peko-drawer`; right-hand drawers
+  become full-width 92% sheets anchored to the bottom at ≤575px (they still slide in from the right — placement is
+  behaviour, not look). The review sheet already opens from the bottom on phones.
+- **T47 Disabled buttons.** antd's own disabled look (grey fill) is kept instead of the prototype's 40% opacity: both
+  together made Check in / Start break nearly invisible.
+- **T48 Request cards.** Requests waiting for you no longer get a red border (with every card red it said nothing);
+  waiting cards are white, the rest soft grey. Avatars are red-soft with red text, as in the prototype.
+- **T49 Inner blocks and notes.** Bordered blocks inside cards (day cards, summaries, toolbars, leave balance cards)
+  take 20px corners, soft notes 14px, table cards and top-level cards 28px — the prototype's `.tsd` / `.hl-sum` /
+  `.panel` values. Status colours in calendars, the board and the day bars are unchanged (board "ok" bars use the ESS
+  blue #2F6FED, as the prototype does).
+- **T50 Section tabs with an action on phones.** Kept as they were (tabs scroll behind "…", action on the right): moving
+  the action to its own row with CSS broke antd's tab overflow measuring.
+- **T51 Demo toggle.** The prototype's Dummy / Empty control keeps a compact 28px segmented track (not the 34px pill
+  filters) so it fits a 375px screen.
 
 ---
 

@@ -1,47 +1,59 @@
-# Peko design language — ESS & Payroll redesign screens
+# Peko ESS design language — Leave, Attendance and Timesheet
 
-PROTOTYPE-SETUP (Design update). One look for every screen built or changed in the redesign: ESS (Overview,
-Attendance & Timesheet, Leave, My team, Reimbursements, My profile), the Payroll dashboard, the Payroll service pages
-(Timesheet, Attendance, Leave, Overtime, Reimbursements, Employees), Payroll settings, and their drawers and modals.
-It replaces the values in `ess-design-language.md` (32px cards, #FF4F4F red); the page checklist there still lists
-which files make up each ESS page.
+PROTOTYPE-SETUP (Update 18 Dec 2026). One look for every Leave, Attendance and Timesheet screen: ESS (Overview,
+Attendance & Timesheet, Leave, My team), the Payroll service pages (Attendance, Timesheet, Leave, Overtime,
+Reimbursements, Employees), Payroll settings, their drawers and dialogs, and the app shell around them.
 
-Source of truth for values is the platform's own Peko theme, not the prototype: `src/antd.config.tsx` (primary
-#FF3A3A, text #121212, 36px controls, control radius 6, Roboto), the Peko white-label values (hover #FF6963, active
-#E02B2B, surface #FFF7F6, border #FFE4E4) and `tailwind.config.js`. `docs/prototypes/leave-prototype.html` gives the
-layout (what sits where).
+Source of truth: the design team's files `docs/design/Peko_ESS.html` and `docs/design/Peko_Timesheet.html`, and the
+last CSS layer of `docs/prototypes/timesheet-prototype.html` ("Peko ESS design language"). `leave-prototype.html` is
+out of date for look and feel. This replaces the earlier Peko One values (#FF4F4F red, 8px cards with a shadow,
+36px controls, Roboto).
 
 ## Where it lives
 
 | Piece | File | What it holds |
 |---|---|---|
-| Tokens | `src/components/peko/pekoTokens.ts` | colours, card shadow, radii, the six status pairs, class strings for hand-built cards and stats |
+| Tokens | `src/components/peko/pekoTokens.ts` | colours, radii, the six status pairs, class strings for hand-built cards and stats |
 | Theme scope | `src/components/peko/PekoScope.tsx` | one `ConfigProvider` nested in the global theme (component tokens + class names for modal, drawer, card, tag, alert, segmented, tabs, switch) |
-| Scoped CSS | `src/components/peko/peko.css` | what tokens can't say: card border/shadow, modal and drawer dividers, pills, alert titles, red switches, approve button |
-| Status tag | `src/components/peko/StatusTag.tsx` | the one status pill (`tone`, or an antd preset `color` mapped onto the six pairs) |
-| Page header | `src/components/peko/PageHeader.tsx` | `PekoBackLink`, `PekoPageHeader`, `PekoTabRow`, `PekoTabLabel` |
+| Scoped CSS | `src/components/peko/peko.css` | CSS variables (`--peko-*`) and what tokens can't say: flat cards, KPI strip, pill filters and toggles, chips with a dot, tables, dialogs, floating side sheets |
+| KPI strip | `src/components/peko/KpiStrip.tsx` | one card split into equal columns; put `CountTile`s inside |
+| Status chip | `src/components/peko/StatusTag.tsx` | the one status pill (`tone`, or an antd preset `color` mapped onto the six pairs) |
+| Page header | `src/components/peko/PageHeader.tsx` | `PekoBackLink`, `PekoPageHeader`, `PekoTabRow`, `PekoTabLabel`, `PekoSectionTabs` |
 | ESS names | `src/components/ess/essTokens.ts`, `EssThemeProvider.tsx`, `ess.css` | the ESS aliases of the same values; the ESS layout renders `PekoScope` |
+| App shell | `src/prototype/persona/essNav.css`, `src/layouts/DashboardLayout.tsx`, `Sidebar.tsx` | 248px sidebar, 68px top bar and logo row, nav items |
 
 `PekoScope` wraps the ESS layout (`EssLayout`) and, in `src/routes/sections/payroll.tsx`, the Payroll dashboard, every
-service page and Payroll settings. Modals and drawers inherit it through the ConfigProvider context.
+service page and Payroll settings. Modals and drawers inherit it through the ConfigProvider context. Hand-built
+blocks use the CSS variables (`var(--peko-…)`), never raw hex values.
+
+## Values
+
+| Token | Value |
+|---|---|
+| Page | white; font "Helvetica Neue", Helvetica, Arial |
+| Text | #111111; secondary #344054; muted #6B7280; faint #A0A4AB |
+| Red | #DF4242; hover #E65959; soft #FDEDED; text on soft / links #C93535 |
+| Lines | hairline #EAEAEA (cards, tabs); row lines #F0F0F0; control line #D9D9D9; field #E4E4E0 |
+| Fills | soft #F7F7F7 (table header, quiet panels); track #F2F2F2 |
+| Green / amber / blue | #12A150 · #E8F7EE · #0E8442 / #B5650B · #FEF4E6 · #9A5508 / #2F6FED · #EEF3FE · #1F4FB8 |
+| Radii | cards 28px (18px at ≤860px); inner blocks 20px; notes 14px; banners 16px; buttons 14px (small 11px); fields 12px; dialogs 24px |
 
 ## Rules
 
 | # | Element | Spec | How |
 |---|---|---|---|
-| 1 | Payroll page header | breadcrumb "Payroll › Services › {service}" (grey, last item #FF3A3A); red "‹ Back to dashboard"; title 20px medium #404040; one line 14px #8B8B8B; page actions right-aligned on the sub-tab row | layout breadcrumb (`payrollServiceCrumbs`), `PayrollServiceBar` → `PekoBackLink`, `ServiceHeader` → `PekoPageHeader`, `AdminSubTabs` / `PekoTabRow` (`actions`) |
-| 2 | Main tabs | antd `Tabs` (line); labels #404040, active #FF3A3A medium with a 2px ink bar; 1px #F0F0F0 bottom border; counts as small red pills | theme `Tabs` tokens, `peko-tabs`, `PekoTabLabel` (antd `Badge`) |
-| 3 | Sub-tabs, filters | antd `Segmented`; track #F5F5F5; selected white, medium, soft shadow | theme `Segmented` tokens, `peko-segmented` |
-| 4 | Cards | white, 1px #EAEAEA, 8px, shadow `0 1px 12px 1px rgba(122,122,122,.06)`, 20–24px padding; title 16px medium #121212; helper 13px #8B8B8B | antd `Card` (tokens + `peko-card`), hand-built: `PEKO_CARD` |
-| 5 | Stat cards | label 13px #8B8B8B, value 24px medium #121212 | `CountTile` (Payroll and My team), `PEKO_STAT_LABEL` / `PEKO_STAT_VALUE` |
-| 6 | Buttons | antd defaults: 36px, radius 6; primary red filled; default outlined (hover red); text for low emphasis; link red; 28px small in tables and rows; Approve in request rows outlined green (#12B76A, hover #ECFDF3) | theme tokens, `peko-approve` |
-| 7 | Inputs | antd, 36px, radius 6, red focus; labels 14px regular #121212; helper 12px grey | theme tokens |
-| 8 | Tables | antd `Table`; header #FAFAFA, 14px medium #121212; 14–16px cell padding (12px sides in middle-size tables); #F0F0F0 lines; hover #FAFAFA; pointer on clickable rows | theme `Table` tokens |
-| 9 | Status tags | pills, no border, 12px medium; success #ECFDF3/#027A48, warning #FFF6EA/#D48806, error #FFF1F0/#FF4D4F, info #E6F4FF/#0958D9, leave #F9F0FB/#861E99, neutral #F5F5F5/#595959 | `StatusTag` |
-| 10 | Notices | antd `Alert` colours (info #E6F4FF/#91CAFF, warning #FFFBE6/#FFE58F, error #FFF2F0/#FFCCC7); body #121212, title in the accent colour | antd `Alert` + `peko-alert`; hand-built notice blocks use the same pairs |
-| 11 | Drawers, modals | 16px semibold title; #F0F0F0 dividers under the header and above the footer; footer right-aligned, primary last; 24px sides | `peko-modal-*`, `peko-drawer-*` |
-| 12 | Switches | antd `Switch`, #FF3A3A when on | `peko-switch` (beats the platform's green `index.css` rule inside the scope) |
-| 13 | Quick actions | card (1px #EAEAEA, 8px, 18px padding); 40px #FFF7F7 icon square, icon #EA3639; name medium; one grey line; red count top right; hover #FFE4E4 border + stronger shadow | `NavigationCards` |
-| 14 | Leave balance cards | name 13px grey; available 22px medium, "/ total days" 13px grey; "View details ›" red; 4 per row desktop, 2 on phones | `TypeCard` |
-| 15 | Calendars | keep their colours and legends; 4–6px day cells; selected / outlined days red | unchanged colour maps |
-| 16 | Spacing | 24px between sections, 16px between cards in a row, content up to 1320px | `.peko-scope { max-width: 1320px }`, `gap-6` / `gap-4` |
+| 1 | App shell | 68px top bar and sidebar logo row with a hairline under them; 248px sidebar; nav items 44px, 14px corners, #344054; hover soft fill; current item red-soft with red text; sub-items 38px in a hairline rail, the current one red text without a fill; counts as red pills | `essNav.css` (`ess-nav-menu`, `peko-shell-*`) |
+| 2 | Page tabs | underline; 15px medium; muted, selected #111 with a 2px red line; 26px apart; hairline under the bar; counts as red-soft pills | theme `Tabs` tokens, `peko-tabs`, `PekoTabLabel` |
+| 3 | Sub-tabs, filters, toggles | separate 34px pills with 6px gaps; white with a hairline; selected red line + red-soft + red text | `Segmented` (`peko-segmented`), radio button groups (peko.css) |
+| 4 | Cards | white, 1px #EAEAEA, 28px corners, no shadow, 26px padding; titles 16.5px semibold | antd `Card` (`peko-card`), hand-built `PEKO_CARD` / `ESS_CARD` (`peko-panel`), table cards `peko-table-card` |
+| 5 | KPI strips | one card split into columns with hairline dividers; label 13px muted, value 26px semibold (19px on phones); 2-up at ≤1020px | `KpiStrip` + `CountTile` |
+| 6 | Buttons | 42px, 14px corners; primary red (Approve too); secondary white with a #D9D9D9 line, darker line on hover; small 34px / 11px; links #C93535; pressed shrinks to 97% | theme `Button` tokens, `peko-approve` |
+| 7 | Fields | 42px, 12px corners, #E4E4E0 border, hover #C4C6CA, focus #8F9298 with a neutral ring; labels 13.5px semibold | theme `Input` / `Select` / `DatePicker` tokens |
+| 8 | Tables | full width; header #F7F7F7, 12.5px medium muted; rows 13px padding with #F0F0F0 lines, none under the last row; first / last cells 26px in (18px on phones) | theme `Table` tokens, peko.css |
+| 9 | Status chips | 24px pills with a 6px dot in the text colour; success #E8F7EE/#0E8442, warning #FEF4E6/#9A5508, error #FDEDED/#C93535, info #EEF3FE/#1F4FB8, leave #F4F0FE/#6D28D9, neutral #F2F4F7/#475467 | `StatusTag` |
+| 10 | Banners | 16px corners, soft fill, no border; title in the accent colour | antd `Alert` + `peko-alert` |
+| 11 | Dialogs | 24px corners; 19px semibold title, no line under it; hairline above the footer | `peko-modal-*` |
+| 12 | Side sheets | float 10px in from the edge with 28px corners; a 92% bottom sheet on phones | `peko-drawer` (from PekoScope) |
+| 13 | Switches | red when on | `peko-switch` |
+| 14 | Calendars | keep their status colours and legends | unchanged colour maps |
+| 15 | Layout | content up to 1264px; 16px page padding at ≤860px | `.peko-scope` |
